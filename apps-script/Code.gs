@@ -6143,6 +6143,220 @@ function _voidContact(payload) {
   } finally { try { lock.releaseLock(); } catch (_) {} }
 }
 
+/* ===== Payment verification (2026-12-01, CHANGELOG-collections-roles-verification.md) =====
+ * Sandra, 01/12/2026: the collections owner (אורן, for now) records payments; accounting
+ * (אורטל, שלומית) only confirms that the money reached the bank.
+ *
+ * A recorded payment is a CLAIM («דווח»); a controller turns it into «אומת» or «לבירור».
+ * NOTHING about the payment itself changes — no Payments column, no new sheet, no rewrite:
+ *   - the state lives in two append-only Activity event kinds, payment_verified / payment_flagged
+ *     (detailsJson: paymentId, amountAgorot, reason, taskId, money:true). The newest event of a
+ *     payment decides, and only while its amount still equals the row's amountPaid — an amount
+ *     edited afterwards needs a fresh look;
+ *   - renewal math, nextBillingDate, payment ids, the credits ledger and the cross-app debt gate
+ *     (_getDebtStatus) never read these events: a reported payment is PAID for all of them.
+ *     Verification can never block treatment;
+ *   - a payment dated before PAYMENT_VERIFICATION_FROM is legacy = verified, never listed
+ *     (paymentDate decides, dueDate when it is blank; both blank = legacy). Known limit: a payment
+ *     typed today with an older payment date is not listed.
+ * Who: verifyPayment / flagPayment only for PAYMENT_CONTROLLER_USERS (lib/users.js
+ * CONTROLLER_USERS is the Node twin). `user` is the proxy-injected signed session name — never a
+ * browser field. A controller session can record no payment (Node allow-list), so the person who
+ * reported a payment is never the one who verifies it. Fail closed.
+ * A flag opens ONE collection task for COLLECTIONS_OWNER carrying the reason; verifying the
+ * payment later closes that task. Both event kinds contain «payment», so _activityIsMoney already
+ * hides them from an operational session. */
+var PAYMENT_CONTROLLER_USERS = ['אורטל', 'שלומית'];
+/* The collections owner ROLE (lib/users.js COLLECTIONS_OWNER is the Node twin; parity-tested).
+ * Must satisfy CARE_ASSIGNEES_OK. */
+var COLLECTIONS_OWNER = 'אורן';
+var PAYMENT_VERIFICATION_FROM = '2026-12-01';
+/* A verified payment stays on the controllers' list this many days (audit trail on screen). */
+var PAYMENT_VERIFIED_KEEP_DAYS = 45;
+var PAYMENT_VERIFICATION_KINDS = ['payment_verified', 'payment_flagged'];
+var PAYMENT_ID_RE = /^[^\u0000-\u001f<>]{1,160}$/;
+
+function _pvAgorot(v) { var n = Number(v); return isFinite(n) ? Math.round(n * 100) : 0; }
+function _pvMoneyText(agorot) {
+  var whole = Math.floor(agorot / 100), cents = agorot % 100;
+  var s = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return '₪' + s + (cents ? '.' + (cents < 10 ? '0' : '') + cents : '');
+}
+function _pvIso(v) { var t = String(v == null ? '' : v).trim(); return /^\d{4}-\d{2}-\d{2}/.test(t) ? t.slice(0, 10) : ''; }
+/* Money was recorded on this row: a positive amountPaid on a row not explicitly «לא שולם». */
+function _pvIsPaid(p) { return !!p && _pvAgorot(p.amountPaid) > 0 && _resolvePaymentStatus(p.status) !== 'unpaid'; }
+/* Legacy = recorded before the feature: never listed, treated as verified. */
+function _pvIsLegacy(p) {
+  var ref = _pvIso(p.paymentDate) || _pvIso(p.dueDate);
+  return !ref || ref < PAYMENT_VERIFICATION_FROM;
+}
+/* { paymentId: newest verification event } — the Activity sheet is append-only, so the LAST row wins. */
+function _pvLatestEvents() {
+  var ash = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ACTIVITY_SHEET);
+  var rows = ash ? _readAll(ash, ACTIVITY_HEADERS) : [], out = {};
+  for (var i = 0; i < rows.length; i++) {
+    var e = rows[i];
+    if (PAYMENT_VERIFICATION_KINDS.indexOf(String(e.kind)) < 0) continue;
+    var d = {};
+    try { d = e.detailsJson ? JSON.parse(e.detailsJson) : {}; } catch (_) { d = {}; }
+    if (!d || typeof d !== 'object') continue;
+    var pid = String(d.paymentId == null ? '' : d.paymentId);
+    if (!pid) continue;
+    out[pid] = { kind: String(e.kind), amountAgorot: Number(d.amountAgorot), by: String(e.actorName || ''), at: String(e.recordedAt || ''),
+      reason: String(d.reason == null ? '' : d.reason), taskId: String(d.taskId == null ? '' : d.taskId) };
+  }
+  return out;
+}
+/* 'reported' | 'verified' | 'flagged' for a PAID, non-legacy row. */
+function _pvState(p, ev) {
+  if (ev && ev.amountAgorot === _pvAgorot(p.amountPaid)) return ev.kind === 'payment_verified' ? 'verified' : 'flagged';
+  return 'reported';
+}
+function _pvItem(p, ev) {
+  var state = _pvState(p, ev), mine = state !== 'reported' ? ev : null;
+  return {
+    paymentId: String(p.id), clientId: String(p.clientId == null ? '' : p.clientId), clientName: String(p.clientName == null ? '' : p.clientName),
+    dueDate: _pvIso(p.dueDate), paymentDate: _pvIso(p.paymentDate), coverageStart: _pvIso(p.coverageStart), coverageEnd: _pvIso(p.coverageEnd),
+    amountDue: Number(p.amountDue) || 0, amountPaid: Number(p.amountPaid) || 0, status: _resolvePaymentStatus(p.status),
+    method: String(p.method == null ? '' : p.method), notes: String(p.notes == null ? '' : p.notes),
+    state: state, by: mine ? mine.by : '', at: mine ? mine.at : '', reason: mine && state === 'flagged' ? mine.reason : ''
+  };
+}
+/* GET action=getPaymentVerifications — every payment recorded since PAYMENT_VERIFICATION_FROM with its
+ * state: all «דווח» and «לבירור», plus «אומת» of the last PAYMENT_VERIFIED_KEEP_DAYS. Oldest payment
+ * first. Money: refused for an operational session (the proxy refuses it too). Read-only: no sheet is
+ * created. */
+function _getPaymentVerifications(payload) {
+  if (_isOpsScope(payload)) return _crmNo('forbidden_money_action');
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Payments');
+  var payments = sh ? _readAll(sh, PAYMENTS_HEADERS) : [];
+  var latest = _pvLatestEvents(), items = [];
+  var keepFrom = new Date(Date.now() - PAYMENT_VERIFIED_KEEP_DAYS * 86400000).toISOString();
+  for (var i = 0; i < payments.length; i++) {
+    var p = payments[i];
+    if (!p || !p.id || !_pvIsPaid(p) || _pvIsLegacy(p)) continue;
+    var item = _pvItem(p, latest[String(p.id)]);
+    if (item.state === 'verified' && item.at && item.at < keepFrom) continue;
+    items.push(item);
+  }
+  items.sort(function (a, b) {
+    var x = a.paymentDate || a.dueDate, y = b.paymentDate || b.dueDate;
+    return x < y ? -1 : x > y ? 1 : (a.paymentId < b.paymentId ? -1 : a.paymentId > b.paymentId ? 1 : 0);
+  });
+  return { ok: true, from: PAYMENT_VERIFICATION_FROM, collectionsOwner: COLLECTIONS_OWNER, items: items };
+}
+/* Shared guard of the two writes: the actor, the ids, and the ONE payment row the controller looked at.
+ * `amountPaid` is the amount she saw on screen — a row edited meanwhile is refused (payment_changed). */
+function _pvResolve(payload) {
+  var actor = _crmActor(payload);
+  if (PAYMENT_CONTROLLER_USERS.indexOf(actor) < 0) return _crmNo('forbidden_user');
+  var sid = _crmSubmissionId(payload && payload.submissionId);
+  if (!sid) return _crmNo('bad_submission_id');
+  var paymentId = String(payload && payload.paymentId != null ? payload.paymentId : '').trim();
+  if (!PAYMENT_ID_RE.test(paymentId)) return _crmNo('bad_payment_id');
+  var seen = Number(payload && payload.amountPaid);
+  if (!payload || payload.amountPaid === '' || payload.amountPaid == null || !isFinite(seen) || seen <= 0) return _crmNo('bad_amount');
+  return { ok: true, actor: actor, sid: sid, paymentId: paymentId, seenAgorot: _pvAgorot(seen) };
+}
+function _pvFindPayment(paymentId, seenAgorot) {
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Payments');
+  var payments = sh ? _readAll(sh, PAYMENTS_HEADERS) : [], hits = [];
+  for (var i = 0; i < payments.length; i++) if (String(payments[i].id) === paymentId) hits.push(payments[i]);
+  if (!hits.length) return _crmNo('not_found');
+  if (hits.length > 1) return _crmNo('ambiguous_payment'); // never guess which of two rows was meant
+  var p = hits[0];
+  if (!_pvIsPaid(p)) return _crmNo('not_paid');
+  if (_pvIsLegacy(p)) return _crmNo('not_required');
+  if (_pvAgorot(p.amountPaid) !== seenAgorot) return _crmNo('payment_changed');
+  return { ok: true, payment: p };
+}
+/* POST action=verifyPayment { paymentId, amountPaid, submissionId } — «אמת»: the money is in the bank.
+ * Idempotent (an already verified payment answers replayed:true and writes nothing). Closes the open
+ * task a previous flag of this payment created. */
+function _verifyPayment(payload) {
+  var v = _pvResolve(payload);
+  if (!v.ok) return v;
+  var nowIso = _crmNow();
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return _crmNo('busy');
+  try {
+    if (PropertiesService.getScriptProperties().getProperty('OUTPATIENT_RECOVERY_HOLD')) return _crmNo('recovery_pending');
+    var f = _pvFindPayment(v.paymentId, v.seenAgorot);
+    if (!f.ok) return f;
+    var p = f.payment, prev = _pvLatestEvents()[v.paymentId];
+    if (_pvState(p, prev) === 'verified') return { ok: true, replayed: true, item: _pvItem(p, prev) };
+    var closedTask = null;
+    if (prev && prev.kind === 'payment_flagged' && prev.taskId) {
+      var tsh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TASKS_SHEET);
+      var trows = tsh ? _tasksRead(tsh) : [];
+      for (var j = 0; j < trows.length; j++) {
+        var t = trows[j];
+        if (String(t.id) !== prev.taskId) continue;
+        if (t.status === 'open' || t.status === 'deferred') {
+          t.status = 'done'; t.outcome = _crmText('התשלום אומת על ידי ' + v.actor, 300); t.doneAt = nowIso; t.doneBy = v.actor;
+          t.updatedAt = nowIso; t.updatedBy = v.actor;
+          _writeAll(tsh, TASKS_HEADERS, trows);
+          closedTask = String(t.id);
+          _activityAppend(_ensureSheet(ACTIVITY_SHEET, ACTIVITY_HEADERS),
+            _activityEvent('task_completed', t, v.actor, 'המשימה הושלמה: ' + t.title, { id: t.id, outcome: t.outcome, money: true }, 'task_completed:' + t.id + ':payv:' + v.sid));
+        }
+        break;
+      }
+    }
+    var ev = _activityEvent('payment_verified', { clientId: String(p.clientId == null ? '' : p.clientId) }, v.actor,
+      'התשלום אומת בבנק: ' + _pvMoneyText(v.seenAgorot),
+      { paymentId: v.paymentId, amountAgorot: v.seenAgorot, closedTaskId: closedTask || '', money: true }, 'payv:' + v.sid);
+    var wrote = _activityAppend(_ensureSheet(ACTIVITY_SHEET, ACTIVITY_HEADERS), ev);
+    return { ok: true, replayed: wrote.duplicate === true, closedTaskId: closedTask || '',
+      item: _pvItem(p, { kind: 'payment_verified', amountAgorot: v.seenAgorot, by: v.actor, at: ev.recordedAt, reason: '', taskId: '' }) };
+  } finally { try { lock.releaseLock(); } catch (_) {} }
+}
+/* POST action=flagPayment { paymentId, amountPaid, reason, submissionId } — «סמן לבירור»: the money was
+ * not found / the amount differs. Writes the event and opens ONE collection task for COLLECTIONS_OWNER
+ * with the reason (today). Idempotent: a payment already flagged at this amount answers replayed:true. */
+function _flagPayment(payload) {
+  var v = _pvResolve(payload);
+  if (!v.ok) return v;
+  var reason = _crmText(payload.reason, 300);
+  if (reason.length < 2) return _crmNo('missing_reason');
+  var nowIso = _crmNow();
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return _crmNo('busy');
+  try {
+    if (PropertiesService.getScriptProperties().getProperty('OUTPATIENT_RECOVERY_HOLD')) return _crmNo('recovery_pending');
+    var f = _pvFindPayment(v.paymentId, v.seenAgorot);
+    if (!f.ok) return f;
+    var p = f.payment, prev = _pvLatestEvents()[v.paymentId];
+    if (_pvState(p, prev) === 'flagged') return { ok: true, replayed: true, item: _pvItem(p, prev) };
+    var clientId = String(p.clientId == null ? '' : p.clientId), taskId = '';
+    if (clientId) {
+      taskId = 'task-payflag-' + v.sid;
+      var tsh = _ensureSheet(TASKS_SHEET, TASKS_HEADERS);
+      var trows = _tasksRead(tsh), exists = false;
+      for (var j = 0; j < trows.length; j++) if (String(trows[j].id) === taskId) { exists = true; break; }
+      if (!exists) {
+        var task = {
+          id: taskId, kind: 'collection', leadId: '', clientId: clientId,
+          title: _crmText('תשלום סומן לבירור — ' + _pvMoneyText(v.seenAgorot), 160), reason: reason,
+          assignee: COLLECTIONS_OWNER, dueDate: _crmToday(), dueTime: '', status: 'open', source: 'manual',
+          createdAt: nowIso, createdBy: v.actor, updatedAt: nowIso, updatedBy: v.actor,
+          doneAt: '', doneBy: '', outcome: '', deferredFrom: '', contactEventId: '', submissionId: 'payflag-' + v.sid, money: 'true'
+        };
+        trows.push(task);
+        _writeAll(tsh, TASKS_HEADERS, trows);
+        _activityAppend(_ensureSheet(ACTIVITY_SHEET, ACTIVITY_HEADERS),
+          _activityEvent('task_created', task, v.actor, 'משימה נוצרה: ' + task.title, { id: task.id, kind: task.kind, dueDate: task.dueDate, assignee: task.assignee, money: true }, 'task_created:' + task.id, { nextAction: task.title, nextDate: task.dueDate }));
+      }
+    }
+    var ev = _activityEvent('payment_flagged', { clientId: clientId }, v.actor,
+      'התשלום סומן לבירור: ' + _pvMoneyText(v.seenAgorot) + ' · ' + reason,
+      { paymentId: v.paymentId, amountAgorot: v.seenAgorot, reason: reason, taskId: taskId, money: true }, 'payf:' + v.sid);
+    var wrote = _activityAppend(_ensureSheet(ACTIVITY_SHEET, ACTIVITY_HEADERS), ev);
+    return { ok: true, replayed: wrote.duplicate === true, taskId: taskId,
+      item: _pvItem(p, { kind: 'payment_flagged', amountAgorot: v.seenAgorot, by: v.actor, at: ev.recordedAt, reason: reason, taskId: taskId }) };
+  } finally { try { lock.releaseLock(); } catch (_) {} }
+}
+
 /* ===== Handoff status feed for the Dashboard (OP-CRM-2 / G2, Phase D) =======
  * CHANGELOG-crm-handoff-status.md. READ-ONLY, cross-app, fail-closed behind
  * the dedicated Script Property HANDOFF_STATUS_SECRET (same pattern as
@@ -8652,6 +8866,8 @@ var SOURCE_GET_AUTH = {
   getPackageOfferSummaries: 'OUTPATIENT_PROXY_SECRET',
   getTasks: 'OUTPATIENT_PROXY_SECRET',
   getActivity: 'OUTPATIENT_PROXY_SECRET',
+  // 2026-12-01: reported payments + verification state (internal read; money).
+  getPaymentVerifications: 'OUTPATIENT_PROXY_SECRET',
   getCredits: 'OUTPATIENT_PROXY_SECRET',
   getRemovedClients: 'OUTPATIENT_PROXY_SECRET',
   // One-time sessions (2026-11-11): internal reads + the therapists app's price-free feed.
@@ -8718,6 +8934,9 @@ var SOURCE_POST_AUTH = {
   withdrawTask: 'OUTPATIENT_PROXY_SECRET',
   logContact: 'OUTPATIENT_PROXY_SECRET',
   voidContact: 'OUTPATIENT_PROXY_SECRET',
+  // 2026-12-01: payment verification — PAYMENT_CONTROLLER_USERS only (re-checked in the handlers).
+  verifyPayment: 'OUTPATIENT_PROXY_SECRET',
+  flagPayment: 'OUTPATIENT_PROXY_SECRET',
   resolveStopFlag: 'resolveStopFlag',
   mergeClients: 'OUTPATIENT_PROXY_SECRET',
   getRemovedClients: 'OUTPATIENT_PROXY_SECRET',
@@ -8857,6 +9076,7 @@ function doGet(e) {
     if (action === 'getPackageOfferSummaries') return _json(_pkgOfferSummaries());
     if (action === 'getTasks') return _json(_getTasks(e && e.parameter, { moneyScope: e && e.parameter && e.parameter.moneyScope }));
     if (action === 'getActivity') return _json(_getActivity(e && e.parameter, { moneyScope: e && e.parameter && e.parameter.moneyScope }));
+    if (action === 'getPaymentVerifications') return _json(_getPaymentVerifications({ moneyScope: e && e.parameter && e.parameter.moneyScope }));
     // INTERNAL dashboard read (same trust level as getData): the credits /
     // refunds ledger. No new unauthenticated surface — the browser only ever
     // reaches this through the session-cookie-gated /api/sheets proxy.
@@ -9092,6 +9312,8 @@ function doPost(e) {
     if (action === 'withdrawTask') return _json(_withdrawTask(payload));
     if (action === 'logContact') return _json(_logContact(payload));
     if (action === 'voidContact') return _json(_voidContact(payload));
+    if (action === 'verifyPayment') return _json(_verifyPayment(payload));
+    if (action === 'flagPayment') return _json(_flagPayment(payload));
     if (action === 'resolveStopFlag') {
       // A request carrying a secret is the secured therapists-app receiver
       // (resolve by canonical phone, fail-closed). Without a secret it is the
