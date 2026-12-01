@@ -243,7 +243,10 @@ test('retention stops at its deadline (idempotent; the rest waits for the next n
   const h = world();
   h.backup.insertSheet('Copy of Clients', [['manual']]); // retention always keeps the last tab
   for (let i = 1; i <= 5; i++) h.backup.insertSheet('outpatient-leads-2000-01-0' + i, [['id']]);
-  assert.equal(h.ctx._integrityApplyRetention(h.backup, 'outpatient-' + h.day, 30, Date.now() - 1).length, 0);
+  // The deadline is read from the harness's OWN clock. world() freezes `_integrityNowMs` at its
+  // creation, so a wall-clock `Date.now() - 1` taken a millisecond later is no longer in the past for
+  // that frozen clock: retention then ran to the end and this failed (CI, merge of #203, 2026-12-01).
+  assert.equal(h.ctx._integrityApplyRetention(h.backup, 'outpatient-' + h.day, 30, h.ctx._integrityNowMs() - 1).length, 0);
   assert.equal(h.ctx._integrityApplyRetention(h.backup, 'outpatient-' + h.day, 30).length, 5);
 });
 
