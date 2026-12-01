@@ -18,7 +18,9 @@ function navViews() {
 test('nav: שימור לידים and מטופלים לא פעילים are the last two tabs; every existing view id is still present', () => {
   const views = navViews();
   assert.deepEqual(views.slice(-2), ['retention', 'inactive']);
-  assert.deepEqual(views.sort(), ['billing', 'clients', 'continuation', 'dashboard', 'inactive', 'leads', 'packages', 'payouts', 'retention', 'revenue'].sort());
+  // 'verify' (2026-12-01): the payment controllers' page — in the nav, hidden for everyone else
+  assert.deepEqual(views.sort(), ['billing', 'clients', 'continuation', 'dashboard', 'inactive', 'leads', 'packages', 'payouts', 'retention', 'revenue', 'verify'].sort());
+  assert.match(HTML, /<button class="tab" data-view="verify" id="verifyTab" hidden>אימות תשלומים<\/button>/, 'the controllers\' tab ships hidden');
   assert.equal(navViews()[0], 'dashboard', '«היום שלי» opens the app');
 });
 

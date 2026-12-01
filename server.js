@@ -4,7 +4,7 @@ const path = require('path');
 const { checkPin } = require('./lib/pin');
 const { createLoginToken, verifySessionToken, readSessionUser, readSessionJti } = require('./lib/session');
 const { SESSION_USERS, RETIRED_SESSION_USERS } = require('./lib/users');
-const { CATALOG_ADMIN_USERS, PRICE_OVERRIDE_USERS, OFFER_DELETE_USERS, CONTACT_VOID_USERS, resolveUserPins } = require('./lib/users');
+const { CATALOG_ADMIN_USERS, PRICE_OVERRIDE_USERS, OFFER_DELETE_USERS, CONTACT_VOID_USERS, COLLECTIONS_OWNER, resolveUserPins } = require('./lib/users');
 const catalogAdmin = require('./lib/catalog-admin');
 const moneyScope = require('./lib/money-scope');
 const backendCaps = require('./lib/backend-capabilities');
@@ -277,6 +277,33 @@ function invalidateCache() {
 
 app.use(express.json({ limit: '2mb' }));
 
+/* Payment CONTROLLER sessions (אורטל, שלומית — lib/users.js CONTROLLER_USERS; 2026-12-01,
+ * CHANGELOG-collections-roles-verification.md). An ALLOW-LIST, mounted before every /api route: such a
+ * session may read who it is, sign in / out, and make the payment-verification calls named in
+ * lib/money-scope.js — nothing else. Leads, clients, clinical data, tasks, pricing, therapist pay,
+ * settings, continuation, offers and the debug routes are refused here, before any handler or upstream
+ * call, whatever the browser asks. Decided ONLY from the signed session cookie; fail closed (an unknown
+ * path, method or action is refused). A non-controller session passes through untouched. */
+function controllerGate(req, res, next) {
+  if (!moneyScope.isController(sessionUserFromRequest(req))) return next();
+  const p = String(req.path || '').toLowerCase().replace(/\/+$/, '') || '/';
+  const refuse = () => {
+    res.set('Cache-Control', 'no-store');
+    return res.status(403).json({ ok: false, error: 'forbidden_controller_action' });
+  };
+  if (moneyScope.CONTROLLER_API_PATHS.indexOf(p) >= 0) return next();
+  if (p !== '/sheets') return refuse();
+  if (req.method === 'GET') {
+    return moneyScope.controllerActionAllowed('GET', req.query && req.query.action) ? next() : refuse();
+  }
+  if (req.method === 'POST') {
+    const action = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body.action : '';
+    return moneyScope.controllerActionAllowed('POST', action) ? next() : refuse();
+  }
+  return refuse();
+}
+app.use('/api', controllerGate);
+
 const INDEX_PATH = path.join(__dirname, 'public', 'index.html');
 function sendIndex(res) {
   fs.readFile(INDEX_PATH, 'utf8', (err, html) => {
@@ -357,7 +384,8 @@ app.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
     if (name === 'blocked') return res.status(404).end();
     // OP-CRM-3A: the pay-rate constants never reach an operational session.
-    if (moneyScope.MONEY_STATIC.indexOf(name) >= 0 && requestMoneyScope(req) === moneyScope.SCOPE_OPS) return res.status(403).end();
+    // 2026-12-01: only a FULL session receives them (a payment controller is refused like an ops session).
+    if (moneyScope.MONEY_STATIC.indexOf(name) >= 0 && requestMoneyScope(req) !== moneyScope.SCOPE_FULL) return res.status(403).end();
     res.type('js');
     return res.sendFile(path.join(__dirname, 'public', name), { dotfiles: 'deny' });
   });
@@ -537,6 +565,13 @@ app.post('/api/sheets', requireSession, async (req, res) => {
     const scope = requestMoneyScope(req);
     if (scope === moneyScope.SCOPE_OPS && moneyScope.isMoneyAction('POST', body.action)) {
       return res.status(403).json({ ok: false, error: 'forbidden_money_action' });
+    }
+    // Payment verification (2026-12-01): confirming / flagging a payment is a CONTROLLER-only write —
+    // the session that records payments can never verify them (four eyes). Decided from the signed
+    // session name; Apps Script re-checks (PAYMENT_CONTROLLER_USERS), fail closed at both layers.
+    if (moneyScope.isControllerOnlyAction(body.action) && scope !== moneyScope.SCOPE_CONTROLLER) {
+      res.set('Cache-Control', 'no-store');
+      return res.status(403).json({ ok: false, error: 'controller_only_action' });
     }
     body.moneyScope = scope;
     if (scope === moneyScope.SCOPE_OPS && backendCaps.isFullRowWrite(body.action)) {
@@ -906,7 +941,7 @@ app.post('/api/catalog-admin/rpc', requireSession, requirePricingPrivilege, requ
 app.get('/api/offers', requireSession, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   if (!requireSheetsUrl(res)) return;
-  if (requestMoneyScope(req) === moneyScope.SCOPE_OPS) return res.status(403).json({ ok: false, error: 'forbidden_money_action' });
+  if (requestMoneyScope(req) !== moneyScope.SCOPE_FULL) return res.status(403).json({ ok: false, error: 'forbidden_money_action' });
   try {
     const url = SHEETS_URL + (SHEETS_URL.includes('?') ? '&' : '?') + 'action=getPackageOfferSummaries&proxySecret=' + encodeURIComponent(OUTPATIENT_PROXY_SECRET);
     const r = await fetch(url, { redirect: 'follow' });
@@ -936,7 +971,9 @@ app.get('/api/me', requireLoginStage, (req, res) => {
   const user = sessionUserFromRequest(req);
   // moneyScope is informational for the UI (hide money tabs/fields); the server
   // enforces it on every route regardless of what the browser does with it.
-  res.status(200).json({ ok: true, user, moneyScope: user ? moneyScope.scopeOf(user) : moneyScope.SCOPE_OPS });
+  // collectionsOwner (2026-12-01): the ROLE holder's name (lib/users.js COLLECTIONS_OWNER) — the browser
+  // shows it as the owner of collection work and keeps no copy of its own.
+  res.status(200).json({ ok: true, user, moneyScope: user ? moneyScope.scopeOf(user) : moneyScope.SCOPE_OPS, collectionsOwner: user ? COLLECTIONS_OWNER : '' });
 });
 
 /* GET /api/users — the fixed list of names the login name picker offers

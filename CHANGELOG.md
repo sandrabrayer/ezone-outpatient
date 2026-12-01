@@ -5,6 +5,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Collections owner (role) + «אימות תשלומים» for accounting — DRAFT (2026-12-01)
+- אורן is the collections owner (a role constant): every collection row on «היום» shows her as «אחראי», collection tasks default to her. אורטל and שלומית sign in with personal PINs (`USER_PIN_ORTAL` / `USER_PIN_SHLOMIT`) to ONE page, «אימות תשלומים»: «אמת» or «סמן לבירור» (reason required → a collection task for the owner, closed automatically when the payment is later verified). «גבייה» shows a read-only «ממתין לאימות» panel.
+- A controller session is a server-side allow-list (three verification calls + sign in / out); everything else is refused before any upstream call. Only controllers verify, and they cannot record payments (four eyes).
+- No schema change: the state is two append-only Activity event kinds; the Payments sheet is never written. A reported payment is paid for renewals, debts and the therapists' debt gate. Payments dated before 2026-12-01 are legacy (never listed). SW v47. See CHANGELOG-collections-roles-verification.md.
+
 ### OP-03 #124 closed: first segmented nightly backup verified (2026-11-26)
 - Docs only. On 26 Nov `nightlyIntegrityJob` completed in 143.672 s and `resumeNightlyIntegrityJob` in 35.772 s. The stale 24 Nov marker was retired automatically, and `outpatient-manifest-2026-11-26` has 26/26 snapshot tabs. EZONE-ECOSYSTEM-STATUS.md and CHANGELOG-op03-segmented-backup.md updated.
 

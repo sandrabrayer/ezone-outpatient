@@ -250,6 +250,11 @@
     role: 'viewer',
     user: '',       // the name inside this device's session cookie (GET /api/me); '' = user-less (legacy) session
     moneyScope: 'full', // OP-CRM-3A: server-decided ('full' | 'ops'), read from /api/me before the app opens. UI-only: the server strips/refuses money for an ops session regardless of this flag
+    // 2026-12-01 (CHANGELOG-collections-roles-verification.md): a payment CONTROLLER session (אורטל / שלומית) sees ONLY
+    // «אימות תשלומים». UI-only as well: the server refuses every other call for such a session (controllerGate).
+    controller: false,
+    collectionsOwner: '', // the collections owner ROLE holder's name, from GET /api/me — no copy lives in the browser
+    verifications: null,  // getPaymentVerifications items; null = not loaded / unavailable (never read as «nothing waits»)
     view: 'dashboard',
     leads: [],
     clients: [],
@@ -734,8 +739,30 @@
     // browser only uses it to hide money tabs/fields (enforcement is server-side,
     // fail-closed: anything but 'full' is operational).
     state.moneyScope = data.moneyScope === 'full' ? 'full' : 'ops';
+    state.controller = data.moneyScope === 'controller';
+    state.collectionsOwner = typeof data.collectionsOwner === 'string' ? data.collectionsOwner : '';
     applyMoneyScopeUI();
+    applyControllerUI();
     return typeof data.user === 'string' ? data.user : '';
+  }
+  /* A payment controller's whole app is «אימות תשלומים»: every other tab and the settings button are
+   * hidden, and the view is pinned (setView). Idempotent; a non-controller session gets everything
+   * back exactly as applyMoneyScopeUI left it. */
+  function applyControllerUI() {
+    var on = !!state.controller, was = document.body.classList.contains('controller-scope');
+    document.body.classList.toggle('controller-scope', on);
+    var vt = $('#verifyTab'); if (vt) vt.hidden = !on;
+    if (!on) {
+      if (was) {
+        $$('.tab').forEach(function (t) { if (t.dataset.view !== 'verify') t.hidden = false; });
+        applyMoneyScopeUI();
+        if (state.view === 'verify') setView('dashboard');
+      }
+      return;
+    }
+    $$('.tab').forEach(function (t) { if (t.dataset.view !== 'verify') t.hidden = true; });
+    var sb = $('#settingsBtn'); if (sb) sb.hidden = true;
+    if (state.view !== 'verify') setView('verify');
   }
   var MONEY_FORM_FIELDS = ['pricePerSession', 'paymentStatus', 'paymentDate', 'billingDay', 'billingType', 'bundleSize', 'bundlePrice', 'paymentLink', 'billingMode'];
   var MONEY_SECTION_TITLES = ['פרטי תשלום חבילה', 'פרטי חשבון בנק לגבייה', 'פרטי תשלום אחרון', 'הצעות מחיר — WhatsApp'];
@@ -1720,6 +1747,7 @@
 
   // --- rendering ---------------------------------------------------------
   function setView(view) {
+    if (state.controller) view = 'verify'; // a payment controller has one screen
     state.view = view;
     $$('.tab').forEach(function (t) { t.classList.toggle('active', t.dataset.view === view); });
     $$('.view').forEach(function (v) { v.classList.toggle('active', v.id === 'view-' + view); });
@@ -1737,6 +1765,7 @@
     else if (state.view === 'payouts') renderPayouts();
     else if (state.view === 'continuation') renderContinuation();
     else if (state.view === 'packages') renderPackages();
+    else if (state.view === 'verify') renderVerify();
   }
 
   // ---- תמחור חבילות (Vered only). The tab is visible to everyone; the server
@@ -1795,6 +1824,125 @@
         if (created) offersReload().then(function () { render(); });
       }
     }));
+  }
+
+  /* ===== אימות תשלומים (2026-12-01, CHANGELOG-collections-roles-verification.md) =====
+   * The collections owner records a payment; accounting confirms it reached the bank. The source
+   * decides every state (Code.gs _getPaymentVerifications); public/payment-verification.js groups and
+   * words it. Two surfaces: the controllers' page (their whole app, with «אמת» / «סמן לבירור») and a
+   * READ-ONLY panel in «גבייה» for a full session. A failed read is «המידע אינו זמין», never «אין». */
+  async function apiGetPaymentVerifications() {
+    var r = await apiFetch('/api/sheets?action=getPaymentVerifications', { cache: 'no-store' });
+    var data = await r.json().catch(function () { return {}; });
+    if (!r.ok || data.ok === false) throw new Error(data.error || ('HTTP ' + r.status));
+    return Array.isArray(data.items) ? data.items : [];
+  }
+  function loadVerifications() {
+    return apiGetPaymentVerifications()
+      .then(function (items) { state.verifications = items; })
+      .catch(function (e) {
+        state.verifications = null;
+        console.warn('[ezone] read failed (אימות תשלומים):', e && e.message);
+      });
+  }
+  var verifyFlagOpen = ''; // the paymentId whose «סמן לבירור» reason box is open
+  function verifyMetaLine(r) {
+    var PV = window.PaymentVerification, bits = [];
+    if (PV.periodText(r)) bits.push(PV.periodText(r));
+    if (r.paymentDate) bits.push('שולם ב-' + PV.fmtDate(r.paymentDate));
+    if (r.method) bits.push(r.method);
+    return bits.join(' · ');
+  }
+  function verifyRowHtml(r, canAct) {
+    var PV = window.PaymentVerification;
+    var wait = r.state === 'reported' ? PV.waitingDays(r, today()) : null;
+    var decided = r.state !== 'reported' && r.by ? (PV.stateLabel(r.state) + ' · ' + r.by + (r.at ? ' · ' + PV.fmtDate(r.at) : '')) : '';
+    var flagBox = canAct && verifyFlagOpen === r.paymentId
+      ? '<div class="pv-flag-box"><label>מה נמצא בבדיקה *<input type="text" class="pv-flag-reason" maxlength="' + PV.REASON_MAX + '" /></label>' +
+        '<span class="crm-err pv-flag-err"></span>' +
+        '<button type="button" class="btn btn-primary" data-pv-flag-save="' + escapeHtml(r.paymentId) + '">שמירה</button>' +
+        '<button type="button" class="btn btn-ghost" data-pv-flag-cancel="1">ביטול</button></div>'
+      : '';
+    var actions = canAct && r.state !== 'verified'
+      ? '<div class="pv-actions"><button type="button" class="btn btn-primary" data-pv-verify="' + escapeHtml(r.paymentId) + '">אמת</button>' +
+        (r.state === 'reported' ? '<button type="button" class="btn btn-ghost" data-pv-flag="' + escapeHtml(r.paymentId) + '">סמן לבירור</button>' : '') + '</div>'
+      : '';
+    return '<div class="pv-row st-' + escapeHtml(r.state) + '" data-pv-id="' + escapeHtml(r.paymentId) + '">' +
+      '<div class="pv-main"><div class="pv-name">' + escapeHtml(r.clientName || '—') + '</div>' +
+      '<div class="pv-meta">' + escapeHtml(verifyMetaLine(r)) + '</div>' +
+      (r.notes ? '<div class="pv-notes">' + escapeHtml(r.notes) + '</div>' : '') +
+      (r.state === 'flagged' && r.reason ? '<div class="pv-reason">סיבת הבירור: ' + escapeHtml(r.reason) + '</div>' : '') +
+      (decided ? '<div class="pv-decided">' + escapeHtml(decided) + '</div>' : '') + '</div>' +
+      '<div class="pv-amount">' + escapeHtml(money(r.amountPaid)) +
+      '<span class="md-chip pv-chip st-' + escapeHtml(r.state) + '">' + escapeHtml(PV.stateLabel(r.state)) + (wait != null && wait > 0 ? ' · ' + wait + ' ימים' : '') + '</span></div>' +
+      actions + flagBox + '</div>';
+  }
+  function verifySectionHtml(title, rows, total, canAct, emptyText) {
+    return '<div class="panel pv-section"><div class="panel-title">' + escapeHtml(title) +
+      ' <span class="panel-sub">' + rows.length + (rows.length ? ' · ' + escapeHtml(money(total)) : '') + '</span></div>' +
+      (rows.length ? rows.map(function (r) { return verifyRowHtml(r, canAct); }).join('') : '<div class="billing-list-note">' + escapeHtml(emptyText) + '</div>') + '</div>';
+  }
+  /* The controllers' page. */
+  function renderVerify() {
+    var box = $('#verifyRoot');
+    if (!box) return;
+    var PV = window.PaymentVerification;
+    if (!PV || state.verifications === null) {
+      box.innerHTML = '<div class="panel"><div class="billing-list-note">' + (state.loaded ? 'המידע אינו זמין כרגע — לחצו ↻ לרענון. אין להסיק שאין תשלומים לאימות.' : 'טוען…') + '</div></div>';
+      return;
+    }
+    var g = PV.group(state.verifications), canAct = !!state.controller && state.role === 'editor';
+    box.innerHTML =
+      verifySectionHtml('ממתינים לאימות', g.reported, g.totals.reported.amount, canAct, 'אין תשלומים שממתינים לאימות') +
+      verifySectionHtml('סומנו לבירור', g.flagged, g.totals.flagged.amount, canAct, 'אין תשלומים בבירור') +
+      verifySectionHtml('אומתו לאחרונה', g.verified, g.totals.verified.amount, false, 'עדיין לא אומתו תשלומים');
+    var inp = $('.pv-flag-reason', box); if (inp) inp.focus();
+  }
+  /* «גבייה» (full session): what the owner reported and accounting has not confirmed yet. Read-only. */
+  function renderVerifyPanel() {
+    var box = $('#billingVerifyList'), sub = $('#billingVerifyTotal');
+    if (!box) return;
+    var PV = window.PaymentVerification;
+    if (!PV || state.verifications === null) {
+      if (sub) sub.textContent = '';
+      box.innerHTML = '<div class="billing-list-note">המידע אינו זמין כרגע</div>';
+      return;
+    }
+    var g = PV.group(state.verifications), rows = g.flagged.concat(g.reported);
+    if (sub) sub.textContent = rows.length ? rows.length + ' · ' + money(g.totals.reported.amount + g.totals.flagged.amount) : '';
+    box.innerHTML = rows.length ? rows.map(function (r) { return verifyRowHtml(r, false); }).join('')
+      : '<div class="billing-list-note">כל התשלומים שדווחו אומתו</div>';
+  }
+  function verifyFind(paymentId) {
+    var PV = window.PaymentVerification;
+    return PV ? PV.normalize(state.verifications || []).filter(function (r) { return r.paymentId === paymentId; })[0] || null : null;
+  }
+  function verifySubmit(btn, action, r, extra) {
+    if (!r || busyIs(btn)) return;
+    var PV = window.PaymentVerification;
+    busyStart(btn);
+    // submissionId: minted once per click — a retry after a lost answer is a new click against a fresh
+    // list, and the source refuses a second decision on an unchanged payment (replayed, nothing written)
+    apiPostAction(action, Object.assign({ paymentId: r.paymentId, amountPaid: r.amountPaid, submissionId: 'pv-' + uid() }, extra || {}))
+      .then(function () {
+        verifyFlagOpen = '';
+        toast(action === 'verifyPayment' ? 'התשלום אומת' : 'התשלום סומן לבירור — נפתחה משימה ל' + (state.collectionsOwner || 'אחראי/ת הגבייה'));
+      })
+      .catch(function (err) { toast(PV.errorText(err && err.message), true); })
+      .then(function () { return loadVerifications(); })
+      .then(function () { busyEnd(btn); render(); });
+  }
+  function handleVerifyClick(e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-pv-verify],[data-pv-flag],[data-pv-flag-save],[data-pv-flag-cancel]') : null;
+    if (!t || !state.controller) return;
+    var PV = window.PaymentVerification;
+    if (t.hasAttribute('data-pv-verify')) { verifySubmit(t, 'verifyPayment', verifyFind(t.getAttribute('data-pv-verify'))); return; }
+    if (t.hasAttribute('data-pv-flag')) { verifyFlagOpen = t.getAttribute('data-pv-flag'); renderVerify(); return; }
+    if (t.hasAttribute('data-pv-flag-cancel')) { verifyFlagOpen = ''; renderVerify(); return; }
+    var rowEl = t.closest('.pv-row'), inp = rowEl ? $('.pv-flag-reason', rowEl) : null, errEl = rowEl ? $('.pv-flag-err', rowEl) : null;
+    var reason = inp ? inp.value : '', problem = PV.reasonError(reason);
+    if (problem) { if (errEl) errEl.textContent = problem; if (inp) inp.focus(); return; }
+    verifySubmit(t, 'flagPayment', verifyFind(t.getAttribute('data-pv-flag-save')), { reason: reason.trim() });
   }
 
   // ---- Dashboard
@@ -1859,7 +2007,8 @@
     var m = window.MyDay.build({
       leads: state.leads, clients: state.clients, stopFlags: state.stopFlags, extraRequests: state.extraRequests,
       continuation: state.continuationRows, continuationNames: contNames, offers: state.offers, tasks: state.tasks, activity: state.activity,
-      today: today(), user: state.user, renewalInfo: renewalInfo, oneTimeRows: otsMyDayRows()
+      today: today(), user: state.user, renewalInfo: renewalInfo, oneTimeRows: otsMyDayRows(),
+      collectionsOwner: state.collectionsOwner
     });
     var dayName = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'][new Date(today() + 'T12:00:00').getDay()];
     var card = function (k) {
@@ -3225,6 +3374,7 @@
     renderBillingOpenList(selected);
     renderBillingMonthlySummary(selected);
     renderCreditsPayouts();
+    renderVerifyPanel();
   }
 
   function renderBillingDueList(dueItems, selectedISO) {
@@ -6232,6 +6382,12 @@
     $('#taskModalName').textContent = subject.name || '';
     $('#taskKind').innerHTML = CA.TASK_KINDS.filter(function (k) { return !(k.money && isOpsScope()); }).map(function (k) { return '<option value="' + k.id + '">' + k.he + '</option>'; }).join('');
     $('#taskAssignee').innerHTML = crmAssigneeOptions(state.user);
+    // a collection task belongs to the collections owner (role) unless the user picks someone else
+    var kindSel = $('#taskKind'), asgSel = $('#taskAssignee');
+    if (kindSel && asgSel) kindSel.onchange = function () {
+      var want = kindSel.value === 'collection' && state.collectionsOwner ? state.collectionsOwner : state.user;
+      if (want && Array.prototype.some.call(asgSel.options, function (o) { return o.value === want; })) asgSel.value = want;
+    };
     f.elements.dueDate.value = today(); f.elements.dueDate.min = today();
     $('#taskModal').hidden = false;
     f.elements.title.focus();
@@ -8732,6 +8888,10 @@
   }
   function enterEditor() {
     try { sessionStorage.setItem('ez_role', 'editor'); } catch (_) {}
+    // Switching to / from a payment controller on the same tab starts from a clean page: what the
+    // previous person loaded must not stay in this tab's memory (the server refuses a controller's
+    // reads anyway; this keeps the browser honest too). The session cookie survives the reload.
+    if (state.loaded && state.loadedFor !== state.user && (state.controller || state.loadedController)) { location.reload(); return; }
     state.role = 'editor';
     enterApp();
     // The data routes are session-gated: the load fired at init was
@@ -8847,6 +9007,14 @@
   }
 
   async function loadAll(opts) {
+    // A payment controller reads ONE thing (the server refuses the rest): the verification list.
+    if (state.controller) {
+      state.loadGaps = [];
+      await loadVerifications();
+      state.loaded = true; state.loadedFor = state.user; state.loadedController = true;
+      render();
+      return;
+    }
     var gaps = [];
     try {
       // All six reads are independent Apps Script round-trips (~1-3s each).
@@ -8937,9 +9105,12 @@
       // truth across sessions. Replaces any in-session optimistic entries with the
       // real server rows on each load.
       state.myStopAlerts = (results[6].myStopAlerts || []).filter(function (a) { return a && a.clientId; });
-      state.loaded = true;
+      state.loaded = true; state.loadedFor = state.user; state.loadedController = false;
       render();
       renderLoadGaps();
+      // «ממתין לאימות» (2026-12-01): soft and after the main load — a failed read shows «המידע אינו זמין»
+      // in the panel and blocks nothing. An operational session never asks (money).
+      if (!ops) loadVerifications().then(function () { if (state.view === 'billing') renderVerifyPanel(); });
       // Continuation CRM (2026-11-03): fetch the admitted roster right after boot (cached ≤60s server-side) so
       // «היום שלי» can name the milestone tasks. A READ only (R6): the tasks change only via «עדכון משימות המשך».
       // read-only dry run: pending milestone changes surface in «היום שלי» without visiting the tab
@@ -9023,6 +9194,8 @@
     on('#financialSaveWarningClose', 'click', function () { $('#financialSaveWarning').hidden = true; });
 
     $$('.tab').forEach(function (t) { t.addEventListener('click', function () { setView(t.dataset.view); }); });
+    var verifyRoot = $('#verifyRoot');
+    if (verifyRoot) verifyRoot.addEventListener('click', handleVerifyClick);
     on('#refreshBtn', 'click', function (e) {
       busyRun(e.currentTarget, function () { return loadAll().then(function () { toast('רועננו'); }).catch(function () {}); });
     });

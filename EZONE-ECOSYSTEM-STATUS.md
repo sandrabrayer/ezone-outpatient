@@ -338,6 +338,31 @@ backup, speed and controls. One implementation owner; Claude review where
 available, with exact commit and executed/static evidence distinguished. No
 subscriptions, check-ins or unapproved production release.
 
+## Outpatient: collections owner (role) + «אימות תשלומים» (Dec 1, 2026 — draft PR, not released)
+
+Sandra, 01/12/2026: אורן owns outpatient collections for now; אורטל / שלומית
+(accounting) only confirm that the money arrived. `CHANGELOG-collections-roles-verification.md`.
+
+- **Role, not a name:** `lib/users.js` `COLLECTIONS_OWNER` + Code.gs `COLLECTIONS_OWNER`
+  (parity-tested). The browser reads it from `GET /api/me` (`collectionsOwner`).
+- **Controllers:** `CONTROLLER_USERS` = אורטל, שלומית — personal PINs
+  `USER_PIN_ORTAL` / `USER_PIN_SHLOMIT` (Railway, set by Sandra). Their session is a
+  server-side ALLOW-list (`controllerGate` on `/api`): who-am-I, sign in / out,
+  `getPaymentVerifications`, `verifyPayment`, `flagPayment`. Never assignable.
+- **State:** two append-only Activity kinds (`payment_verified` / `payment_flagged`).
+  **No header changed, no new sheet, Payments never written.** A flag opens one
+  collection task for the owner; a later verification closes it.
+- **Cross-app: nothing changes.** `getDebtStatus`, `getTreatmentPlans`, the
+  one-time feed and the session-outcome receiver do not read the verification
+  state — a reported payment is paid. The therapists app needs no change.
+- Legacy cutoff `PAYMENT_VERIFICATION_FROM` = 2026-12-01. SW v47 (bumped from the
+  repo value v46; live `/sw.js` not reachable from the session).
+- Dashboard parity note: the Dashboard closes a DEBT only on verification; here a
+  reported payment stays paid and verification is an overlay, because Outpatient
+  debt feeds the therapists' intake gate.
+- Still ורד-only (not part of this change): pricing tab, price override, offer
+  delete, contact void, and the default assignee of continuation tasks.
+
 ## Outpatient: «שבועיים» frequency unit (Nov 25, 2026 — draft PR, not released)
 
 - Plan frequency unit menu is now שבוע / שבועיים / חודש for every treatment type (stored in the `sessionsPerWeek` `_units` blob as `"שבועיים"`; no header change). Monthly quota ×2 for it — `monthQuota` in `getTreatmentPlans` and the credit engine already reflect it.

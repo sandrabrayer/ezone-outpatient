@@ -1374,6 +1374,7 @@ body.ops-scope .client-card .cc-body { grid-template-columns: 1fr; }
 .tab[data-view="payouts"]::before { content: "🧾"; }
 .tab[data-view="continuation"]::before { content: "🏠"; }
 .tab[data-view="packages"]::before { content: "🏷️"; }
+.tab[data-view="verify"]::before { content: "✅"; }
 .tab.active { color: var(--green-2); font-weight: 600; background: var(--panel-2); border-color: var(--border); }
 .kpi-value, .pipeline-counts .pc .n { color: var(--green-2); }
 .logo { color: var(--green-deep); }
@@ -1674,3 +1675,35 @@ input.is-busy {
   .client-sessions-table td { border-bottom: 0; padding: 3px 0; }
   .client-sessions-table td::before { content: attr(data-label) ": "; color: var(--text-soft); font-size: 12px; font-weight: 600; }
 }
+
+/* ===== אימות תשלומים (2026-12-01, CHANGELOG-collections-roles-verification.md) =====
+   The payment controllers' page and the read-only «ממתין לאימות» panel in «גבייה».
+   State is always a word in a chip, never colour alone. Logical properties only (RTL). */
+.pv-list { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pv-section { margin: 0; }
+.pv-row {
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 14px;
+  padding: 10px 12px; margin-top: 8px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+  border-inline-start: 4px solid #6b7f78; min-width: 0;
+}
+.pv-row.st-reported { border-inline-start-color: #FDAB3D; }
+.pv-row.st-flagged { border-inline-start-color: #E2445C; }
+.pv-row.st-verified { border-inline-start-color: #00854d; }
+.pv-main { flex: 1 1 220px; min-width: 0; }
+.pv-name { font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+.pv-meta, .pv-notes, .pv-decided { font-size: 13px; color: var(--text-soft); overflow-wrap: anywhere; }
+.pv-reason { font-size: 13px; color: var(--red); font-weight: 600; overflow-wrap: anywhere; }
+.pv-amount { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-weight: 700; white-space: nowrap; }
+.pv-chip.st-reported { background: #FDAB3D; color: #1b1b1b; }
+.pv-chip.st-flagged { background: #E2445C; color: #fff; }
+.pv-chip.st-verified { background: #00854d; color: #fff; }
+.pv-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pv-actions .btn { min-height: 44px; }
+.pv-flag-box { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.pv-flag-box label { flex: 1 1 240px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--text-soft); min-width: 0; }
+.pv-flag-box input { min-height: 44px; }
+.pv-flag-box .btn { min-height: 44px; }
+.pv-flag-err { flex-basis: 100%; }
+/* A payment controller has ONE screen: nothing of the daily work UI is offered. */
+body.controller-scope #globalSearch, body.controller-scope .gs-wrap { display: none; }

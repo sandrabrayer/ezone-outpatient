@@ -53,7 +53,11 @@ process.env.APP_PIN = DUMMY_PIN;
 /* Personal PINs (2026-10-26) — throwaway fixture values. ורד = APP_PIN; אורן / דנה have their own. */
 process.env.USER_PIN_OREN = '515151';
 process.env.USER_PIN_DANA = '626262';
-const PIN_OF = { 'ורד': DUMMY_PIN, 'אורן': '515151', 'דנה': '626262' };
+process.env.USER_PIN_ORTAL = '737373';
+process.env.USER_PIN_SHLOMIT = '848484';
+const PIN_OF = { 'ורד': DUMMY_PIN, 'אורן': '515151', 'דנה': '626262', 'אורטל': '737373', 'שלומית': '848484' };
+// 2026-12-01: payment controllers (אורטל / שלומית) sign in like everyone else; their scope is 'controller'
+const SCOPE_OF = { 'דנה': 'ops', 'אורטל': 'controller', 'שלומית': 'controller' };
 process.env.SHEETS_URL = 'https://script.example.com/macros/s/AKfycbDUMMY/exec';
 process.env.SESSION_SECRET = SECRET;
 delete process.env.DASHBOARD_SHEETS_URL;
@@ -118,7 +122,7 @@ test('A: two-step login — {pin} mints a short name-less PIN-stage session; {pi
   assert.equal(maxAgeOf(first), 600, 'PIN-stage session lives 10 minutes, not 7 days');
   assert.equal(tokenOf(first).split('.').length, 4, 'unique-login token (placeholder user)');
   const me0 = await request('GET', '/api/me', null, { Cookie: cookieOf(first) });
-  assert.deepEqual(me0.json, { ok: true, user: '', moneyScope: 'ops' });
+  assert.deepEqual(me0.json, { ok: true, user: '', moneyScope: 'ops', collectionsOwner: '' });
   const data0 = await request('GET', '/api/sheets?action=getSettings', null, { Cookie: cookieOf(first) });
   assert.equal(data0.status, 401);
   assert.equal(data0.json.error, 'name_required', 'ordinary routes refuse the name-less session');
@@ -140,7 +144,7 @@ test('A: two-step login — {pin} mints a short name-less PIN-stage session; {pi
   assert.match(sessionCookie, /HttpOnly/);
   assert.match(sessionCookie, /SameSite=Lax/);
   const me = await request('GET', '/api/me', null, { Cookie: 'ezone_session=' + token });
-  assert.deepEqual(me.json, { ok: true, user: 'ורד', moneyScope: 'full' });
+  assert.deepEqual(me.json, { ok: true, user: 'ורד', moneyScope: 'full', collectionsOwner: 'אורן' });
 });
 
 test('A: the user is accepted ONLY from SESSION_USERS — listed names round-trip; unknown / retired / free-text names are REFUSED (403, no cookie); a wrong PIN with a user mints nothing', async () => {
@@ -150,7 +154,7 @@ test('A: the user is accepted ONLY from SESSION_USERS — listed names round-tri
     assert.equal(res.status, 200);
     const ck = setCookies(res).find((c) => c.startsWith('ezone_session=')).split(';')[0];
     const me = await request('GET', '/api/me', null, { Cookie: ck });
-    assert.deepEqual(me.json, { ok: true, user: name, moneyScope: name === 'דנה' ? 'ops' : 'full' });
+    assert.deepEqual(me.json, { ok: true, user: name, moneyScope: SCOPE_OF[name] || 'full', collectionsOwner: 'אורן' });
   }
   for (const bad of ['HACKER', 'ורד<script>', 'ורדx', 'ירדן']) {
     const res = await request('POST', '/api/verify-pin', { pin: DUMMY_PIN, user: bad });
@@ -181,7 +185,7 @@ test('A: GET /api/users is PUBLIC (one-screen sign-in): only the fixed first nam
   const ok = await request('GET', '/api/users', null, { Cookie: cookieOf(login) });
   assert.equal(ok.status, 200);
   assert.deepEqual(ok.json, { ok: true, users: SESSION_USERS });
-  assert.deepEqual(ok.json.users, ['ורד', 'אורן', 'דנה'], 'the three current names, nothing invented (ירדן is retired)');
+  assert.deepEqual(ok.json.users, ['ורד', 'אורן', 'דנה', 'אורטל', 'שלומית'], 'the current names + the two payment controllers (2026-12-01), nothing invented (ירדן is retired)');
   const route = server._router.stack.find((m) => m.route && m.route.path === '/api/users');
   assert.ok(route, '/api/users mounted');
   assert.ok(!route.route.stack.some((l) => l.handle === server.requireLoginStage || l.handle === server.requireSession), '/api/users is deliberately open (names only)');

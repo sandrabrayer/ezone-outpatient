@@ -75,7 +75,7 @@ global.fetch = async (url, init) => {
 };
 
 const { createSessionToken, verifySessionToken, readSessionUser, DEFAULT_TTL_SECONDS } = require('../lib/session');
-const { SESSION_USERS } = require('../lib/users');
+const { SESSION_USERS, CONTROLLER_USERS, ASSIGNEE_USERS } = require('../lib/users');
 const server = require('../server');
 
 let httpServer;
@@ -169,8 +169,11 @@ test('B: SESSION_USERS equals the index.html assignedTo options (nothing invente
   assert.ok(m, 'assignedTo select missing');
   const options = Array.from(m[1].matchAll(/<option(?:[^>]*)>([^<]*)<\/option>/g))
     .map((x) => x[1].trim()).filter((v) => v && v !== '—');
-  assert.deepEqual(SESSION_USERS, options);
-  assert.deepEqual(SESSION_USERS, ['ורד', 'אורן', 'דנה']); // ירדן retired (test/retire-user-yarden.test.js)
+  // 2026-12-01: the dropdown offers the ASSIGNABLE names — the login roster minus the payment
+  // controllers (אורטל / שלומית sign in, but nothing is ever assigned to them)
+  assert.deepEqual(ASSIGNEE_USERS, options);
+  assert.deepEqual(SESSION_USERS.filter((n) => CONTROLLER_USERS.indexOf(n) < 0), options);
+  assert.deepEqual(SESSION_USERS, ['ורד', 'אורן', 'דנה', 'אורטל', 'שלומית']); // ירדן retired (test/retire-user-yarden.test.js); controllers appended 2026-12-01
 });
 
 test('B: verify-pin sets an HttpOnly SameSite=Lax 7-day cookie; Secure only behind HTTPS', async () => {
@@ -234,9 +237,9 @@ test('B: /api/me round-trips the cookie user; legacy cookie -> ""; no cookie -> 
   assert.equal((await request('GET', '/api/me')).status, 401);
   const named = await request('GET', '/api/me', null, { Cookie: cookieOf(await login('אורן')) });
   assert.equal(named.status, 200);
-  assert.deepEqual(named.json, { ok: true, user: 'אורן', moneyScope: 'full' });
+  assert.deepEqual(named.json, { ok: true, user: 'אורן', moneyScope: 'full', collectionsOwner: 'אורן' });
   const legacy = await request('GET', '/api/me', null, { Cookie: cookieOf(await login()) });
-  assert.deepEqual(legacy.json, { ok: true, user: '', moneyScope: 'ops' });
+  assert.deepEqual(legacy.json, { ok: true, user: '', moneyScope: 'ops', collectionsOwner: '' });
 });
 
 test('B: /api/sheets GET + POST, /api/continuation-roster and /api/debug/* are 401 without a cookie (and with a bad one); 200 with', async () => {
