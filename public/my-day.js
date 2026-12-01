@@ -64,6 +64,9 @@
     var tasks = Array.isArray(i.tasks) ? i.tasks : null;           // persisted CRM tasks (OP-CRM-3B); null = unavailable
     var activity = Array.isArray(i.activity) ? i.activity : null;  // CRM events; null = unavailable
     var renewalInfo = typeof i.renewalInfo === 'function' ? i.renewalInfo : function () { return { status: 'unknown' }; };
+    // The collections owner ROLE (2026-12-01): the name the server sent (GET /api/me collectionsOwner).
+    // Every DERIVED collection row is hers — a debt never sits without an owner. '' = unknown (old server).
+    var collectionsOwner = s(i.collectionsOwner);
     var rowsBy = { tasks: [], leads: [], plans: [], renewals: [], approvals: [], continuity: [] };
 
     // Phase C: ONE task engine. Persisted open/deferred tasks are rows of their own;
@@ -152,7 +155,7 @@
       activeClients.forEach(function (c) {
         var info = renewalInfo(c) || { status: 'unknown' };
         if (coveredBy('client', c.id, ['collection'])) return;
-        var base = { subjectKind: 'client', subjectId: s(c.id), name: s(c.name) || '—', sub: [s(c.serviceType), s(c.location)].filter(Boolean).join(' · '), owner: s(c.assignedTo), time: '', open: 'client' };
+        var base = { subjectKind: 'client', subjectId: s(c.id), name: s(c.name) || '—', sub: [s(c.serviceType), s(c.location)].filter(Boolean).join(' · '), owner: collectionsOwner || s(c.assignedTo), time: '', open: 'client' };
         if (info.status === 'overdue') rowsBy.renewals.push(Object.assign(base, { id: 'renew:overdue:' + c.id, kind: 'renewal_overdue', action: 'תשלום לא שולם — גבייה / החלטה על עצירה', why: info.daysLeft != null && info.daysLeft < 0 ? 'באיחור של ' + Math.abs(info.daysLeft) + ' ימים' : 'המחזור הנוכחי לא שולם', when: isoDay(info.renewalDate), state: 'late', priority: 'late', money: true }));
         else if (info.status === 'due_soon') rowsBy.renewals.push(Object.assign(base, { id: 'renew:soon:' + c.id, kind: 'renewal_due', action: 'חידוש — לגבות לפני המועד', why: info.daysLeft === 0 ? 'היום' : info.daysLeft === 1 ? 'מחר' : 'בעוד ' + info.daysLeft + ' ימים', when: isoDay(info.renewalDate), state: info.daysLeft === 0 ? 'today' : 'wait', priority: info.daysLeft === 0 ? 'today' : 'wait', money: true }));
       });
@@ -181,7 +184,7 @@
       if (!x || !s(x.id) || (o.money && !money)) return;
       var d = isoDay(x.date), tm = s(x.time), cid = s(x.clientId);
       var base = { otsId: s(x.id), subjectKind: 'client', subjectId: cid, clientId: cid, name: nameOf['client:' + cid] || s(x.patientName) || '—',
-        sub: 'טיפול חד פעמי · ' + s(x.therapist), owner: '', open: 'client', when: d, time: tm, money: !!o.money };
+        sub: 'טיפול חד פעמי · ' + s(x.therapist), owner: o.money ? collectionsOwner : '', open: 'client', when: d, time: tm, money: !!o.money };
       if (o.kind === 'one_time_today') rowsBy.tasks.push(Object.assign(base, { id: 'ots:today:' + x.id, kind: o.kind, action: 'טיפול חד פעמי' + (tm ? ' ' + tm : '') + ' — ' + s(x.therapist), why: 'היום', state: 'today', priority: tm ? 'binding' : 'today' }));
       else if (o.kind === 'one_time_unmarked') rowsBy.tasks.push(Object.assign(base, { id: 'ots:unmarked:' + x.id, kind: o.kind, action: 'לעדכן אם הטיפול החד פעמי התקיים', why: 'הטיפול היה ב-' + fmtDate(d) + (tm ? ' ' + tm : '') + ' — אין תוצאה', state: 'late', priority: 'exception' }));
       else if (o.kind === 'one_time_therapist_cancelled') rowsBy.approvals.push(Object.assign(base, { id: 'ots:tcancel:' + x.id, kind: o.kind, action: 'המטפל/ת ביטל/ה — לתאם מועד חדש או לסגור', why: 'נקבע ל-' + fmtDate(d) + (tm ? ' ' + tm : ''), state: 'late', priority: 'exception' }));

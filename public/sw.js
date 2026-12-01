@@ -123,7 +123,11 @@
 // v46 (2026-11-25, «שבועיים» frequency unit): app.js + charges-logic.js changed
 //   (CHANGELOG-session-unit-biweekly.md). Bumped from the repo value v45 (deploy-branch HEAD 752b4b1,
 //   #195 merged); the LIVE /sw.js was NOT reachable from this session — confirm production serves v45 before release.
-var CACHE = 'ezone-outpatient-v46';
+// v47 (2026-12-01, collections owner + «אימות תשלומים»): new public/payment-verification.js + its script tag;
+//   index.html (the controllers' tab and page, the «ממתין לאימות» panel in «גבייה»), app.js, my-day.js and
+//   style.css changed (CHANGELOG-collections-roles-verification.md). Bumped from the repo value v46 (deploy-branch
+//   HEAD 0a0af0f); the LIVE /sw.js was NOT reachable from this session — confirm production serves v46 before release.
+var CACHE = 'ezone-outpatient-v47';
 var SHELL = [
   './',
   './index.html',

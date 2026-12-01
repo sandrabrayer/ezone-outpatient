@@ -54,6 +54,8 @@
         <button class="tab" data-view="continuation">מסלול המשך</button>
         <button class="tab" data-view="packages" id="packagesTab">תמחור חבילות</button>
         <button class="tab" data-view="payouts">תשלומי מטפלים</button>
+        <!-- Payment controllers only (אורטל / שלומית, 2026-12-01): their whole app. Hidden for everyone else. -->
+        <button class="tab" data-view="verify" id="verifyTab" hidden>אימות תשלומים</button>
         <!-- Archive-like views last (CRM nav order, 2026-11-03): win-back of lost leads, then inactive patients. -->
         <button class="tab" data-view="retention">שימור לידים</button>
         <button class="tab" data-view="inactive">מטופלים לא פעילים</button>
@@ -211,6 +213,14 @@
           <div class="panel-title">יתרות פתוחות מתאריכים קודמים</div>
           <div id="billingOpenList" class="billing-list"></div>
         </div>
+        <!-- Payments the collections owner recorded that accounting (אורטל / שלומית) has not confirmed
+             in the bank yet, and the ones sent back «לבירור». Read-only here; a reported payment is
+             PAID for every calculation on this screen (CHANGELOG-collections-roles-verification.md). -->
+        <div class="panel">
+          <div class="panel-title">ממתין לאימות הנהלת חשבונות <span id="billingVerifyTotal" class="panel-sub"></span></div>
+          <div class="billing-list-note">תשלום שדווח נחשב שולם; הנהלת חשבונות מאמתת שהכסף נכנס לבנק. תשלום שסומן לבירור חוזר כמשימת גבייה.</div>
+          <div id="billingVerifyList" class="pv-list"></div>
+        </div>
         <div class="panel">
           <div class="panel-title">סיכום חודשי <span id="billMonthLabel" class="panel-sub"></span></div>
           <div class="billing-summary-row">
@@ -231,6 +241,15 @@
           <div class="billing-list-note">זיכויים משולמים ב־15 בחודש, לעולם לא במועד סיום הטיפול</div>
           <div id="creditsPayoutList" class="credit-payout-list"></div>
         </div>
+      </section>
+
+      <!-- אימות תשלומים — the payment controllers' page (2026-12-01). -->
+      <section id="view-verify" class="view">
+        <div class="toolbar">
+          <h2 class="view-title">אימות תשלומים</h2>
+          <div class="billing-list-note">«אמת» — הכסף נמצא בבנק. «סמן לבירור» — הכסף לא נמצא או שהסכום שונה; נפתחת משימה לאחראי/ת הגבייה.</div>
+        </div>
+        <div id="verifyRoot" class="pv-list"></div>
       </section>
 
       <!-- Monthly revenue (הכנסות חודשיות) -------------------------------
@@ -1296,6 +1315,7 @@
   <script src="one-time-sessions.js?v=__BUILD__" defer></script>
   <script src="session-outcome.js?v=__BUILD__" defer></script>
   <script src="patient-type.js?v=__BUILD__" defer></script>
+  <script src="payment-verification.js?v=__BUILD__" defer></script>
   <!-- treatment-map.js (price table) and therapist-pay.js (pay rates) are NOT public:
        the server answers 401 without a session, so they are loaded by app.js AFTER
        sign-in, in this order (therapist-payout.js reads TherapistPay when it loads).
