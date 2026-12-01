@@ -5,6 +5,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### CI only: the browser job may run 20 minutes instead of 10 (2026-12-01)
+- On the merge commit of #204 (`f10a288`) the browser-tooling install took 7m14s (usually ~1 min) and the 10-minute limit cancelled `lead-save-browser` mid-test; on #203's merge commit the same job took 9.5 minutes. Railway's «Wait for CI» did not deploy either commit. The tests take ~3 minutes; only the limit changed. No application code.
+
 ### Test only: the retention-deadline test no longer depends on the wall clock (2026-12-01)
 - `test/nightly-segmented-backup.test.js` «retention stops at its deadline» compared a wall-clock deadline with the harness's frozen clock and failed whenever 1 ms passed in between. It failed on the merge commit of #203 (`fb1a439`), so Railway's «Wait for CI» did not deploy it. The deadline now comes from the harness clock. No production code changed.
 
