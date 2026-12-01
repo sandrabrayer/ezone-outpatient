@@ -32,6 +32,7 @@ const REQUIRED_SECTIONS = [
   'הרשאות',
   'יצירת קשר, משימות והיסטוריה (CRM)',
   'פעולות יומיומיות',
+  'אימות תשלומים (הנהלת חשבונות)', // 2026-12-01, CHANGELOG-collections-roles-verification.md
   'הכנסות חודשיות',
   'תשלום למטפלים',
   'תמחור חבילות (ורד בלבד)',
@@ -150,4 +151,17 @@ test('13. package-pricing section: Vered-only, "priced" is not "paid", the tab e
   assert.ok(s.includes('אורן ושחר אינם רואים מחירים'), 'managers never see prices');
   assert.ok(/<button class="tab[^"]*" data-view="packages"[^>]*>תמחור חבילות<\/button>/.test(indexHtml), 'tab exists in the topbar');
   assert.doesNotMatch(s, /\d{3,}/, 'no amounts or codes in the guide');
+});
+
+test('payment verification section: who verifies, that a reported payment is paid, and the wording matches the app', () => {
+  const s = section('אימות תשלומים (הנהלת חשבונות)');
+  assert.ok(s.includes('אורטל') && s.includes('שלומית') && s.includes('אורן'), 'names the roles');
+  assert.ok(s.includes('תשלום שדווח נחשב שולם'), 'a reported payment is paid');
+  assert.ok(s.includes('האימות לעולם אינו עוצר טיפול'), 'verification never blocks treatment');
+  // the labels the guide teaches exist in the shipped UI
+  const appJs = fs.readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8');
+  const pvJs = fs.readFileSync(path.join(ROOT, 'public', 'payment-verification.js'), 'utf8');
+  for (const label of ['אימות תשלומים', 'ממתין לאימות הנהלת חשבונות']) assert.ok(indexHtml.includes(label), 'index.html has «' + label + '»');
+  for (const label of ['ממתינים לאימות', 'סומנו לבירור', 'אומתו לאחרונה', 'סמן לבירור', '>אמת<']) assert.ok(appJs.includes(label), 'app.js has «' + label + '»');
+  assert.ok(pvJs.includes('התשלום עודכן מאז שהמסך נטען'), 'the «payment changed» message the guide quotes');
 });
