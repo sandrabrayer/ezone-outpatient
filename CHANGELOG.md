@@ -5,6 +5,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Test only: the retention-deadline test no longer depends on the wall clock (2026-12-01)
+- `test/nightly-segmented-backup.test.js` «retention stops at its deadline» compared a wall-clock deadline with the harness's frozen clock and failed whenever 1 ms passed in between. It failed on the merge commit of #203 (`fb1a439`), so Railway's «Wait for CI» did not deploy it. The deadline now comes from the harness clock. No production code changed.
+
 ### Collections owner (role) + «אימות תשלומים» for accounting — DRAFT (2026-12-01)
 - אורן is the collections owner (a role constant): every collection row on «היום» shows her as «אחראי», collection tasks default to her. אורטל and שלומית sign in with personal PINs (`USER_PIN_ORTAL` / `USER_PIN_SHLOMIT`) to ONE page, «אימות תשלומים»: «אמת» or «סמן לבירור» (reason required → a collection task for the owner, closed automatically when the payment is later verified). «גבייה» shows a read-only «ממתין לאימות» panel.
 - A controller session is a server-side allow-list (three verification calls + sign in / out); everything else is refused before any upstream call. Only controllers verify, and they cannot record payments (four eyes).
