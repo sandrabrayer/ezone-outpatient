@@ -194,7 +194,8 @@ test('routes: price / pay constants files are 403 for דנה, served to ורד /
   r = await request('GET', '/treatment-map.js', null, H(v)); assert.equal(r.status, 200);
   r = await request('GET', '/treatment-map.js', null, H(o)); assert.equal(r.status, 200);
   r = await request('GET', '/treatment-map.js'); assert.equal(r.status, 401);
-  r = await request('GET', '/api/me', null, H(d)); assert.deepEqual(r.json, { ok: true, user: 'דנה', moneyScope: 'ops' });
+  // collectionsOwner (2026-12-01): the role holder's name rides on /api/me for every named session
+  r = await request('GET', '/api/me', null, H(d)); assert.deepEqual(r.json, { ok: true, user: 'דנה', moneyScope: 'ops', collectionsOwner: 'אורן' });
   r = await request('GET', '/api/me', null, H(v)); assert.equal(r.json.moneyScope, 'full');
   r = await request('GET', '/api/me', null, H(o)); assert.equal(r.json.moneyScope, 'full');
 });
