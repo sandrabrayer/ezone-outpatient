@@ -44,7 +44,10 @@ jobs:
     # pinned Playwright 1.51.1 has no chromium-headless-shell build — the browser
     # install failed before any test ran. Move this together with the Playwright pin.
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # 20 (2026-12-01): the browser tooling install alone took 7m14s on the merge of #204 and the old
+    # 10-minute limit cancelled the job mid-test; Railway's «Wait for CI» then refused to deploy. The
+    # tests themselves take ~3 minutes; the margin is for a slow package / browser download.
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v5
