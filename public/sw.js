@@ -129,7 +129,10 @@
 //   HEAD 0a0af0f); the LIVE /sw.js was NOT reachable from this session — confirm production serves v46 before release.
 // v48 (2026-12-02, names without a PIN): app.js — the «אחראי» pickers offer only names that can sign in
 //   (CHANGELOG-names-without-pin.md). Bumped from v47, which production has served since 3a9a8a7 (#203–#205).
-var CACHE = 'ezone-outpatient-v48';
+// v49 (2026-12-02, renewal aimed at a paid month): app.js + index.html — the «חידוש ותשלום» window explains a
+//   card stuck on a paid month and keeps a refusal's reason on screen (CHANGELOG-renewal-paid-cycle.md).
+//   Bumped from v48, which production serves (read from the live /sw.js on 2026-12-02, commit 7456d06).
+var CACHE = 'ezone-outpatient-v49';
 var SHELL = [
   './',
   './index.html',

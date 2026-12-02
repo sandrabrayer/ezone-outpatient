@@ -75,6 +75,7 @@ async function submitFutureRenewal(confirmResult, paidDate = '2026-10-25') {
     async apiPostAction(action, body) { actions.push({ action, body: copy(body) }); return sb.post({ action, ...copy(body) }); },
     showRenewalOperation(op) { f.ctx.renewSourceState.operation = op; },
     renewalErrorMessage: err => String(err),
+    renewNotice() {}, // the on-screen refusal line (2026-12-02); cleared at the start of every attempt
     async refreshRenewalState() { assert.fail('unexpected recovery path'); }
   });
   vm.runInContext(named('submitDurableRenewal'), f.ctx);
