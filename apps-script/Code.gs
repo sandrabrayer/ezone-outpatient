@@ -6143,6 +6143,66 @@ function _voidContact(payload) {
   } finally { try { lock.releaseLock(); } catch (_) {} }
 }
 
+/* ===== A renewal aimed at a cycle that is already PAID (2026-12-02, CHANGELOG-renewal-paid-cycle.md) =====
+ * Oren, 01/12/2026: «לא הצלחתי לבצע חידוש תשלום». The card's stored nextBillingDate still named a cycle
+ * whose payment row was already paid (the row was settled without advancing the date), so חידוש ותשלום
+ * opened for THAT cycle and refused with «כבר קיימת רשומת תשלום לחודש הזה» — a dead end: no renewal
+ * could ever be recorded for the patient, and the overdue lists counted the debt from the wrong month.
+ *
+ * getRenewalState now says so (cycleSettled) and this action moves the stored date forward — nothing else:
+ *   - ONE cell (Clients.nextBillingDate) through _writeNextBillingDate (which refuses while a financial
+ *     operation of this client is open and stamps who/when); no payment row is created or changed;
+ *   - the new date is the day after the paid row's recorded coverage, or the next billing-day cycle when
+ *     the row records none — the same rules a renewal uses (_finDayAfter / _finNext);
+ *   - only when the cycle the browser saw is still the stored cycle and its single row is still the same
+ *     PAID row (expectedCycle / expectedPaymentId) — anything else is refused, never guessed;
+ *   - money: refused for an operational session; script lock; recovery hold; one Activity event
+ *     (billing_date_advanced, money) so the change is on the patient's trail. */
+function _finSettledCycle(c, id) {
+  var cycle = _finDue(c);
+  var rows = _finPayments(_finCyclePaymentId(id, cycle), id, cycle, true);
+  if (rows.length !== 1 || _resolvePaymentStatus(rows[0].status) !== 'paid') return null;
+  var row = rows[0], end = _coverageDateISO(row.coverageEnd);
+  var next = end ? _finDayAfter(end) : _finNext(c, cycle);
+  if (!next || _coverageDateISO(next) !== next || next <= cycle) return null; // cannot be advanced safely → ordinary review path
+  return { cycleDate: cycle, paymentId: String(row.id), nextBillingDate: next,
+    amountPaid: Number(row.amountPaid) || 0, paymentDate: _coverageDateISO(row.paymentDate) || '',
+    coverageStart: _coverageDateISO(row.coverageStart) || '', coverageEnd: end || '' };
+}
+function _bdaDate(iso) { var t = String(iso || ''); return t.slice(8, 10) + '/' + t.slice(5, 7) + '/' + t.slice(0, 4); }
+/* POST action=advancePaidCycle { clientId, expectedCycle, expectedPaymentId, submissionId } */
+function _advancePaidCycle(payload) {
+  if (_isOpsScope(payload)) return _crmNo('forbidden_money_action');
+  var actor = _crmActor(payload);
+  if (!actor) return _crmNo('named_session_required');
+  var sid = _crmSubmissionId(payload && payload.submissionId);
+  if (!sid) return _crmNo('bad_submission_id');
+  var id = String(payload && payload.clientId != null ? payload.clientId : '').trim();
+  var expectedCycle = String(payload && payload.expectedCycle != null ? payload.expectedCycle : '');
+  var expectedPaymentId = String(payload && payload.expectedPaymentId != null ? payload.expectedPaymentId : '');
+  if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(expectedCycle) || !expectedPaymentId) return _crmNo('bad_request');
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return _crmNo('busy');
+  try {
+    if (PropertiesService.getScriptProperties().getProperty('OUTPATIENT_RECOVERY_HOLD')) return _crmNo('recovery_pending');
+    var hit;
+    try { hit = _finClient(id); } catch (e) { return _crmNo(String(e && e.message || 'client_not_found')); }
+    var settled = _finSettledCycle(hit.client, id);
+    if (!settled) return _crmNo('cycle_not_settled');
+    if (settled.cycleDate !== expectedCycle || settled.paymentId !== expectedPaymentId) return _crmNo('renewal_period_changed');
+    try {
+      if (!_writeNextBillingDate(hit.sheet, id, settled.nextBillingDate, actor)) return _crmNo('client_not_found');
+    } catch (e2) {
+      if (String(e2 && e2.message) === 'financial_operation_pending') return _crmNo('financial_operation_pending');
+      throw e2;
+    }
+    _activityAppend(_ensureSheet(ACTIVITY_SHEET, ACTIVITY_HEADERS), _activityEvent('billing_date_advanced', { clientId: id }, actor,
+      'מועד הגבייה עודכן ל-' + _bdaDate(settled.nextBillingDate) + ' (התשלום של ' + _bdaDate(settled.cycleDate) + ' כבר רשום)',
+      { from: settled.cycleDate, to: settled.nextBillingDate, paymentId: settled.paymentId, money: true }, 'bda:' + sid));
+    return { ok: true, clientId: id, from: settled.cycleDate, nextBillingDate: settled.nextBillingDate };
+  } finally { try { lock.releaseLock(); } catch (_) {} }
+}
+
 /* ===== Payment verification (2026-12-01, CHANGELOG-collections-roles-verification.md) =====
  * Sandra, 01/12/2026: the collections owner (אורן, for now) records payments; accounting
  * (אורטל, שלומית) only confirms that the money reached the bank.
@@ -6824,8 +6884,11 @@ function _getRenewalState(payload) {
     var cycle = _finDue(c), paymentId = _finCyclePaymentId(id, cycle), rows = _finPayments(paymentId, id, cycle, true);
     if (rows.length > 1) return { ok: false, error: 'renewal_duplicate_cycle' };
     if (rows.length && (String(rows[0].clientId) !== id || _coverageDateISO(rows[0].dueDate) !== cycle)) return { ok: false, error: 'renewal_cycle_requires_review' };
+    // cycleSettled (2026-12-02): the stored cycle's row is already PAID — a renewal aimed at it can never be
+    // recorded. The browser explains it and offers advancePaidCycle; null in every ordinary case.
     return { ok: true, protocol: 1, coveragePolicy: 'payment-date-v2', client: c, snapshot: _finSnapshot(c), cycleDate: cycle,
-      paymentId: rows.length ? rows[0].id : paymentId, priorPayment: rows.length ? rows[0] : null };
+      paymentId: rows.length ? rows[0].id : paymentId, priorPayment: rows.length ? rows[0] : null,
+      cycleSettled: _finSettledCycle(c, id) };
   } finally { lock.releaseLock(); }
 }
 function _reserveRenewal(payload) {
@@ -8890,6 +8953,8 @@ var SOURCE_POST_AUTH = {
   acknowledgeRenewal: 'OUTPATIENT_PROXY_SECRET',
   applyRenewal: 'OUTPATIENT_PROXY_SECRET',
   reserveRenewal: 'OUTPATIENT_PROXY_SECRET',
+  // 2026-12-02: move a card's billing date past a cycle that is already paid (one cell; money).
+  advancePaidCycle: 'OUTPATIENT_PROXY_SECRET',
   getRenewalState: 'OUTPATIENT_PROXY_SECRET',
   saveAll: 'OUTPATIENT_PROXY_SECRET',
   getData: 'OUTPATIENT_PROXY_SECRET',
@@ -9123,6 +9188,7 @@ function doPost(e) {
     if (action === 'resolveRenewalReview') return _json(_resolveRenewalReview(payload));
     if (action === 'getRenewalState') return _json(_getRenewalState(payload));
     if (action === 'reserveRenewal') return _json(_reserveRenewal(payload));
+    if (action === 'advancePaidCycle') return _json(_advancePaidCycle(payload));
     if (action === 'applyRenewal') return _json(_applyRenewal(payload));
     if (action === 'acknowledgeRenewal') return _json(_finishRenewal(payload, false));
     if (action === 'cancelRenewal') return _json(_finishRenewal(payload, true));

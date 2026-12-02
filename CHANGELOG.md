@@ -5,6 +5,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### «חידוש ותשלום» no longer dead-ends on a month that is already paid — DRAFT (2026-12-02)
+- Oren (01/12/2026): «לא הצלחתי לבצע חידוש תשלום». Cause found on the live record: the card's stored billing date still named October although October's payment was recorded, so the window opened for October and could only answer «כבר קיימת רשומת תשלום לחודש הזה». Now the window says so (amount, paid date, coverage) and offers one button, «עדכון מועד הגבייה», that moves the billing date to the day after the recorded coverage — one cell, no payment created or changed, audited — after which the next month renews normally. One active patient of 32 was in this state.
+- A refused renewal keeps its reason **and its code** on screen until the next attempt (the toast used to disappear, so nobody could say why it failed).
+- New source action `advancePaidCycle` (money scope; refused for ops and controllers; lock + recovery hold + open-operation guard; refuses unless the cycle and row are exactly what the browser saw). `getRenewalState` gains `cycleSettled`. No sheet/header change. SW v49. See CHANGELOG-renewal-paid-cycle.md.
+
 ### A name without a usable PIN is switched off — DRAFT (2026-12-02)
 - Sandra removed `USER_PIN_DANA` and the name was still on the sign-in screen. Now a personal-PIN name (אורן, דנה, אורטל, שלומית) whose Railway variable is unset, malformed or duplicated is **not offered on the sign-in screen**, **holds no session** (an open 7-day cookie is refused at once) and is **not offered as an assignee** for new work. A record that already holds the name keeps showing it. ורד (shared `APP_PIN`) is unchanged. No Apps Script change. SW v48. See CHANGELOG-names-without-pin.md.
 

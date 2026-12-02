@@ -1043,11 +1043,21 @@
         <div class="modal-sub" style="margin-bottom:8px;color:#9fcfcf;font-weight:600;">
           <span id="renewClientName"></span>
         </div>
+        <!-- Why the last attempt was not saved — stays on screen (a toast disappears) with the reason code. -->
+        <p id="renewNotice" class="crm-err" role="alert" hidden></p>
         <div id="renewRecovery" class="renew-recovery" role="status" hidden>
           <p id="renewRecoveryText"></p>
           <button type="button" class="btn btn-primary" id="renewResume">בדיקה והמשך החידוש המקורי</button>
           <button type="button" class="btn btn-ghost" id="renewReviewResolve" hidden>סיום בדיקה ידנית ללא שינוי נתונים</button>
           <button type="button" class="btn btn-ghost" id="renewCancelIntent" hidden>ביטול בקשה שטרם בוצעה</button>
+          <button type="button" class="btn btn-ghost" data-close>סגירה</button>
+        </div>
+        <!-- The card's billing date still points at a month whose payment is already recorded (2026-12-02,
+             CHANGELOG-renewal-paid-cycle.md): explain it and offer to move the date forward — one cell, no payment.
+             Placed AFTER #renewRecovery so that block's «סגירה» stays the modal's first [data-close]. -->
+        <div id="renewSettled" class="renew-recovery" role="status" hidden>
+          <p id="renewSettledText"></p>
+          <button type="button" class="btn btn-primary" id="renewSettledAdvance">עדכון מועד הגבייה</button>
           <button type="button" class="btn btn-ghost" data-close>סגירה</button>
         </div>
         <form id="renewForm" class="form-grid">

@@ -799,7 +799,8 @@
     'saveSettings', 'repairStaleNextBilling', 'mergeClients',
     'reserveRenewal', 'applyRenewal', 'cancelRenewal', 'acknowledgeRenewal', 'resolveRenewalReview',
     'reserveExtraCharge', 'applyExtraCharge', 'acknowledgeExtraCharge', 'cancelExtraCharge', 'resolveExtraChargeReview',
-    'createOneTimeSession', 'updateOneTimeSession', 'cancelOneTimeSession', 'markOneTimeSession'
+    'createOneTimeSession', 'updateOneTimeSession', 'cancelOneTimeSession', 'markOneTimeSession',
+    'advancePaidCycle'
   ];
   var CLIENT_MONEY_COMPARE = ['pricePerSession', 'paymentStatus', 'paymentDate', 'billingDay', 'billingType', 'bundleSize', 'bundlePrice', 'bundlePaid', 'paymentLink', 'billingMode', 'nextBillingDate'];
   var FINANCE_UNAVAILABLE_MSG = 'פעולה כספית חסומה: נתוני התשלומים / החיובים לא נטענו. רעננו את המסך ונסו שוב.';
@@ -8523,6 +8524,8 @@
     if (message.indexOf('renewal_payment_exists') >= 0) return 'כבר קיימת רשומת תשלום לחודש הזה. יש לבדוק אותה בגבייה לפני חידוש.';
     if (message.indexOf('renewal_advance_confirmation_required') >= 0) return 'כבר דווח תשלום באותו תאריך. כדי לרשום מקדמה נוספת לחודש הבא יש לפתוח מחדש ולאשר במפורש שזה תשלום נפרד.';
     if (message.indexOf('renewal_snapshot_changed') >= 0 || message.indexOf('renewal_period_changed') >= 0) return 'פרטי המטופל השתנו. יש לפתוח את החידוש מחדש ולבדוק את החודש והסכום.';
+    if (message.indexOf('cycle_not_settled') >= 0) return 'מועד הגבייה כבר עודכן או שהתשלום השתנה. יש לפתוח את החלון מחדש.';
+    if (message.indexOf('financial_operation_pending') >= 0) return 'יש פעולת תשלום פתוחה למטופל. יש להשלים או לסגור אותה לפני עדכון מועד הגבייה.';
     return 'לא ניתן לאמת את מצב החידוש. יש לפתוח שוב את החלון כדי לבדוק מה נשמר; אין ליצור חידוש נוסף בינתיים.';
   }
   function showRenewalOperation(op) {
@@ -8536,6 +8539,7 @@
     busyEnd($('#renewResume'));
     busyEnd($('#renewReviewResolve'));
     form.hidden = true;
+    $('#renewSettled').hidden = true;
     $('#renewClientName').textContent = 'חידוש לחודש ' + monthLabel(op.cycleDate);
     form.querySelectorAll('input, textarea, select').forEach(function (el) { el.disabled = true; });
     $('#renewSubmit').hidden = true;
@@ -8559,6 +8563,10 @@
     if (data.operation) { showRenewalOperation(data.operation); return; }
     if (data.coveragePolicy !== 'payment-date-v2' || !data.paymentId) throw new Error('renewal_coverage_protocol_unavailable');
     if (!data.client || !data.snapshot || !data.cycleDate) throw new Error('renewal_state_missing');
+    // The stored billing date names a month that is already PAID: nothing can be renewed for it. Explain and
+    // offer the one safe step (move the date forward) instead of a form that can only be refused.
+    if (data.cycleSettled && data.cycleSettled.nextBillingDate) { showRenewalSettled(data); return; }
+    $('#renewSettled').hidden = true;
     renewSourceState = data;
     var client = normalizeClientFromSheet(data.client), form = $('#renewForm');
     form.hidden = false;
@@ -8582,6 +8590,54 @@
     $('#renewMarkPaid').hidden = true;
     busyEnd($('#renewMarkPaid'));
   }
+  /* The reason the last renewal attempt was not saved, kept ON SCREEN with its code so it can be read and
+   * reported (Oren, 01/12/2026: «לא הצלחתי לבצע חידוש תשלום» — the toast was gone and nobody knew why). */
+  function renewNotice(text, err) {
+    var el = $('#renewNotice');
+    if (!el) return;
+    var code = String(err && (err.code || err.message) || '').match(/^[a-z][a-z0-9_]{2,60}$/i);
+    el.textContent = text ? text + (code ? ' (קוד: ' + code[0] + ')' : '') : '';
+    el.hidden = !text;
+  }
+  function showRenewalSettled(data) {
+    var s = data.cycleSettled, form = $('#renewForm');
+    renewSourceState = { settled: s };
+    form.hidden = true;
+    form.querySelectorAll('input, textarea, select').forEach(function (el) { el.disabled = true; });
+    $('#renewSubmit').hidden = true;
+    $('#renewMarkPaid').hidden = true;
+    $('#renewRecovery').hidden = true;
+    var name = data.client && data.client.name ? String(data.client.name) : '';
+    $('#renewClientName').textContent = (name ? name + ' — ' : '') + 'התשלום של ' + monthLabel(s.cycleDate) + ' כבר רשום';
+    $('#renewSettledText').textContent = 'בכרטיס רשום מועד גבייה ' + displayDate(s.cycleDate) + ', אבל התשלום הזה כבר נרשם: ' + money(s.amountPaid) +
+      (s.paymentDate ? ', שולם ב-' + displayDate(s.paymentDate) : '') + (s.coverageEnd ? ', מכסה עד ' + displayDate(s.coverageEnd) : '') +
+      '. מועד הגבייה בכרטיס לא התקדם, ולכן אי אפשר לרשום חידוש. הכפתור מעדכן רק את מועד הגבייה ל-' + displayDate(s.nextBillingDate) +
+      ' — לא נוצר ולא משתנה שום תשלום. מיד אחר כך אפשר לרשום את החידוש הבא.';
+    var btn = $('#renewSettledAdvance');
+    busyEnd(btn);
+    btn.disabled = state.role !== 'editor';
+    $('#renewSettled').hidden = false;
+  }
+  function advanceSettledCycle() {
+    var s = renewSourceState && renewSourceState.settled, btn = $('#renewSettledAdvance');
+    if (!s || !renewClientId || busyIs(btn)) return;
+    var cid = renewClientId, token = renewLoadToken;
+    busyStart(btn);
+    renewNotice('');
+    apiPostAction('advancePaidCycle', { clientId: cid, expectedCycle: s.cycleDate, expectedPaymentId: s.paymentId, submissionId: 'adv-' + uid() })
+      .then(function (res) {
+        toast('מועד הגבייה עודכן ל-' + displayDate(res && res.nextBillingDate || s.nextBillingDate));
+        return loadAll();
+      })
+      .catch(function (err) { renewNotice(renewalErrorMessage(err), err); })
+      .then(function () {
+        busyEnd(btn);
+        // a fresh source read decides what the window shows next: the renewal form for the following month
+        if (token === renewLoadToken && renewClientId === cid) {
+          return refreshRenewalState(cid, token).catch(function (err) { $('#renewClientName').textContent = renewalErrorMessage(err); });
+        }
+      });
+  }
   async function openRenewModal(client) {
     renewClientId = client.id;
     renewSourceState = null;
@@ -8594,6 +8650,8 @@
     $('#renewSubmit').disabled = true;
     $('#renewMarkPaid').hidden = true;
     $('#renewRecovery').hidden = true;
+    $('#renewSettled').hidden = true;
+    renewNotice('');
     $('#renewClientName').textContent = 'בודק את מצב החידוש עבור ' + (client.name || '') + '…';
     $('#renewModal').hidden = false;
     try { await refreshRenewalState(client.id, token); }
@@ -8629,8 +8687,9 @@
   }
   async function submitDurableRenewal(form) {
     var submit = $('#renewSubmit');
-    if (busyIs(submit) || !renewClientId || !renewSourceState || renewSourceState.operation) return;
+    if (busyIs(submit) || !renewClientId || !renewSourceState || renewSourceState.operation || renewSourceState.settled) return;
     var cid = renewClientId, token = renewLoadToken;
+    renewNotice(''); // a new attempt: the previous refusal no longer describes what is on screen
     var c = normalizeClientFromSheet(renewSourceState.client);
     var fd = new FormData(form), amount = toNum(fd.get('renewAmount'));
     if (!amount || amount <= 0) { toast('יש להזין סכום', true); return; }
@@ -8693,6 +8752,7 @@
       if (token === renewLoadToken) {
         renewSourceState = null;
         try { await refreshRenewalState(cid, token); } catch (_) { /* stays disabled until a fresh source read */ }
+        if (token === renewLoadToken) renewNotice('החידוש לא נשמר: ' + renewalErrorMessage(err), err);
       }
     } finally {
       if (token === renewLoadToken && renewSourceState && !renewSourceState.operation) busyEnd(submit);
@@ -9433,6 +9493,8 @@
     });
     $('#renewReviewResolve').addEventListener('click', resolveRenewalReview);
     $('#renewResume').addEventListener('click', function () { continueRenewal(false); });
+    var settledBtn = $('#renewSettledAdvance');
+    if (settledBtn) settledBtn.addEventListener('click', advanceSettledCycle);
     $('#renewCancelIntent').addEventListener('click', function () { continueRenewal(true); });
 
     // "שולם" quick action inside the חידוש ותשלום modal: mark the CURRENT month
