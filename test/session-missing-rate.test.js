@@ -185,5 +185,6 @@ test('shipped client: «תשלומי מטפלים» shows the «חסר תערי�
   assert.equal((render.match(/if \(missingEl\) listEl\.insertBefore\(missingEl, listEl\.firstChild\);/g) || []).length, 2, 'the empty-month and empty-search branches keep it');
   assert.match(render, /if \(missingEl\) listEl\.appendChild\(missingEl\);/);
   assert.match(read('public/style.css'), /\.payout-rate-missing \{/);
-  assert.match(read('public/sw.js'), /var CACHE = 'ezone-outpatient-v50';/);
+  // the cache that first served the box is v50; later releases only move it up (monotonic)
+  assert.ok(Number(read('public/sw.js').match(/var CACHE = 'ezone-outpatient-v(\d+)';/)[1]) >= 50);
 });
