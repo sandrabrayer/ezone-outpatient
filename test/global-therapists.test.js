@@ -54,16 +54,19 @@ test('a salaried («גלובלי») therapist\'s session is recorded with pay 0 
   assert.equal(Number(row(s, 'g4').therapistPay), 0);
 });
 
-test('per-session therapists are unchanged; a blank or misspelt rate still fails closed', () => {
+test('per-session therapists are unchanged; a blank or misspelt rate never becomes a 0 or «גלובלי» — the session is recorded with pay pending', () => {
+  // 2026-12-02 (CHANGELOG-session-missing-rate.md): such a session used to be refused whole
+  // (unknown_therapist, nothing written). It is now recorded and flagged; the pay stays BLANK.
   const s = box();
   assert.equal(record(s, 'p1', 'מעיין דלומי').ok, true);
   assert.equal(Number(row(s, 'p1').therapistPay), 250);
   assert.equal(row(s, 'p1').payModel, '');
   for (const name of ['חסר תעריף', 'טעות הקלדה', 'לא ברשימה']) {
     const r = record(s, 'x-' + name, name);
-    assert.equal(r.ok, false);
-    assert.equal(r.reason, 'unknown_therapist');
-    assert.equal(row(s, 'x-' + name), undefined, 'nothing written');
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.payPending, true);
+    assert.equal(row(s, 'x-' + name).therapistPay, '', 'blank — never a zero');
+    assert.equal(row(s, 'x-' + name).payModel, 'rate_missing', 'a misspelt «גלובאלי» is not salaried');
   }
 });
 

@@ -59,11 +59,13 @@ test('quote characters and spacing do not matter; letters do', () => {
     assert.equal(f.log()[0].therapist, CANON, name);
   }
   for (const name of ['ד" מיכאל שפרינ', 'ד" מיכאל שפרינצ', 'ד" מיכל שפרינץ', 'ד" מיכאל', 'מיכאל שפרינץ', 'דב מיכאל שפרינץ', 'Synthetic Unknown']) {
+    // Not an alias: never priced at his rate and never stored under his name. Since 2026-12-02
+    // the session itself is recorded under the name AS SENT, pay blank and flagged
+    // (CHANGELOG-session-missing-rate.md) — before that it was refused whole.
     const f = fixture();
     const r = f.send({ therapist: name });
-    assert.equal(r.ok, false, name);
-    assert.equal(r.reason, 'unknown_therapist', name);
-    assert.equal(f.log().length, 0, name + ': nothing written');
+    assert.deepEqual([r.ok, r.payPending, r.therapistPay], [true, true, ''], name);
+    assert.deepEqual([f.log().length, f.log()[0].therapist, f.log()[0].therapistPay, f.log()[0].payModel], [1, name, '', 'rate_missing'], name);
   }
 });
 
@@ -89,16 +91,16 @@ test('an exact TherapistRates name always wins — the alias is never consulted 
   assert.equal(Number(h.log()[0].therapistPay), 300);
 });
 
-test('fails closed: no rates row for the target, or two rows that read the same → unknown_therapist, nothing written', () => {
+test('never guesses a rate: no rates row for the target, or two rows that read the same → recorded under the name as sent, pay blank and flagged', () => {
   const none = fixture([{ name: 'Synthetic Therapist', flatRate: 300 }]);
-  assert.equal(none.send().reason, 'unknown_therapist');
-  assert.equal(none.log().length, 0);
+  assert.equal(none.send().payPending, true);
+  assert.deepEqual([none.log()[0].therapist, none.log()[0].therapistPay, none.log()[0].payModel], [TYPO, '', 'rate_missing']);
   const twin = fixture([
     { name: 'ד"ר מיכאל שפרינץ', flatRate: '', intakeRate: 900, followupRate: 700 },
     { name: 'ד״ר מיכאל שפרינץ', flatRate: '', intakeRate: 800, followupRate: 600 }
   ]);
-  assert.equal(twin.send().reason, 'unknown_therapist', 'ambiguous target: never guess between two rates');
-  assert.equal(twin.log().length, 0);
+  assert.equal(twin.send().payPending, true, 'ambiguous target: never guess between two rates');
+  assert.deepEqual([twin.log()[0].therapist, twin.log()[0].therapistPay, twin.log()[0].payModel], [TYPO, '', 'rate_missing']);
 });
 
 test('a no-pay outcome under the misspelt name is stored under the canonical name too (one name per therapist in the payout)', () => {
@@ -124,7 +126,10 @@ test('the list is explicit and small: keys/targets are quote-free, every target 
   const { sb } = fixture();
   const map = JSON.parse(JSON.stringify(sb.ctx.THERAPIST_NAME_ALIASES));
   const keys = Object.keys(map);
-  assert.deepEqual(keys, ['ד מיכאל שפרינץ']);
+  assert.deepEqual(keys, ['ד מיכאל שפרינץ', 'יופה אילנה', 'דרר דריה מורן']);
+  assert.deepEqual([map['יופה אילנה'], map['דרר דריה מורן']], ['אילנה יופה', 'דר דריה מורן']);
+  assert.equal(sb.ctx._therapistAliasKey('דר"ר דריה מורן'), 'דרר דריה מורן');
+  assert.equal(sb.ctx._therapistAliasKey('ד"ר דריה מורן'), 'דר דריה מורן');
   for (const k of keys) {
     assert.equal(sb.ctx._therapistAliasKey(k), k, 'key is already in key form');
     assert.equal(sb.ctx._therapistAliasKey(map[k]), map[k], 'target is in key form');

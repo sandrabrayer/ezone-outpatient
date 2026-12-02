@@ -97,10 +97,12 @@ test('24h notice: no pay lookup — recorded even for a therapist with no rate r
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(Number(f.log()[0].therapistPay), 0);
   assert.equal(f.credits(), 1);
-  // …while a PAID outcome for the same unknown therapist still fails closed
+  // …while a PAID outcome for the same unknown therapist never invents a pay figure: since
+  // 2026-12-02 it is recorded with the pay BLANK and flagged (CHANGELOG-session-missing-rate.md)
   const g = fixture();
-  assert.equal(g.send({ outcome: 'patient_no_show', therapist: 'Synthetic Unknown Therapist' }).reason, 'unknown_therapist');
-  assert.equal(g.log().length, 0);
+  const paid = g.send({ outcome: 'patient_no_show', therapist: 'Synthetic Unknown Therapist' });
+  assert.deepEqual([paid.ok, paid.payPending, paid.therapistPay], [true, true, '']);
+  assert.deepEqual([g.log().length, g.log()[0].therapistPay, g.log()[0].payModel], [1, '', 'rate_missing']);
 });
 
 test('every correction between the four outcomes lands on the balance a first report would give', () => {

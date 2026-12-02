@@ -86,6 +86,23 @@
   // view (and Code.gs _markForwarded never stamps them).
   function isGlobalPay(row) { return str(row.payModel) === 'global'; }
 
+  // NO PAY RATE YET (2026-12-02): payModel 'rate_missing' rows were recorded while the
+  // therapist had no usable TherapistRates row — therapistPay is BLANK (a flag, never a 0).
+  // They are kept out of every payout total, export and forward stamp, and reported
+  // separately (rateMissing) so nobody can be settled at zero by mistake. Mirror of
+  // Code.gs _isRateMissing / _payrollRateMissing.
+  function isRateMissing(row) { return str(row.payModel) === 'rate_missing' && !isForwarded(row); }
+  function rateMissingSummary(rows) {
+    var by = {}, order = [];
+    for (var i = 0; i < rows.length; i++) {
+      var name = str(rows[i].therapist);
+      if (!by[name]) { by[name] = { therapist: name, count: 0 }; order.push(name); }
+      by[name].count++;
+    }
+    order.sort(function (a, b) { return a.localeCompare(b, 'he'); });
+    return order.map(function (n) { return by[n]; });
+  }
+
   // Group an arbitrary subset of SessionLog rows into the per-therapist payout
   // shape (the same shape for the live month and for the הפרשים block). Pure.
   function groupSummary(subset) {
@@ -188,7 +205,8 @@
       month: target,
       therapists: empty.therapists,
       totals: empty.totals,
-      differences: { therapists: [], totals: { paidCount: 0, excludedCancelledCount: 0, patientNoticeCount: 0, preVatTotal: 0, vatTotal: 0 } }
+      differences: { therapists: [], totals: { paidCount: 0, excludedCancelledCount: 0, patientNoticeCount: 0, preVatTotal: 0, vatTotal: 0 } },
+      rateMissing: []   // [{ therapist, count }] — sessions up to this month waiting for a pay rate
     };
     if (!Array.isArray(rows) || !target) return out;
 
@@ -208,12 +226,14 @@
     // 2) Partition the UNsettled rows into the live month vs. carried-over הפרשים.
     var currentRows = [];
     var diffRows = [];
+    var missingRows = [];
     for (var j = 0; j < rows.length; j++) {
       var row = rows[j] || {};
       if (isForwarded(row)) continue;                 // settled -> never shown
       if (isGlobalPay(row)) continue;                 // salaried -> not a payout line
       var rm = monthOf(row.date);
       if (!rm) continue;
+      if (isRateMissing(row)) { if (rm <= target) missingRows.push(row); continue; } // flagged, never totalled
       var name = str(row.therapist);
       var isClosed = !!(closed[name] && closed[name][rm]);
       if (rm === target && !isClosed) {
@@ -228,6 +248,7 @@
     out.therapists = current.therapists;
     out.totals = current.totals;
     out.differences = groupSummary(diffRows);
+    out.rateMissing = rateMissingSummary(missingRows);
     return out;
   }
 
@@ -238,6 +259,7 @@
     monthOf: monthOf,
     isForwarded: isForwarded,
     isGlobalPay: isGlobalPay,
+    isRateMissing: isRateMissing,
     monthlyPayoutSummary: monthlyPayoutSummary
   };
 });
