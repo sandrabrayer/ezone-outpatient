@@ -132,7 +132,10 @@
 // v49 (2026-12-02, renewal aimed at a paid month): app.js + index.html — the «חידוש ותשלום» window explains a
 //   card stuck on a paid month and keeps a refusal's reason on screen (CHANGELOG-renewal-paid-cycle.md).
 //   Bumped from v48, which production serves (read from the live /sw.js on 2026-12-02, commit 7456d06).
-var CACHE = 'ezone-outpatient-v49';
+// v50 (2026-12-02, sessions whose therapist has no pay rate): app.js, therapist-payout.js and style.css —
+//   the «חסר תעריף» box in «תשלומי מטפלים» (CHANGELOG-session-missing-rate.md). Bumped from v49, which
+//   production serves (read from the live /sw.js on 2026-12-02, commit 0f613f3).
+var CACHE = 'ezone-outpatient-v50';
 var SHELL = [
   './',
   './index.html',

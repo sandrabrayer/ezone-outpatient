@@ -35,6 +35,26 @@ and restore of the real backup not yet proven). **Production NO-GO** until nativ
 on the combined #195 candidate, a read-only production Executions/triggers/properties
 check and Sandra's approvals. See docs/OP03-RELEASE-READINESS-20261123.md.
 
+# Outpatient — a missing pay rate no longer rejects the session, 2026-12-02
+
+Found on 02/12/2026 in the therapists app's «סנכרון»: 46 approved session results (42 of November)
+of 9 therapists refused `unknown_therapist` — none had a usable `TherapistRates` row (7 new names
+with no row, one family-name-first spelling, one typo). Nothing was recorded for them here.
+
+`recordSessionOutcome` now RECORDS such a session (credit engine and «נוצלו X מתוך Y» as usual) with
+`therapistPay` blank and `payModel = 'rate_missing'`, and answers `{ ok:true, payPending:true }` — the
+therapists app needs no change (it checks ok / sessionId / sessionStatus only). A `rate_missing` row is
+in no payout total, CSV, email or forward stamp; it is listed as «חסר תעריף» in «תשלומי מטפלים», named
+in the payroll email, counted in the `sendPayrollReport` / `markForwarded` reply (`rateMissing`), and
+priced as soon as the rate exists (in memory on read; stored by the next payroll write or a re-sent
+report). Still refused: no therapist name, or an implausible one. Two more explicit aliases:
+`יופה אילנה` → `אילנה יופה`, `דר"ר דריה מורן` → `ד"ר דריה מורן`. No header change.
+`CHANGELOG-session-missing-rate.md`. This closes the «General gap» noted below.
+
+**Open:** a late session of a month that was never closed for that therapist is sent only when the
+report for THAT month is sent again (unchanged behaviour). The roster spellings themselves are still
+wrong in staffing (see the rename note below).
+
 # Outpatient — therapist name alias for ד"ר מיכאל שפרינץ, 2026-11-17
 
 The therapists roster (from staffing) spells him `ד" מיכאל שפרינץ`; `TherapistRates` has

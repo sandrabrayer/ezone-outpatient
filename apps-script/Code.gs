@@ -1388,7 +1388,11 @@ function _therapistPay(therapistName, treatmentType) {
  * migration (assignments, sessions and the personal login code are keyed by name);
  * an entry here is removed once that has been done. */
 var THERAPIST_NAME_ALIASES = {
-  'ד מיכאל שפרינץ': 'דר מיכאל שפרינץ'   // roster: ד" מיכאל שפרינץ → rates: ד"ר מיכאל שפרינץ
+  'ד מיכאל שפרינץ': 'דר מיכאל שפרינץ',   // roster: ד" מיכאל שפרינץ → rates: ד"ר מיכאל שפרינץ
+  // 2026-12-02 (confirmed by Sandra with the release of CHANGELOG-session-missing-rate.md): two
+  // roster spellings whose every November session was refused as unknown_therapist.
+  'יופה אילנה': 'אילנה יופה',             // roster: family name first → rates: אילנה יופה
+  'דרר דריה מורן': 'דר דריה מורן'         // roster: דר"ר דריה מורן (typo) → rates: ד"ר דריה מורן
 };
 function _therapistAliasKey(name) {
   return String(name == null ? '' : name)
@@ -3676,7 +3680,9 @@ function _getStopFlags() {
  * therapist payout client-side from these rows; this endpoint never writes. */
 function _getSessionLog() {
   var sh = _ensureSheet('SessionLog', SESSION_LOG_HEADERS);
-  return { ok: true, sessionLog: _readAll(sh, SESSION_LOG_HEADERS) };
+  var rows = _readAll(sh, SESSION_LOG_HEADERS);
+  _priceRateMissingRows(rows); // in memory only: a rate added since shows at once; nothing is written by a read
+  return { ok: true, sessionLog: rows };
 }
 
 /* ===== Set clinical treatment type (secured cross-app write) =====
@@ -3901,6 +3907,9 @@ function _sessionReportOrder(oldRow, incomingRow, incomingRev, source, payload) 
   if (_isDayCenterBilling(incomingRow.billingType) && freq != null && freq !== '') {
     return { ok: false, reason: 'source_outcome_conflict' };
   }
+  // A row recorded while the therapist had no pay rate was never priced: the same report sent
+  // again is the moment to price it, not a replay to be answered from a blank figure.
+  if (_isRateMissing(oldRow)) return { ok: true };
   var pay = Number(oldRow.therapistPay);
   var value = oldRow.clientSessionValue === '' || oldRow.clientSessionValue == null ? null : Number(oldRow.clientSessionValue);
   if (oldRow.therapistPay === '' || oldRow.therapistPay == null || !isFinite(pay) || (value !== null && !isFinite(value))) {
@@ -3945,6 +3954,43 @@ function _sessionOutcomeAuthOk(params) {
  * patient_cancelled_notice) and group never call _therapistPay, so they log fine
  * even for an unknown therapist; only a PAID non-group outcome
  * (happened / patient_no_show) looks up the therapist and may throw. */
+/* ===== A session whose therapist has no pay rate yet (2026-12-02, CHANGELOG-session-missing-rate.md) =====
+ * Until now a missing TherapistRates row rejected the WHOLE session (unknown_therapist): nothing was
+ * recorded, the patient's monthly counter did not move, and the therapists app kept the report in
+ * «סנכרון» as failed. On 02/12/2026 46 approved sessions of 9 therapists were stuck that way.
+ *
+ * Pay configuration no longer gates patient accounting. Such a session is RECORDED (credit engine and
+ * counter as usual) with therapistPay BLANK and payModel 'rate_missing':
+ *   - a blank is a flag, never a 0: the row is kept out of every payout total, export, email and
+ *     forward stamp (like a salaried row) and is reported as «חסר תעריף» — so it can never be settled
+ *     at zero by mistake;
+ *   - it is priced the moment the rate exists: in memory on every read (_getSessionLog), and
+ *     persisted by the next payroll write (_markForwarded / _sendPayrollReport) or a re-sent report;
+ *   - never invents a rate; a forwarded row is never touched.
+ * Still refused: no therapist name at all, or a name that is not a plausible person name. */
+var PAY_MODEL_RATE_MISSING = 'rate_missing';
+function _isRateMissing(row) {
+  return !!row && String(row.payModel == null ? '' : row.payModel).trim() === PAY_MODEL_RATE_MISSING &&
+    String(row.forwardedToPayroll == null ? '' : row.forwardedToPayroll).trim() === '';
+}
+/* Price, IN PLACE, every still-open rate_missing row whose therapist now has a usable rate.
+ * Returns how many rows were priced. The caller decides whether to persist. */
+function _priceRateMissingRows(rows) {
+  var priced = 0;
+  for (var i = 0; i < (rows || []).length; i++) {
+    var row = rows[i];
+    if (!_isRateMissing(row)) continue;
+    var name = String(row.therapist == null ? '' : row.therapist).trim();
+    try {
+      var pay = _computeSessionPay(String(row.outcome), name, String(row.clinicalTreatmentType), String(row.billingType));
+      row.therapistPay = pay;
+      row.payModel = _therapistPayModel(name);
+      priced++;
+    } catch (_) { /* still no rate — stays flagged */ }
+  }
+  return priced;
+}
+
 function _computeSessionPay(outcome, therapist, clinicalTreatmentType, billingType) {
   if (_outcomeGrantsCredit(outcome)) return 0;     // never delivered -> never paid
   if (billingType === GROUP_BILLING) return 0;      // group -> 0 pay
@@ -4221,11 +4267,15 @@ function _recordSessionOutcome(payload, source) {
   if (payload && payload.freqPerWeek != null && payload.freqPerWeek !== '') freq = payload.freqPerWeek;
   else if (payload && payload.frequencyPerWeek != null && payload.frequencyPerWeek !== '') freq = payload.frequencyPerWeek;
 
-  var therapistPay, clientSessionValue;
+  var therapistPay, clientSessionValue, payPending = false;
   try {
     therapistPay = _computeSessionPay(outcome, therapist, clinical, billingType);
   } catch (err) {
-    return { ok: false, reason: 'unknown_therapist' };
+    // No usable pay rate. The session is still recorded (see PAY_MODEL_RATE_MISSING); only a
+    // missing or implausible NAME is refused — there is nobody to pay later.
+    if (!therapist || _therapistNameOrNull(therapist) !== therapist) return { ok: false, reason: 'unknown_therapist' };
+    therapistPay = '';
+    payPending = true;
   }
   try {
     clientSessionValue = _computeSessionValue(billingType, freq);
@@ -4295,7 +4345,7 @@ function _recordSessionOutcome(payload, source) {
       matchStatus:        matchStatus,
       recordedAt:         new Date().toISOString(),
       creditStatus:       '',
-      payModel:           _therapistPayModel(therapist),
+      payModel:           payPending ? PAY_MODEL_RATE_MISSING : _therapistPayModel(therapist),
       // Preserved below from the existing row on an upsert — a re-sent / corrected
       // outcome must NOT lose an already-forwarded stamp (only _markForwarded sets it).
       forwardedToPayroll: ''
@@ -4379,6 +4429,8 @@ function _recordSessionOutcome(payload, source) {
     // still-open ledger and the reversal below stays correct.
     if (wasForwarded) {
       rowObj.therapistPay = _toNumberOrZero(oldRow.therapistPay);
+      // settled under its own pay model: a rate removed since must not re-flag a paid row
+      if (payPending) rowObj.payModel = String(oldRow.payModel == null ? '' : oldRow.payModel).trim();
     }
 
     if (matchedClient) {
@@ -4479,6 +4531,7 @@ function _recordSessionOutcome(payload, source) {
       sessionStatus: sessionStatus,
       creditStatus: rowObj.creditStatus
     };
+    if (rowObj.payModel === PAY_MODEL_RATE_MISSING) result.payPending = true; // recorded; pay waits for a rate
     if (billingType === GROUP_BILLING) result.treatmentId = treatmentId;
     // The sender must be able to match the ACK to the approved report version.
     if (incomingRev !== null) result.reportRevision = rowObj.reportRevision;
@@ -4537,18 +4590,22 @@ function _markForwarded(payload) {
     if (PropertiesService.getScriptProperties().getProperty('OUTPATIENT_RECOVERY_HOLD')) throw new Error('recovery_pending');
     var sh = _ensureSheet('SessionLog', SESSION_LOG_HEADERS);
     var rows = _readAll(sh, SESSION_LOG_HEADERS);
-    var forwarded = 0;
+    var priced = _priceRateMissingRows(rows);
+    var forwarded = 0, rateMissing = 0;
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
       if (String(row.therapist || '').trim() !== therapist) continue;
       if (_payoutMonthOf(row.date) !== month) continue;
       if (String(row.payModel || '').trim() === 'global') continue; // salaried — never forwarded
       if (String(row.forwardedToPayroll || '').trim() !== '') continue; // already settled
+      if (_isRateMissing(row)) { rateMissing++; continue; } // no rate yet — never settled at a blank
       row.forwardedToPayroll = month;
       forwarded++;
     }
-    if (forwarded) _writeAll(sh, SESSION_LOG_HEADERS, rows);
-    return { ok: true, therapist: therapist, month: month, forwarded: forwarded };
+    if (forwarded || priced) _writeAll(sh, SESSION_LOG_HEADERS, rows);
+    var res = { ok: true, therapist: therapist, month: month, forwarded: forwarded };
+    if (rateMissing) res.rateMissing = rateMissing;
+    return res;
   } finally {
     try { lock.releaseLock(); } catch (_) {}
   }
@@ -4634,19 +4691,35 @@ function _payrollSummary(rows, month) {
     if (!closed[fName]) closed[fName] = {};
     closed[fName][fMonth] = true;
   }
-  var currentRows = [], diffRows = [];
+  var currentRows = [], diffRows = [], rateMissingRows = [];
   for (var j = 0; j < rows.length; j++) {
     var row = rows[j] || {};
     if (_payrollStr(row.forwardedToPayroll) !== '') continue;
     if (_payrollStr(row.payModel) === 'global') continue;
     var rm = _payoutMonthOf(row.date);
     if (!rm) continue;
+    // no pay rate yet — reported, never totalled or stamped (mirror of TherapistPayout.isRateMissing)
+    if (_payrollStr(row.payModel) === PAY_MODEL_RATE_MISSING) { if (rm <= month) rateMissingRows.push(row); continue; }
     var isClosed = !!(closed[_payrollStr(row.therapist)] && closed[_payrollStr(row.therapist)][rm]);
     if (rm === month && !isClosed) currentRows.push(row);
     else if (isClosed && rm <= month) diffRows.push(row);
   }
   var cur = _payrollGroup(currentRows);
-  return { month: month, therapists: cur.therapists, totals: cur.totals, differences: _payrollGroup(diffRows), currentRows: currentRows, diffRows: diffRows };
+  return { month: month, therapists: cur.therapists, totals: cur.totals, differences: _payrollGroup(diffRows), currentRows: currentRows, diffRows: diffRows,
+    rateMissing: _payrollRateMissing(rateMissingRows) };
+}
+
+/* [{ therapist, count }] sorted by name — who is waiting for a rate, and for how many sessions.
+ * Names and counts only (mirror of TherapistPayout.rateMissingSummary). */
+function _payrollRateMissing(rows) {
+  var by = {}, order = [];
+  for (var i = 0; i < rows.length; i++) {
+    var name = _payrollStr(rows[i].therapist);
+    if (!by[name]) { by[name] = { therapist: name, count: 0 }; order.push(name); }
+    by[name].count++;
+  }
+  order.sort(function (a, b) { return a.localeCompare(b, 'he'); });
+  return order.map(function (n) { return by[n]; });
 }
 
 /* Mirror of PayoutExport.buildPayoutRows / buildPayoutCsv (byte-identical, parity-tested). */
@@ -4697,9 +4770,17 @@ function _sendPayrollReport(payload) {
     if (PropertiesService.getScriptProperties().getProperty('OUTPATIENT_RECOVERY_HOLD')) throw new Error('recovery_pending');
     var sh = _ensureSheet('SessionLog', SESSION_LOG_HEADERS);
     var rows = _readAll(sh, SESSION_LOG_HEADERS);
+    var priced = _priceRateMissingRows(rows); // a rate added since the session was recorded
     var s = _payrollSummary(rows, month);
     var included = s.currentRows.concat(s.diffRows);
-    if (!included.length) return { ok: true, sent: false, reason: 'nothing_to_send', month: month };
+    var missingSessions = 0;
+    for (var rmI = 0; rmI < s.rateMissing.length; rmI++) missingSessions += s.rateMissing[rmI].count;
+    if (!included.length) {
+      if (priced) _writeAll(sh, SESSION_LOG_HEADERS, rows);
+      var none = { ok: true, sent: false, reason: 'nothing_to_send', month: month };
+      if (missingSessions) none.rateMissing = missingSessions;
+      return none;
+    }
 
     var csv = _payrollCsv(s);
     var fileName = 'therapist-payouts-' + month + '.csv';
@@ -4709,10 +4790,13 @@ function _sendPayrollReport(payload) {
       'מצורף דוח תשלומי המטפלים לחודש ' + month + ' (קובץ ' + fileName + ', נפתח באקסל).',
       'מטפלים: ' + s.therapists.length + ' · סשנים משולמים: ' + s.totals.paidCount +
         (s.differences.therapists.length ? ' · הפרשים מחודשים קודמים: ' + s.differences.totals.paidCount + ' סשנים' : ''),
+    ].concat(missingSessions ? ['', 'לא נכללו בדוח ' + missingSessions + ' סשנים — חסר תעריף למטפל/ת: ' +
+        s.rateMissing.map(function (m) { return m.therapist + ' (' + m.count + ')'; }).join(', ') +
+        '. הם יישלחו בדוח נפרד לאחר השלמת התעריף.'] : []).concat([
       '',
       'נשלח על ידי ' + actor + ' מאפליקציית המטפלים של איזון.',
       'הסשנים בדוח סומנו כ«הועבר לחשבת שכר» ולא יישלחו שוב.'
-    ].join('\n');
+    ]).join('\n');
     MailApp.sendEmail({
       to: to,
       subject: 'תשלומי מטפלים — ' + month,
@@ -4728,11 +4812,13 @@ function _sendPayrollReport(payload) {
       month: month, therapists: s.therapists.length, sessions: s.currentRows.length,
       differenceSessions: s.diffRows.length
     });
-    return {
+    var sentRes = {
       ok: true, sent: true, month: month,
       therapists: s.therapists.length, paidSessions: s.totals.paidCount,
       sessions: s.currentRows.length, differenceSessions: s.diffRows.length
     };
+    if (missingSessions) sentRes.rateMissing = missingSessions; // a COUNT only — shown to the coordinator
+    return sentRes;
   } finally {
     try { lock.releaseLock(); } catch (_) {}
   }

@@ -5207,6 +5207,23 @@
     return card;
   }
 
+  /* «חסר תעריף»: names and session counts only — built with textContent (names come from another app). */
+  function payoutRateMissingEl(list) {
+    if (!Array.isArray(list) || !list.length) return null;
+    var total = list.reduce(function (n, m) { return n + (Number(m.count) || 0); }, 0);
+    var box = document.createElement('div');
+    box.className = 'panel payout-rate-missing';
+    box.setAttribute('role', 'alert');
+    var head = document.createElement('strong');
+    head.textContent = '⚠️ חסר תעריף — ' + total + ' סשנים לא נכללים בסכומים';
+    var body = document.createElement('p');
+    body.textContent = list.map(function (m) { return String(m.therapist || '') + ' (' + (Number(m.count) || 0) + ')'; }).join(' · ');
+    var how = document.createElement('p');
+    how.className = 'payout-rate-missing-how';
+    how.textContent = 'הסשנים נרשמו והמונה של המטופל התעדכן. התשלום למטפל/ת ימתין עד שיושלם בגיליון TherapistRates תעריף או «גלובלי» לשם הזה בדיוק; אחרי ההשלמה יש לרענן, והסשנים ייכנסו לדוח.';
+    box.appendChild(head); box.appendChild(body); box.appendChild(how);
+    return box;
+  }
   function renderPayouts() {
     var listEl = $('#payoutList');
     if (!listEl) return;
@@ -5243,11 +5260,16 @@
 
     listEl.innerHTML = '';
     var diffs = (summary.differences && summary.differences.therapists) || [];
+    // Sessions recorded while the therapist had no pay rate (2026-12-02): shown first and on every
+    // branch below — they are in no total, so without this line nobody would know they exist.
+    var missingEl = payoutRateMissingEl(summary.rateMissing);
 
     if (!summary.therapists.length && !diffs.length) {
       listEl.innerHTML = '<div class="panel"><p style="color:#888;padding:20px">אין סשנים לחודש זה</p></div>';
+      if (missingEl) listEl.insertBefore(missingEl, listEl.firstChild);
       return;
     }
+    if (missingEl) listEl.appendChild(missingEl);
 
     // Per-tab name search: match the therapist name (the card's identity).
     // Empty query -> every card, exactly as before.
@@ -5257,6 +5279,7 @@
 
     if (!visibleTherapists.length && !visibleDiffs.length) {
       listEl.innerHTML = '<div class="panel"><p style="color:#888;padding:20px">אין מטפלים התואמים לחיפוש</p></div>';
+      if (missingEl) listEl.insertBefore(missingEl, listEl.firstChild);
       return;
     }
 

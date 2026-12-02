@@ -1707,3 +1707,8 @@ input.is-busy {
 .pv-flag-err { flex-basis: 100%; }
 /* A payment controller has ONE screen: nothing of the daily work UI is offered. */
 body.controller-scope #globalSearch, body.controller-scope .gs-wrap { display: none; }
+
+/* «חסר תעריף» in «תשלומי מטפלים» (2026-12-02, CHANGELOG-session-missing-rate.md) */
+.payout-rate-missing { border: 1px solid #c98a1b; background: #fff8e6; color: #5a3d00; padding: 12px 14px; margin-bottom: 12px; overflow-wrap: anywhere; }
+.payout-rate-missing p { margin: 6px 0 0; }
+.payout-rate-missing-how { font-size: 0.9em; }

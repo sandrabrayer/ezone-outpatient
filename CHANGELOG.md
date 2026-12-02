@@ -5,6 +5,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### A missing therapist pay rate no longer rejects the session — DRAFT (2026-12-02)
+- Oren (01/12/2026, point 8): «המטפל/ת אינו/ה מוכר/ת במטופלי חוץ» after payment approval. Found live: 46 approved sessions (42 of November) of 9 therapists stuck in the therapists app — no `TherapistRates` row, so the whole session was refused and nothing was recorded (patient counter not moved, no pay row).
+- Now the session is recorded and the patient's counter moves; only the therapist's pay waits (`payModel = rate_missing`, pay blank — never 0). Such rows are in no payout total, export, email or «הועבר לחשבת שכר» stamp; «תשלומי מטפלים» shows a «⚠️ חסר תעריף» box with names and counts, and the email to מורן names who was left out. Priced automatically once the rate exists.
+- Two explicit roster-spelling aliases (`יופה אילנה`, `דר"ר דריה מורן`). No header change; therapists app unchanged. SW v50. See CHANGELOG-session-missing-rate.md.
+
 ### «חידוש ותשלום» no longer dead-ends on a month that is already paid — DRAFT (2026-12-02)
 - Oren (01/12/2026): «לא הצלחתי לבצע חידוש תשלום». Cause found on the live record: the card's stored billing date still named October although October's payment was recorded, so the window opened for October and could only answer «כבר קיימת רשומת תשלום לחודש הזה». Now the window says so (amount, paid date, coverage) and offers one button, «עדכון מועד הגבייה», that moves the billing date to the day after the recorded coverage — one cell, no payment created or changed, audited — after which the next month renews normally. One active patient of 32 was in this state.
 - A refused renewal keeps its reason **and its code** on screen until the next attempt (the toast used to disappear, so nobody could say why it failed).
