@@ -255,6 +255,9 @@
     controller: false,
     collectionsOwner: '', // the collections owner ROLE holder's name, from GET /api/me — no copy lives in the browser
     verifications: null,  // getPaymentVerifications items; null = not loaded / unavailable (never read as «nothing waits»)
+    // 2026-12-02 (CHANGELOG-names-without-pin.md): the names that are switched ON right now (GET /api/users — a
+    // personal-PIN name whose Railway variable was removed is not in it). null = unknown → every name is offered.
+    activeUsers: null,
     view: 'dashboard',
     leads: [],
     clients: [],
@@ -743,7 +746,22 @@
     state.collectionsOwner = typeof data.collectionsOwner === 'string' ? data.collectionsOwner : '';
     applyMoneyScopeUI();
     applyControllerUI();
+    // the «אחראי» pickers offer only names that can sign in; soft — a failed read keeps every name offered
+    apiUsers().then(function (u) { state.activeUsers = u; }).catch(function () {});
     return typeof data.user === 'string' ? data.user : '';
+  }
+  /* May this name be OFFERED as an assignee? A name that is switched off (no usable PIN — e.g. someone who
+   * left) is not, except when the record being edited already holds it: history is shown, never blanked. */
+  function assigneeOffered(name, keep) {
+    return name === keep || !Array.isArray(state.activeUsers) || state.activeUsers.indexOf(name) >= 0;
+  }
+  function pruneAssigneeOptions(sel, keep) {
+    if (!sel) return;
+    Array.prototype.forEach.call(sel.options, function (o) {
+      if (!o.value || o.hasAttribute('data-legacy')) return;
+      var off = !assigneeOffered(o.value, keep);
+      o.hidden = off; o.disabled = off;
+    });
   }
   /* A payment controller's whole app is «אימות תשלומים»: every other tab and the settings button are
    * hidden, and the view is pinned (setView). Idempotent; a non-controller session gets everything
@@ -6169,7 +6187,8 @@
     });
   }
   function crmAssigneeOptions(selected) {
-    return ['ורד', 'אורן', 'דנה'].map(function (n) { return '<option value="' + n + '"' + (n === selected ? ' selected' : '') + '>' + n + '</option>'; }).join('');
+    return ['ורד', 'אורן', 'דנה'].filter(function (n) { return assigneeOffered(n, selected); })
+      .map(function (n) { return '<option value="' + n + '"' + (n === selected ? ' selected' : '') + '>' + n + '</option>'; }).join('');
   }
   /* Who sees «ביטול תיעוד» (display only — the Node proxy and Apps Script both enforce it:
    * lib/users.js CONTACT_VOID_USERS / Code.gs CONTACT_VOID_USERS). */
@@ -7690,6 +7709,7 @@
           legacyOpt.setAttribute('data-legacy', '1');
           f.assignedTo.appendChild(legacyOpt);
         }
+        pruneAssigneeOptions(f.assignedTo, (lead.assignedTo || '').trim());
         f.assignedTo.value = lead.assignedTo || '';
         // Same relax-on-edit rule: a historical lead without an assignee is not
         // blocked, but a new/already-assigned lead must keep one.
@@ -7701,6 +7721,7 @@
       f.house_of_origin.required = true;
       if (f.assignedTo) {
         $$('option[data-legacy]', f.assignedTo).forEach(function (o) { o.remove(); });
+        pruneAssigneeOptions(f.assignedTo, '');
         f.assignedTo.value = ''; f.assignedTo.required = true;
       }
     }

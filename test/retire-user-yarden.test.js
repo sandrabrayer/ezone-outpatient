@@ -23,6 +23,8 @@ const PIN = '424242';
 const SECRET = 'test-session-secret-retire-yarden-0123456789abcd';
 process.env.PORT = String(TEST_PORT);
 process.env.APP_PIN = PIN;
+// 2026-12-02: a personal-PIN name is switched on only while its variable holds a usable PIN (server.js userCanSignIn)
+process.env.USER_PIN_OREN = '515151'; process.env.USER_PIN_DANA = '626262'; process.env.USER_PIN_ORTAL = '737373'; process.env.USER_PIN_SHLOMIT = '848484';
 process.env.SHEETS_URL = 'https://script.example.com/macros/s/AKfycbDUMMY/exec';
 process.env.SESSION_SECRET = SECRET;
 delete process.env.DASHBOARD_SHEETS_URL;

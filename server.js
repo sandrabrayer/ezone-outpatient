@@ -4,7 +4,7 @@ const path = require('path');
 const { checkPin } = require('./lib/pin');
 const { createLoginToken, verifySessionToken, readSessionUser, readSessionJti } = require('./lib/session');
 const { SESSION_USERS, RETIRED_SESSION_USERS } = require('./lib/users');
-const { CATALOG_ADMIN_USERS, PRICE_OVERRIDE_USERS, OFFER_DELETE_USERS, CONTACT_VOID_USERS, COLLECTIONS_OWNER, resolveUserPins } = require('./lib/users');
+const { CATALOG_ADMIN_USERS, PRICE_OVERRIDE_USERS, OFFER_DELETE_USERS, CONTACT_VOID_USERS, COLLECTIONS_OWNER, PERSONAL_PIN_ENV, resolveUserPins } = require('./lib/users');
 const catalogAdmin = require('./lib/catalog-admin');
 const moneyScope = require('./lib/money-scope');
 const backendCaps = require('./lib/backend-capabilities');
@@ -59,6 +59,16 @@ const USER_PINS = (function () {
   r.problems.forEach((msg) => console.warn('[config] personal PIN not usable — ' + msg + ' (that name cannot sign in until fixed).'));
   return r.pins;
 })();
+/* Is this name switched ON in THIS deployment? A name with a PERSONAL PIN variable (lib/users.js
+ * PERSONAL_PIN_ENV: אורן, דנה, אורטל, שלומית) is on only while that variable holds a usable PIN (set, 4-6
+ * digits, unique — resolveUserPins). The sign-in screen offers only such names and a session is honoured only
+ * for such a name, so the Railway variable is the on/off switch for a person: remove it + deploy = the name
+ * disappears and any open session of that person ends. The shared-PIN name (ורד = APP_PIN) is unchanged. */
+function userCanSignIn(name) {
+  if (typeof name !== 'string') return false;
+  if (!Object.prototype.hasOwnProperty.call(PERSONAL_PIN_ENV, name)) return true;
+  return Object.prototype.hasOwnProperty.call(USER_PINS, name);
+}
 
 /* Does `submitted` equal THIS name's PIN? A name with no usable PIN never matches (fail-closed). */
 function pinMatchesUser(submitted, user) {
@@ -131,6 +141,10 @@ function sessionAuthStatus(cookieHeader, secret, opts) {
     // 7-day cookie: retired users are refused, forcing a fresh login. A name that is
     // not (or no longer) on the allow-list is refused the same way.
     if (RETIRED_SESSION_USERS.indexOf(user) >= 0 || SESSION_USERS.indexOf(user) < 0) return 'unauthorized';
+    // 2026-12-02 (CHANGELOG-names-without-pin.md): a personal-PIN name that has NO usable PIN right now
+    // cannot hold a session either. Removing a person's PIN variable in Railway (and deploying) signs that
+    // person out at once instead of leaving an old 7-day cookie alive. Fail closed.
+    if (!userCanSignIn(user)) return 'unauthorized';
     return 'ok';
   }
   return 'unauthorized';
@@ -285,7 +299,10 @@ app.use(express.json({ limit: '2mb' }));
  * call, whatever the browser asks. Decided ONLY from the signed session cookie; fail closed (an unknown
  * path, method or action is refused). A non-controller session passes through untouched. */
 function controllerGate(req, res, next) {
-  if (!moneyScope.isController(sessionUserFromRequest(req))) return next();
+  const who = sessionUserFromRequest(req);
+  // A controller whose PIN variable was removed holds no session at all: let the route's own session
+  // check answer 401 like for any dead cookie (2026-12-02), instead of a controller-shaped 403.
+  if (!moneyScope.isController(who) || !userCanSignIn(who)) return next();
   const p = String(req.path || '').toLowerCase().replace(/\/+$/, '') || '/';
   const refuse = () => {
     res.set('Cache-Control', 'no-store');
@@ -984,7 +1001,9 @@ app.get('/api/users', (req, res) => {
   // PUBLIC since 2026-10-20 (one-screen sign-in: the names are shown next to the PIN field, before any session
   // exists). Only the staff FIRST NAMES on the fixed allow-list are exposed — no PIN, no data, nothing else.
   res.set('Cache-Control', 'no-store');
-  res.status(200).json({ ok: true, users: SESSION_USERS.slice() });
+  // 2026-12-02: only the names that are switched on — a personal-PIN name whose variable is unset,
+  // malformed or duplicated is not offered (it could never get past the PIN field anyway).
+  res.status(200).json({ ok: true, users: SESSION_USERS.filter(userCanSignIn) });
 });
 
 /* POST /api/logout — expire the session cookie immediately. Open route:

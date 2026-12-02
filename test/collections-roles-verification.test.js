@@ -241,7 +241,7 @@ test('routes: the gate is mounted before every /api route and decides from the s
   const firstRoute = SERVER.search(/\napp\.(get|post)\('\/api\//);
   assert.ok(gateAt < firstRoute, 'before the first /api route');
   assert.ok(gateAt > SERVER.indexOf("app.use(express.json({ limit: '2mb' }));"), 'after the body parser (POST actions are read from the parsed body)');
-  assert.match(SERVER, /function controllerGate\(req, res, next\) \{\s*if \(!moneyScope\.isController\(sessionUserFromRequest\(req\)\)\) return next\(\);/);
+  assert.match(SERVER, /function controllerGate\(req, res, next\) \{\s*const who = sessionUserFromRequest\(req\);[\s\S]{0,400}?if \(!moneyScope\.isController\(who\) \|\| !userCanSignIn\(who\)\) return next\(\);/);
   // a tampered / foreign cookie is not a controller session and not a session at all
   assert.equal(MS.isController(server.readSessionUser ? '' : ''), false);
 });
