@@ -25,6 +25,8 @@ const CAT = 'package-catalog-secret-0123456789abcdef-A';
 const REQ = 'package-request-secret-0123456789abcdef-B';
 Object.assign(process.env, {
   PORT: String(PORT), APP_PIN, USER_PIN_OREN: OREN_PIN, SESSION_SECRET, OUTPATIENT_PROXY_SECRET: PROXY,
+  // 2026-12-02: a personal-PIN name is switched on only while its variable holds a usable PIN (server.js userCanSignIn)
+  USER_PIN_DANA: '626262', USER_PIN_ORTAL: '737373', USER_PIN_SHLOMIT: '848484',
   CATALOG_ADMIN_ASSERTION_SECRET: ASSERT,   // NO second code exists any more (owner decision 2026-10-19)
   SHEETS_URL: 'https://script.example.com/macros/s/AKfycbDUMMY/exec'
 });

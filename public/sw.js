@@ -127,7 +127,9 @@
 //   index.html (the controllers' tab and page, the «ממתין לאימות» panel in «גבייה»), app.js, my-day.js and
 //   style.css changed (CHANGELOG-collections-roles-verification.md). Bumped from the repo value v46 (deploy-branch
 //   HEAD 0a0af0f); the LIVE /sw.js was NOT reachable from this session — confirm production serves v46 before release.
-var CACHE = 'ezone-outpatient-v47';
+// v48 (2026-12-02, names without a PIN): app.js — the «אחראי» pickers offer only names that can sign in
+//   (CHANGELOG-names-without-pin.md). Bumped from v47, which production has served since 3a9a8a7 (#203–#205).
+var CACHE = 'ezone-outpatient-v48';
 var SHELL = [
   './',
   './index.html',
