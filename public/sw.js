@@ -140,7 +140,10 @@
 //   /sw.js on 2026-12-02, commit e052a9a).
 // v52 (2026-12-03, collections held by אורן and ורד): app.js (CHANGELOG-collections-both-owners.md).
 //   Bumped from v51, which production serves (read from the live /sw.js on 2026-12-03, commit 8955cc4).
-var CACHE = 'ezone-outpatient-v52';
+// v53 (2026-12-04, «מעקב פסיכיאטרי לפי צורך»): app.js — the one-click per-session choice for
+//   psychiatric-follow-up-only patients (CHANGELOG-psychiatric-as-needed.md). Bumped from v52, which
+//   production serves (read from the live /sw.js on 2026-12-04, commit 88be913).
+var CACHE = 'ezone-outpatient-v53';
 var SHELL = [
   './',
   './index.html',

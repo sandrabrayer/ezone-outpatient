@@ -5,6 +5,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### «מעקב פסיכיאטרי לפי צורך» — DRAFT (2026-12-02)
+- Oren (01/12/2026, point 2): as-needed psychiatric patients always showed «עצור טיפול». A client whose ONLY service is מעקב פסיכיאטרי is now offered one click — on the card and in the «עצור טיפול» list — to switch to the existing «תשלום לפי טיפול» mode (no monthly cycle, no stop); the card then reads «מעקב פסיכיאטרי לפי צורך». Never automatic; mixed-service packages are never offered it. No data or source change. SW v52. See CHANGELOG-psychiatric-as-needed.md.
+
 ### Collections are held by אורן AND ורד — DRAFT (2026-12-03)
 - Sandra: «כרגע גבייה תהיה גם של אורן וגם של ורד». `lib/users.js` `COLLECTIONS_OWNERS = ['אורן','ורד']`; `/api/me` adds `collectionsOwners`. «היום» shows every derived collection row as «אורן / ורד»; a collection task either of them opens defaults to herself (anyone else's → אורן). A flagged payment's task still goes to אורן (Code.gs unchanged; Vered sees it on the team page). No Apps Script change. SW v52. See CHANGELOG-collections-both-owners.md.
 
