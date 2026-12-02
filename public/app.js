@@ -531,6 +531,42 @@
   //   - Otherwise: stored next-billing date + hasBillingProblem. Overdue stays
   //     reserved for an explicit unpaid/partial paymentStatus, or a due date
   //     that already passed without a paid row.
+  /* An open PARTIAL payment with an agreed balance date (2026-12-02, CHANGELOG-partial-payment-balance.md):
+   * the client's latest such base monthly row. { row, due, paid, balance, until, late } or null.
+   * Until `until` the balance is an arrangement (status 'balance_pending': no «עצור טיפול», the therapists
+   * app keeps booking — mirror of _rowOwed in Code.gs); from the day after it is overdue as any debt. */
+  function balanceArrangement(c) {
+    if (!c) return null;
+    var best = null;
+    for (var i = 0; i < state.payments.length; i++) {
+      var p = state.payments[i];
+      if (!p || String(p.clientId) !== String(c.id) || p.status !== 'partial' || !fmtDate(p.balanceDueDate)) continue;
+      if (p.billingType === 'one_time' || paymentKindFromId(p.id).kind !== 'base') continue;
+      if (!best || fmtDate(p.dueDate) > fmtDate(best.dueDate)) best = p;
+    }
+    if (!best) return null;
+    var due = toNum(best.amountDue), paid = toNum(best.amountPaid), until = fmtDate(best.balanceDueDate);
+    var balance = Math.max(0, due - paid);
+    if (!(balance > 0)) return null;
+    return { row: best, due: due, paid: paid, balance: balance, until: until, late: until < today() };
+  }
+  /* The state of the client's latest stop alert, for «לוודא שהטיפול נעצר»: '' (none standing) | 'sent'
+   * (unread in the therapists app) | 'handled' (read there), with the sessions reported since it was sent. */
+  function stopAlertProgress(c) {
+    var a = c ? latestAlertFor(c.id) : null;
+    if (!a || (a.type || 'stop') !== 'stop' || !(a.status === 'unread' || a.status === 'read')) return { state: '' };
+    var n = Number(a.sessionsSince);
+    return { state: a.status === 'read' ? 'handled' : 'sent', sentOn: fmtDate(a.sentOn), sessionsSince: isFinite(n) && n > 0 ? n : 0 };
+  }
+  // An overdue result also says whether the debt is an unpaid agreed BALANCE and where the stop alert stands.
+  function withOverdueContext(c, info) {
+    if (info.status === 'overdue') {
+      var late = balanceArrangement(c);
+      if (late && late.late) info.balance = late;
+      info.stop = stopAlertProgress(c);
+    }
+    return info;
+  }
   function renewalInfo(c) {
     if (!c || c.status === 'סיים טיפול' || c.status === 'לא פעיל') return { status: 'unknown' };
     // OP-CRM-3A: an operational session never receives payments / billing dates,
@@ -550,6 +586,14 @@
     // month boundary has no current-calendar-month row yet is fully settled.
     var paidThisMonth = packagePaidState(c, today()).paid;
     var status;
+    // An open partial payment with an agreed balance date decides the status on its own — the same rule
+    // as the therapists-app debt gate (_rowOwed): not yet due → count to its date (no «עצור טיפול»);
+    // past it → overdue, whatever the billing date says (the stored date may still read «today»).
+    var arrangement = balanceArrangement(c);
+    if (arrangement && !arrangement.late) {
+      return { renewalDate: arrangement.until, daysLeft: daysBetween(today(), arrangement.until), status: 'balance_pending', balance: arrangement };
+    }
+    if (arrangement) return withOverdueContext(c, { renewalDate: arrangement.until, daysLeft: daysBetween(today(), arrangement.until), status: 'overdue' });
     if (paidThisMonth) {
       // The current cycle is settled. Clamp a negative gap to 0 ("renew today")
       // so stale data can't produce nonsense like "renew in -5 days", and so
@@ -581,7 +625,7 @@
         status = 'ok';
       }
     }
-    return { renewalDate: renewal, daysLeft: daysLeft, status: status };
+    return withOverdueContext(c, { renewalDate: renewal, daysLeft: daysLeft, status: status });
   }
 
   // Resolve the previous month's actual billing day before the exact-cycle
@@ -602,7 +646,7 @@
   // 2 = everyone else. Mirrors urgencyTier in public/charges-logic.js.
   function urgencyTier(status) {
     if (status === 'overdue') return 0;
-    if (status === 'due_soon') return 1;
+    if (status === 'due_soon' || status === 'balance_pending') return 1;
     return 2;
   }
   // Stable comparator over decorated card entries { tier, daysLeft, index }:
@@ -1441,7 +1485,9 @@
        * −1 day in Israel. An unusable pair is left as-is here and treated as
        * absent by recordedCoverage() — refusing is the write path's job. */
       coverageStart: fmtDate(row.coverageStart),
-      coverageEnd: fmtDate(row.coverageEnd)
+      coverageEnd: fmtDate(row.coverageEnd),
+      // the agreed date the balance of a PARTIAL payment will be paid (2026-12-02); '' otherwise
+      balanceDueDate: fmtDate(row.balanceDueDate)
     };
   }
 
@@ -1511,7 +1557,9 @@
       bundleSize: toNum(p.bundleSize),
       sessionsUsed: toNum(p.sessionsUsed),
       coverageStart: cov.coverageStart || '',
-      coverageEnd: cov.coverageEnd || ''
+      coverageEnd: cov.coverageEnd || '',
+      // only a PARTIAL row carries an agreed balance date; the source clears it on any other status
+      balanceDueDate: (p.status === 'partial' && fmtDate(p.balanceDueDate)) || ''
     };
   }
   async function persistPayment(payment) {
@@ -2857,7 +2905,7 @@
     activeClients.forEach(function (c) {
       var info = renewalInfo(c);
       if (info.status === 'overdue') overdue.push({ client: c, info: info });
-      else if (info.status === 'due_soon') dueSoon.push({ client: c, info: info });
+      else if (info.status === 'due_soon' || info.status === 'balance_pending') dueSoon.push({ client: c, info: info });
     });
     // Sort: most urgent first
     overdue.sort(function (a, b) { return (a.info.daysLeft || 0) - (b.info.daysLeft || 0); });
@@ -2890,7 +2938,11 @@
 
   function renderRenewalRow(c, info, kind) {
     var daysText;
-    if (kind === 'stop') {
+    if (kind === 'stop' && info.balance) {
+      daysText = 'יתרה ' + money(info.balance.balance) + ' לא שולמה עד ' + displayDate(info.balance.until);
+    } else if (info.status === 'balance_pending') {
+      daysText = 'יתרה ' + money(info.balance.balance) + ' — ' + (info.daysLeft === 0 ? 'היום!' : info.daysLeft === 1 ? 'מחר' : 'בעוד ' + info.daysLeft + ' ימים');
+    } else if (kind === 'stop') {
       if (info.daysLeft === null || info.daysLeft === undefined) {
         daysText = 'תשלום לא שולם';
       } else if (info.daysLeft < 0) {
@@ -3641,6 +3693,13 @@
         '<span class="p-label">שולם בפועל</span>' +
         '<input class="billing-paid" type="number" min="0" step="1" value="' + (payment.amountPaid || 0) + '"' + disabled + ' />' +
       '</div>' +
+      // the agreed date the balance will be paid — REQUIRED for a partial payment (2026-12-02,
+      // CHANGELOG-partial-payment-balance.md); until then the balance is an arrangement, not a debt
+      '<div class="billing-balance-due-wrap ' + (payment.status === 'partial' ? '' : 'hidden') + '">' +
+        '<span class="p-label">היתרה תשולם עד</span>' +
+        '<input class="billing-balance-due" type="date" value="' + escapeHtml(fmtDate(payment.balanceDueDate)) + '"' + disabled + ' />' +
+        '<span class="billing-partial-hint crm-err" hidden></span>' +
+      '</div>' +
       '<div><span class="p-label">יתרה</span><span class="p-val billing-balance">' + money(Math.max(0, amount - (payment.amountPaid || 0))) + '</span>' +
         (isCarry ? amountEditHtml : '') +
       '</div>' +
@@ -3654,6 +3713,9 @@
     var paidInput = row.querySelector('.billing-paid');
     var paidDateInput = row.querySelector('.billing-paid-date');
     var balanceEl = row.querySelector('.billing-balance');
+    var balanceDueWrap = row.querySelector('.billing-balance-due-wrap');
+    var balanceDueInput = row.querySelector('.billing-balance-due');
+    var partialHint = row.querySelector('.billing-partial-hint');
 
     function recompute(newStatus, newPaid) {
       var ap = toNum(newPaid);
@@ -3663,6 +3725,7 @@
       var balance = Math.max(0, amount - ap);
       balanceEl.textContent = money(balance);
       paidWrap.classList.toggle('hidden', newStatus !== 'partial');
+      if (balanceDueWrap) balanceDueWrap.classList.toggle('hidden', newStatus !== 'partial');
       paidInput.value = ap;
       return {
         id: payment.id, clientId: payment.clientId || client.id,
@@ -3670,9 +3733,11 @@
         billingType: payment.billingType || (isExtra && charge && charge.billingType === 'one_time' ? 'one_time' : 'monthly'),
         dueDate: dueDateISO,
         amountDue: amount, amountPaid: ap, status: newStatus,
-        paymentDate: newStatus === 'paid'
+        // a partial payment records WHEN the money came in, like a full one
+        paymentDate: newStatus === 'paid' || newStatus === 'partial'
           ? ((paidDateInput && paidDateInput.value) || today())
           : (payment.paymentDate || ''),
+        balanceDueDate: newStatus === 'partial' && balanceDueInput ? (balanceDueInput.value || '') : '',
         method: payment.method || '', notes: payment.notes || '',
         bundleSize: 0, sessionsUsed: 0,
         /* The recorded period rides through every status/amount change. This
@@ -3684,18 +3749,34 @@
       };
     }
 
+    /* A partial payment is saved only when it is COMPLETE: an amount above 0 and below the sum, a payment
+     * date, and the agreed balance date (not before the payment, at most 180 days ahead). Until then the
+     * row shows what is missing and nothing is written — a partial without a date would be a debt that
+     * blocks the patient in the therapists app the same day. */
+    function savePartialIfComplete() {
+      var upd = recompute('partial', paidInput.value);
+      var why = partialPaymentProblem(upd, amount);
+      if (partialHint) { partialHint.textContent = why; partialHint.hidden = !why; }
+      if (why) { if (!upd.balanceDueDate && balanceDueInput) balanceDueInput.focus(); return; }
+      saveBillingRow(upd);
+    }
     if (statusSel) statusSel.addEventListener('change', function () {
+      if (statusSel.value === 'partial') { savePartialIfComplete(); return; }
+      if (partialHint) partialHint.hidden = true;
       saveBillingRow(recompute(statusSel.value, paidInput.value));
     });
     if (paidInput) paidInput.addEventListener('change', function () {
       if (statusSel.value !== 'partial') return;
       var v = toNum(paidInput.value);
-      if (v >= amount) { statusSel.value = 'paid'; saveBillingRow(recompute('paid', amount)); }
-      else { saveBillingRow(recompute('partial', v)); }
+      if (v >= amount) { statusSel.value = 'paid'; if (partialHint) partialHint.hidden = true; saveBillingRow(recompute('paid', amount)); }
+      else { savePartialIfComplete(); }
     });
-    // Backdating: when the row is already marked paid, editing the date persists
-    // it through the same single save path (no effect while unpaid/partial).
+    if (balanceDueInput) balanceDueInput.addEventListener('change', function () {
+      if (statusSel.value === 'partial') savePartialIfComplete();
+    });
+    // Backdating: editing the date of a paid OR partial row persists it through the same single save path.
     if (paidDateInput) paidDateInput.addEventListener('change', function () {
+      if (statusSel.value === 'partial') { savePartialIfComplete(); return; }
       if (statusSel.value !== 'paid') return;
       saveBillingRow(recompute('paid', paidInput.value));
     });
@@ -3776,6 +3857,21 @@
     return row;
   }
 
+  /* Why a PARTIAL payment cannot be saved yet ('' = it can). Mirrors _balanceDueDateNormalize in Code.gs
+   * (the source re-checks and is the authority). Used by «גבייה» and by «תשלום חלקי» in the card. */
+  function partialPaymentProblem(p, amountDue) {
+    var paid = toNum(p.amountPaid), due = toNum(amountDue);
+    if (!(paid > 0)) return 'יש להזין את הסכום ששולם';
+    if (due > 0 && paid >= due) return 'הסכום מכסה את כל החיוב — זה תשלום מלא';
+    var pd = fmtDate(p.paymentDate);
+    if (!pd) return 'יש לבחור תאריך תשלום';
+    if (pd > today()) return 'תאריך התשלום לא יכול להיות עתידי';
+    var bd = fmtDate(p.balanceDueDate);
+    if (!bd) return 'יש לבחור עד מתי תשולם היתרה';
+    if (bd < pd) return 'מועד היתרה לא יכול להיות לפני תאריך התשלום';
+    if (bd > addDays(today(), 180)) return 'מועד היתרה רחוק מדי (עד 180 יום מהיום)';
+    return '';
+  }
   function saveBillingRow(updated) {
     if (state.role !== 'editor') return;
     var idx = state.payments.findIndex(function (p) { return p.id === updated.id; });
@@ -7133,7 +7229,13 @@
     var renew = renewalInfo(c);
     if (renew.status === 'overdue') {
       card.classList.add('client-card-stop');
-      renewBannerHtml = '<div class="card-banner card-banner-stop">🛑 עצור טיפול — לא שולם עבור החודש הנוכחי</div>';
+      renewBannerHtml = renew.balance
+        ? '<div class="card-banner card-banner-stop">🛑 עצור טיפול — יתרה ' + escapeHtml(money(renew.balance.balance)) + ' לא שולמה (הייתה אמורה להיות משולמת עד ' + escapeHtml(displayDate(renew.balance.until)) + ')</div>'
+        : '<div class="card-banner card-banner-stop">🛑 עצור טיפול — לא שולם עבור החודש הנוכחי</div>';
+    } else if (renew.status === 'balance_pending') {
+      card.classList.add('client-card-warn');
+      renewBannerHtml = '<div class="card-banner card-banner-warn card-banner-balance">💳 שולם חלקית — יתרה ' + escapeHtml(money(renew.balance.balance)) +
+        ' עד ' + escapeHtml(displayDate(renew.balance.until)) + '</div>';
     } else if (renew.status === 'due_soon') {
       card.classList.add('client-card-warn');
       var dl = renew.daysLeft;
@@ -8547,6 +8649,8 @@
     if (message.indexOf('renewal_payment_exists') >= 0) return 'כבר קיימת רשומת תשלום לחודש הזה. יש לבדוק אותה בגבייה לפני חידוש.';
     if (message.indexOf('renewal_advance_confirmation_required') >= 0) return 'כבר דווח תשלום באותו תאריך. כדי לרשום מקדמה נוספת לחודש הבא יש לפתוח מחדש ולאשר במפורש שזה תשלום נפרד.';
     if (message.indexOf('renewal_snapshot_changed') >= 0 || message.indexOf('renewal_period_changed') >= 0) return 'פרטי המטופל השתנו. יש לפתוח את החידוש מחדש ולבדוק את החודש והסכום.';
+    if (message.indexOf('invalid_balance_due_date') >= 0) return 'מועד היתרה לא תקין — לא לפני תאריך התשלום, ועד 180 יום מהיום.';
+    if (message.indexOf('duplicate_monthly_cycle') >= 0) return 'כבר קיימת יותר מרשומת תשלום אחת לחודש הזה. יש לבדוק בגבייה.';
     if (message.indexOf('cycle_not_settled') >= 0) return 'מועד הגבייה כבר עודכן או שהתשלום השתנה. יש לפתוח את החלון מחדש.';
     if (message.indexOf('financial_operation_pending') >= 0) return 'יש פעולת תשלום פתוחה למטופל. יש להשלים או לסגור אותה לפני עדכון מועד הגבייה.';
     return 'לא ניתן לאמת את מצב החידוש. יש לפתוח שוב את החלון כדי לבדוק מה נשמר; אין ליצור חידוש נוסף בינתיים.';
@@ -8563,6 +8667,8 @@
     busyEnd($('#renewReviewResolve'));
     form.hidden = true;
     $('#renewSettled').hidden = true;
+    $('#renewPartial').hidden = true;
+    $('#renewPriorPartial').hidden = true;
     $('#renewClientName').textContent = 'חידוש לחודש ' + monthLabel(op.cycleDate);
     form.querySelectorAll('input, textarea, select').forEach(function (el) { el.disabled = true; });
     $('#renewSubmit').hidden = true;
@@ -8612,6 +8718,93 @@
     busyEnd($('#renewSubmit'));
     $('#renewMarkPaid').hidden = true;
     busyEnd($('#renewMarkPaid'));
+    // What is already paid for this month (a partial payment) — the form below records the REST in full.
+    var partialLine = $('#renewPriorPartial');
+    if (prior && normalizePaymentStatus(prior.status) === 'partial' && toNum(prior.amountPaid) > 0) {
+      var pDue = toNum(prior.amountDue), pPaid = toNum(prior.amountPaid);
+      partialLine.textContent = 'שולם עד כה ' + money(pPaid) + ' מתוך ' + money(pDue) + ' · יתרה ' + money(Math.max(0, pDue - pPaid)) +
+        (fmtDate(prior.balanceDueDate) ? ' עד ' + displayDate(prior.balanceDueDate) : '') +
+        '. «חידוש ותשלום» רושם את החודש כשולם במלואו (הסכום החודשי המלא); «תשלום חלקי» רושם חלק נוסף.';
+      partialLine.hidden = false;
+    } else partialLine.hidden = true;
+    $('#renewPartial').hidden = true;
+    $('#renewPartialOpen').hidden = false;
+  }
+  /* «תשלום חלקי» (2026-12-02, CHANGELOG-partial-payment-balance.md): records part of THIS month's payment
+   * on the month's own row (the same id the renewal would settle), with the agreed balance date. The
+   * billing date does NOT move — the month is not paid yet. When the rest arrives, «חידוש ותשלום»
+   * settles the same row in full (B2) and moves the date. Writes through persistPayment (savePayment),
+   * the one payment write path; the source re-validates and refuses while a financial operation is open. */
+  function renewPartialTotals() {
+    var src = renewSourceState, form = $('#renewForm');
+    var prior = src && src.priorPayment && normalizePaymentStatus(src.priorPayment.status) === 'partial' ? src.priorPayment : null;
+    var due = prior ? toNum(prior.amountDue) : toNum(form.renewAmount.value);
+    var before = prior ? toNum(prior.amountPaid) : 0;
+    var now = toNum($('#renewPartialAmount').value);
+    return { prior: prior, due: due, before: before, now: now, total: before + now };
+  }
+  function updateRenewPartialPreview() {
+    var t = renewPartialTotals(), bd = $('#renewPartialBalanceDate').value;
+    $('#renewPartialPreview').textContent = t.now > 0
+      ? 'סה״כ ישולם ' + money(t.total) + ' מתוך ' + money(t.due) + ' · יתרה ' + money(Math.max(0, t.due - t.total)) + (bd ? ' עד ' + displayDate(bd) : '')
+      : '';
+  }
+  function openRenewPartial() {
+    var src = renewSourceState;
+    if (!src || src.operation || src.settled || !src.cycleDate || state.role !== 'editor') return;
+    var t = renewPartialTotals();
+    if (!(t.due > 0)) { renewNotice('יש להזין סכום חודשי לפני רישום תשלום חלקי'); return; }
+    renewNotice('');
+    $('#renewPartialHead').textContent = 'תשלום חלקי עבור ' + monthLabel(src.cycleDate) + ' — סכום החודש ' + money(t.due) +
+      (t.before ? ', שולם עד כה ' + money(t.before) : '');
+    $('#renewPartialAmount').value = '';
+    $('#renewPartialDate').value = today();
+    $('#renewPartialBalanceDate').value = t.prior && fmtDate(t.prior.balanceDueDate) ? fmtDate(t.prior.balanceDueDate) : '';
+    $('#renewPartialError').hidden = true;
+    updateRenewPartialPreview();
+    $('#renewForm').hidden = true;
+    $('#renewPartial').hidden = false;
+    busyEnd($('#renewPartialSave'));
+    $('#renewPartialAmount').focus();
+  }
+  function closeRenewPartial() {
+    $('#renewPartial').hidden = true;
+    if (renewSourceState && !renewSourceState.operation && !renewSourceState.settled) $('#renewForm').hidden = false;
+  }
+  function saveRenewPartial() {
+    var src = renewSourceState, btn = $('#renewPartialSave'), errEl = $('#renewPartialError');
+    if (!src || src.operation || src.settled || !renewClientId || busyIs(btn) || state.role !== 'editor') return;
+    var cid = renewClientId, token = renewLoadToken;
+    var client = state.clients.find(function (c) { return String(c.id) === String(cid); }) || normalizeClientFromSheet(src.client || {});
+    var t = renewPartialTotals(), date = $('#renewPartialDate').value, bd = $('#renewPartialBalanceDate').value;
+    var prior = t.prior;
+    var cov = prior && CL.recordedCoverage(prior) ? { start: CL.isoFromLocalDate(CL.recordedCoverage(prior).start), end: CL.isoFromLocalDate(CL.recordedCoverage(prior).end) }
+      : CL.paymentDateCoverage(date);
+    var row = {
+      id: prior ? prior.id : src.paymentId, clientId: cid, clientName: client.name || '',
+      billingType: 'monthly', dueDate: src.cycleDate,
+      amountDue: t.due, amountPaid: t.total, status: 'partial', paymentDate: date,
+      method: prior ? (prior.method || '') : '',
+      notes: ((prior && prior.notes ? prior.notes + '\n' : '') + 'תשלום חלקי ' + money(t.now) + ' ב-' + displayDate(date)).slice(0, 1000),
+      bundleSize: 0, sessionsUsed: 0,
+      coverageStart: cov ? cov.start : '', coverageEnd: cov ? cov.end : '',
+      balanceDueDate: bd
+    };
+    var why = !(t.now > 0) ? 'יש להזין את הסכום שהתקבל עכשיו' : !cov ? 'יש לבחור תאריך תשלום' : partialPaymentProblem(row, t.due);
+    if (why) { errEl.textContent = why; errEl.hidden = false; return; }
+    errEl.hidden = true;
+    busyStart(btn);
+    persistPayment(row)
+      .then(function () {
+        toast('נרשם תשלום חלקי ' + money(t.now) + ' — יתרה ' + money(t.due - t.total) + ' עד ' + displayDate(bd));
+        if (token === renewLoadToken) closeRenewModal();
+        return loadAll();
+      })
+      .catch(function (err) {
+        errEl.textContent = 'התשלום החלקי לא נשמר: ' + renewalErrorMessage(err);
+        errEl.hidden = false;
+      })
+      .then(function () { busyEnd(btn); });
   }
   /* The reason the last renewal attempt was not saved, kept ON SCREEN with its code so it can be read and
    * reported (Oren, 01/12/2026: «לא הצלחתי לבצע חידוש תשלום» — the toast was gone and nobody knew why). */
@@ -8626,6 +8819,8 @@
     var s = data.cycleSettled, form = $('#renewForm');
     renewSourceState = { settled: s };
     form.hidden = true;
+    $('#renewPartial').hidden = true;
+    $('#renewPriorPartial').hidden = true;
     form.querySelectorAll('input, textarea, select').forEach(function (el) { el.disabled = true; });
     $('#renewSubmit').hidden = true;
     $('#renewMarkPaid').hidden = true;
@@ -8673,6 +8868,8 @@
     $('#renewSubmit').disabled = true;
     $('#renewMarkPaid').hidden = true;
     $('#renewRecovery').hidden = true;
+    $('#renewPartial').hidden = true;
+    $('#renewPriorPartial').hidden = true;
     $('#renewSettled').hidden = true;
     renewNotice('');
     $('#renewClientName').textContent = 'בודק את מצב החידוש עבור ' + (client.name || '') + '…';
@@ -9518,6 +9715,10 @@
     $('#renewResume').addEventListener('click', function () { continueRenewal(false); });
     var settledBtn = $('#renewSettledAdvance');
     if (settledBtn) settledBtn.addEventListener('click', advanceSettledCycle);
+    $('#renewPartialOpen').addEventListener('click', openRenewPartial);
+    $('#renewPartialBack').addEventListener('click', closeRenewPartial);
+    $('#renewPartialSave').addEventListener('click', saveRenewPartial);
+    ['#renewPartialAmount', '#renewPartialBalanceDate'].forEach(function (sel) { $(sel).addEventListener('input', updateRenewPartialPreview); });
     $('#renewCancelIntent').addEventListener('click', function () { continueRenewal(true); });
 
     // "שולם" quick action inside the חידוש ותשלום modal: mark the CURRENT month

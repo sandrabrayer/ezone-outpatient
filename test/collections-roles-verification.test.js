@@ -269,8 +269,9 @@ test('source: the role lists mirror lib/users.js; the actions are internal (prox
   assert.equal(plain(sb.ctx.SOURCE_POST_AUTH).verifyPayment, 'OUTPATIENT_PROXY_SECRET');
   assert.equal(plain(sb.ctx.SOURCE_POST_AUTH).flagPayment, 'OUTPATIENT_PROXY_SECRET');
   assert.equal(plain(sb.ctx.SOURCE_GET_AUTH).verifyPayment, undefined, 'never a GET');
-  // append-only invariants: nothing was added to any header
-  assert.deepEqual(plain(sb.ctx.PAYMENTS_HEADERS), ['id', 'clientId', 'clientName', 'billingType', 'dueDate', 'amountDue', 'amountPaid', 'status', 'paymentDate', 'method', 'notes', 'bundleSize', 'sessionsUsed', 'coverageStart', 'coverageEnd']);
+  // append-only invariants: nothing was added to any header by this feature (balanceDueDate was APPENDED
+  // later, 2026-12-02, by CHANGELOG-partial-payment-balance.md — after every earlier column)
+  assert.deepEqual(plain(sb.ctx.PAYMENTS_HEADERS), ['id', 'clientId', 'clientName', 'billingType', 'dueDate', 'amountDue', 'amountPaid', 'status', 'paymentDate', 'method', 'notes', 'bundleSize', 'sessionsUsed', 'coverageStart', 'coverageEnd', 'balanceDueDate']);
   assert.equal(plain(sb.ctx.ACTIVITY_HEADERS).length, 12);
   assert.equal(plain(sb.ctx.TASKS_HEADERS).length, 22);
   assert.equal(sb.ctx.PAYMENT_VERIFICATION_FROM, '2026-12-01');

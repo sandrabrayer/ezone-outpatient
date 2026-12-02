@@ -49,6 +49,19 @@
     });
   }
   function canSeeMoney(user) { return NO_MONEY_USERS.indexOf(s(user)) < 0; }
+  function fmtMoney(n) { var v = Math.round(Number(n) || 0); return '₪' + String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  /* An unpaid cycle or an unpaid agreed balance: what to do NOW, following the stop alert sent to the
+   * therapists app (2026-12-02, CHANGELOG-partial-payment-balance.md). info.stop = { state: '' | 'sent' |
+   * 'handled', sentOn, sessionsSince } from the host (its own stop alerts); absent on an older host. */
+  function overdueAction(info) {
+    var head = info.balance ? 'יתרה ' + fmtMoney(info.balance.balance) + ' לא שולמה' : 'תשלום לא שולם';
+    var st = info.stop || {};
+    if (st.state === 'sent') return head + ' — נשלחה הודעת עצירה' + (st.sentOn ? ' ב-' + fmtDate(st.sentOn) : '') + ': לוודא שהטיפול נעצר (טרם טופלה באפליקציית המטפלים)' + (st.sessionsSince ? ' · ⚠️ ' + st.sessionsSince + ' מפגשים דווחו מאז' : '');
+    if (st.state === 'handled') return st.sessionsSince
+      ? head + ' — ⚠️ ' + st.sessionsSince + ' מפגשים דווחו אחרי הודעת העצירה: לבדוק שהטיפול אכן נעצר'
+      : head + ' — הטיפול נעצר: להמשיך גבייה';
+    return head + ' — גבייה, או לשלוח הודעת עצירת טיפול';
+  }
 
   /* input: { leads, clients, stopFlags, extraRequests, continuation, today, user, renewalInfo }
    * Each list may be null/undefined = «did not load» (cards show null, never 0). */
@@ -156,7 +169,9 @@
         var info = renewalInfo(c) || { status: 'unknown' };
         if (coveredBy('client', c.id, ['collection'])) return;
         var base = { subjectKind: 'client', subjectId: s(c.id), name: s(c.name) || '—', sub: [s(c.serviceType), s(c.location)].filter(Boolean).join(' · '), owner: collectionsOwner || s(c.assignedTo), time: '', open: 'client' };
-        if (info.status === 'overdue') rowsBy.renewals.push(Object.assign(base, { id: 'renew:overdue:' + c.id, kind: 'renewal_overdue', action: 'תשלום לא שולם — גבייה / החלטה על עצירה', why: info.daysLeft != null && info.daysLeft < 0 ? 'באיחור של ' + Math.abs(info.daysLeft) + ' ימים' : 'המחזור הנוכחי לא שולם', when: isoDay(info.renewalDate), state: 'late', priority: 'late', money: true }));
+        if (info.status === 'overdue') rowsBy.renewals.push(Object.assign(base, { id: 'renew:overdue:' + c.id, kind: 'renewal_overdue', action: overdueAction(info), why: info.balance ? 'היתרה הייתה אמורה להיות משולמת עד ' + fmtDate(info.balance.until) : info.daysLeft != null && info.daysLeft < 0 ? 'באיחור של ' + Math.abs(info.daysLeft) + ' ימים' : 'המחזור הנוכחי לא שולם', when: isoDay(info.balance ? info.balance.until : info.renewalDate), state: 'late', priority: 'late', money: true, stopState: info.stop ? s(info.stop.state) : '' }));
+        // an agreed balance (partial payment): a reminder two days before and on the date (CHANGELOG-partial-payment-balance.md)
+        else if (info.status === 'balance_pending' && info.balance && info.daysLeft != null && info.daysLeft <= 2) rowsBy.renewals.push(Object.assign(base, { id: 'renew:balance:' + c.id, kind: 'balance_due', action: 'לגבות יתרה ' + fmtMoney(info.balance.balance) + ' (שולמו ' + fmtMoney(info.balance.paid) + ' מתוך ' + fmtMoney(info.balance.due) + ')', why: info.daysLeft === 0 ? 'היום — המועד שסוכם' : info.daysLeft === 1 ? 'מחר — המועד שסוכם' : 'המועד שסוכם: ' + fmtDate(info.balance.until), when: isoDay(info.balance.until), state: info.daysLeft === 0 ? 'today' : 'wait', priority: info.daysLeft === 0 ? 'today' : 'wait', money: true }));
         else if (info.status === 'due_soon') rowsBy.renewals.push(Object.assign(base, { id: 'renew:soon:' + c.id, kind: 'renewal_due', action: 'חידוש — לגבות לפני המועד', why: info.daysLeft === 0 ? 'היום' : info.daysLeft === 1 ? 'מחר' : 'בעוד ' + info.daysLeft + ' ימים', when: isoDay(info.renewalDate), state: info.daysLeft === 0 ? 'today' : 'wait', priority: info.daysLeft === 0 ? 'today' : 'wait', money: true }));
       });
     }

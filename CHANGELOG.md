@@ -5,6 +5,12 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Partial payment with an agreed balance date — DRAFT (2026-12-02)
+- Record part of a month from the card («חידוש ותשלום» → «תשלום חלקי») or «גבייה» («שולם חלקית»), with the date the balance will be paid (required). Parts add up; all fields editable; «חידוש ותשלום» later settles the same row in full.
+- Until the agreed date: no «עצור טיפול», the therapists app keeps booking (debt gate treats it as an arrangement), and «היום» reminds the collections owner two days before and on the date.
+- After it: «עצור טיפול — יתרה … לא שולמה», booking blocked, and «היום» follows the stop alert («לוודא שהטיפול נעצר», sessions reported after the alert flagged).
+- `Payments.balanceDueDate` appended (text). See CHANGELOG-partial-payment-balance.md.
+
 ### A missing therapist pay rate no longer rejects the session — DRAFT (2026-12-02)
 - Oren (01/12/2026, point 8): «המטפל/ת אינו/ה מוכר/ת במטופלי חוץ» after payment approval. Found live: 46 approved sessions (42 of November) of 9 therapists stuck in the therapists app — no `TherapistRates` row, so the whole session was refused and nothing was recorded (patient counter not moved, no pay row).
 - Now the session is recorded and the patient's counter moves; only the therapist's pay waits (`payModel = rate_missing`, pay blank — never 0). Such rows are in no payout total, export, email or «הועבר לחשבת שכר» stamp; «תשלומי מטפלים» shows a «⚠️ חסר תעריף» box with names and counts, and the email to מורן names who was left out. Priced automatically once the rate exists.

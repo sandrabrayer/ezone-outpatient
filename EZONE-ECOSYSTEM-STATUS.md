@@ -35,6 +35,16 @@ and restore of the real backup not yet proven). **Production NO-GO** until nativ
 on the combined #195 candidate, a read-only production Executions/triggers/properties
 check and Sandra's approvals. See docs/OP03-RELEASE-READINESS-20261123.md.
 
+# Outpatient — partial payment with an agreed balance date, 2026-12-02
+
+`Payments.balanceDueDate` (APPENDED, text). A PARTIAL row carrying it is an arrangement, not a debt,
+up to and including that date: **`getDebtStatus` reports `clear` for it** — the therapists app keeps
+booking — and from the next day it is owed as before (`debt`, booking blocked). A partial row without
+the date is a debt at once, unchanged. Recorded from the card («חידוש ותשלום» → «תשלום חלקי») or
+«גבייה»; settled later by «חידוש ותשלום» (B2, same row). «היום» reminds the collections owner and,
+after the date, follows the stop alert. `getMyStopAlerts` (internal) now also returns `sentOn` and
+`sessionsSince` (a count). No therapists-app change. `CHANGELOG-partial-payment-balance.md`.
+
 # Outpatient — a missing pay rate no longer rejects the session, 2026-12-02
 
 Found on 02/12/2026 in the therapists app's «סנכרון»: 46 approved session results (42 of November)

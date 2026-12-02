@@ -344,7 +344,11 @@ var SETTINGS_HEADERS = ['key', 'value'];
 var PAYMENTS_HEADERS = [
   'id', 'clientId', 'clientName', 'billingType', 'dueDate',
   'amountDue', 'amountPaid', 'status', 'paymentDate', 'method',
-  'notes', 'bundleSize', 'sessionsUsed', 'coverageStart', 'coverageEnd'
+  'notes', 'bundleSize', 'sessionsUsed', 'coverageStart', 'coverageEnd',
+  // APPEND-ONLY (2026-12-02, CHANGELOG-partial-payment-balance.md): on a PARTIAL row, the agreed
+  // date the balance will be paid ('YYYY-MM-DD' text). Until that date the balance is an
+  // arrangement, not a debt (_rowOwed). '' on every other row and on legacy partial rows.
+  'balanceDueDate'
 ];
 /* Longest period a single payment row may claim. Mirrors COVERAGE_MAX_DAYS in
  * public/credits-ledger.js. A mistyped year would otherwise swallow a whole
@@ -355,7 +359,9 @@ var COVERAGE_MAX_DAYS = 366;
  * drifts the day −1 for Israel — here that would move money between months.
  * Only the NEW columns are forced; the existing ones keep whatever format they
  * already have (changing a live column's format is a migration, not a guard). */
-var PAYMENT_TEXT_COLUMNS = ['coverageStart', 'coverageEnd'];
+var PAYMENT_TEXT_COLUMNS = ['coverageStart', 'coverageEnd', 'balanceDueDate'];
+/* Furthest a balance may be deferred from the day it is recorded (CHANGELOG-partial-payment-balance.md). */
+var BALANCE_DUE_MAX_DAYS = 180;
 /* The billingType of a one-off charge (חיוב נוסף חד פעמי). Mirrors
  * ONE_TIME_BILLING_TYPE in public/credits-ledger.js. */
 var ONE_TIME_BILLING_TYPE = 'one_time';
@@ -2553,6 +2559,8 @@ function _upsertPayment(payment) {
    * would be exactly the assumption these columns replace. */
   payment.coverageStart = _coverageDateISO(payment.coverageStart) || '';
   payment.coverageEnd   = _coverageDateISO(payment.coverageEnd) || '';
+  var balanceError = _balanceDueDateNormalize(payment);
+  if (balanceError) return { ok: false, error: balanceError };
   /* A ONE-OFF extra charge (חיוב נוסף חד פעמי) covers the day of the session
    * it charges for, not a month: the הכנסות חודשיות view allocates it whole
    * to its due date's month and must never spread it. Nothing in the app
@@ -2616,6 +2624,27 @@ function _upsertPayment(payment) {
   } finally {
     try { lock.releaseLock(); } catch (_) {}
   }
+}
+
+/* The agreed balance date of a PARTIAL payment (2026-12-02, CHANGELOG-partial-payment-balance.md).
+ * Normalizes payment.balanceDueDate IN PLACE and returns an error code or ''.
+ *   - any status other than partial → always '' (a settled or unpaid row has no arrangement);
+ *   - partial + blank → '' (legacy partial rows and intake rows stay exactly as before: a debt);
+ *   - partial + date → a real 'YYYY-MM-DD', not before the payment date (or the due date when the
+ *     row has none), and at most BALANCE_DUE_MAX_DAYS after today. */
+function _balanceDueDateNormalize(payment) {
+  if (_resolvePaymentStatus(payment.status) !== 'partial') { payment.balanceDueDate = ''; return ''; }
+  var raw = payment.balanceDueDate;
+  if (raw === undefined || raw === null || raw === '') { payment.balanceDueDate = ''; return ''; }
+  var iso = _coverageDateISO(raw);
+  if (!iso) return 'invalid_balance_due_date';
+  var floor = _coverageDateISO(payment.paymentDate) || _coverageDateISO(payment.dueDate) || '';
+  if (floor && iso < floor) return 'invalid_balance_due_date';
+  var max = new Date(_todayISODate() + 'T00:00:00Z');
+  max.setUTCDate(max.getUTCDate() + BALANCE_DUE_MAX_DAYS);
+  if (iso > max.toISOString().slice(0, 10)) return 'invalid_balance_due_date';
+  payment.balanceDueDate = iso;
+  return '';
 }
 
 /* Belt-and-suspenders over the whole-column '@' format _ensurePaymentsSheet
@@ -3371,6 +3400,13 @@ function _rowOwed(row) {
   if (!row) return 0;
   var status = _resolvePaymentStatus(row.status);
   if (status === 'paid' || status === '') return 0;
+  // A partial payment with an agreed balance date (2026-12-02, CHANGELOG-partial-payment-balance.md):
+  // until that date the balance is an arrangement, not a debt — the therapists app keeps booking.
+  // From the day after, it is owed as before (the debt gate blocks).
+  if (status === 'partial') {
+    var agreed = _coverageDateISO(row.balanceDueDate);
+    if (agreed && agreed >= _todayISODate()) return 0;
+  }
   var due = Number(row.amountDue); if (!isFinite(due)) due = 0;
   var paid = Number(row.amountPaid); if (!isFinite(paid)) paid = 0;
   var owed = due - paid;
@@ -5303,13 +5339,38 @@ function _resumeTreatmentAlert(payload) {
  * deliberately lean: id / clientId / status / type ONLY, never notes/reasons/
  * names. A legacy empty type reads as 'stop'. The therapists app must keep using
  * the SECRET-gated getStopAlerts (full rows); this is not a substitute. */
+/* 'YYYY-MM-DD' of a stored date (a Date cell, an ISO timestamp or a bare date); '' when unreadable. */
+function _stopAlertDay(v) {
+  if (v instanceof Date) return _coverageDateISO(v) || '';
+  return _coverageDateISO(String(v == null ? '' : v).trim().slice(0, 10)) || '';
+}
+/* «לוודא שהטיפול נעצר» (2026-12-02, CHANGELOG-partial-payment-balance.md): each row also carries the day
+ * it was sent (sentOn) and, for a standing STOP alert, how many sessions that took place (happened /
+ * no-show) were reported for the patient AFTER that day (sessionsSince). A date and a COUNT only. */
 function _getMyStopAlerts() {
   var sh = _ensureSheet(STOP_ALERTS_SHEET, STOP_ALERTS_HEADERS);
   var all = _readAll(sh, STOP_ALERTS_HEADERS);
+  var logSh = _ss().getSheetByName('SessionLog');
+  var log = logSh ? _readAll(logSh, SESSION_LOG_HEADERS) : [];
   return {
     ok: true,
     myStopAlerts: all.map(function (a) {
-      return { id: a.id, clientId: a.clientId, status: a.status, type: (a.type || 'stop') };
+      var out = { id: a.id, clientId: a.clientId, status: a.status, type: (a.type || 'stop') };
+      var sent = _stopAlertDay(a.createdAt);
+      if (sent) out.sentOn = sent;
+      if (out.type === 'stop' && (a.status === 'unread' || a.status === 'read') && sent) {
+        var n = 0;
+        for (var i = 0; i < log.length; i++) {
+          var r = log[i];
+          if (String(r.clientId) !== String(a.clientId)) continue;
+          var o = String(r.outcome == null ? '' : r.outcome).trim();
+          if (o !== 'happened' && o !== 'patient_no_show') continue;
+          var d = _stopAlertDay(r.date);
+          if (d && d > sent) n++;
+        }
+        out.sessionsSince = n;
+      }
+      return out;
     })
   };
 }
@@ -6938,6 +6999,8 @@ function _finIntentError(intent, c, stored) {
       p.clientId !== intent.clientId || p.dueDate !== intent.cycleDate || p.status !== 'paid' ||
       p.billingType !== 'monthly' || p.amountDue !== patch.pricePerSession || p.amountPaid !== patch.pricePerSession ||
       (p.bundleSize !== '' && p.bundleSize !== '0') || (p.sessionsUsed !== '' && p.sessionsUsed !== '0') ||
+      // a renewal is a FULL receipt: it never carries an agreed balance date (2026-12-02)
+      String(p.balanceDueDate == null ? '' : p.balanceDueDate).trim() !== '' ||
       _coveragePeriodError(p.coverageStart, p.coverageEnd)) return 'invalid_renewal_payment';
   if (_hasOwn(patch, 'sessionsPerWeek') !== _hasOwn(patch, 'packageChangeDate')) return 'invalid_renewal_package';
   if (_hasOwn(patch, 'sessionsPerWeek')) {
