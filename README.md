@@ -277,7 +277,8 @@ checkout ever drifts back.
   Railway variables `USER_PIN_OREN` / `USER_PIN_DANA` (4–6 digits, distinct from `APP_PIN` and from each other). A name's PIN is the ONLY
   code that signs in as that name — `APP_PIN` does not sign in as אורן or דנה. **Payment controllers (2026-12-01):** אורטל / שלומית sign in the
   same way with `USER_PIN_ORTAL` / `USER_PIN_SHLOMIT`; their session is an allow-list (`lib/money-scope.js` `CONTROLLER_*`) that reaches only
-  «אימות תשלומים» — see `CHANGELOG-collections-roles-verification.md`. Unset / invalid / duplicate → that name cannot sign in
+  «אימות תשלומים» — see `CHANGELOG-collections-roles-verification.md`. **The variable is the on/off switch (2026-12-02):** a personal-PIN name
+  without a usable PIN is not offered on the sign-in screen or as an assignee and holds no session — `CHANGELOG-names-without-pin.md`. Unset / invalid / duplicate → that name cannot sign in
   (fail-closed; only the variable name is logged). The name-less PIN stage accepts any configured PIN; the named login checks that name's PIN.
 - `POST /api/logout` → expires the cookie. Open.
 - `GET /api/sheets` → `{ ok, leads, clients, dataVersion }`. Session-gated.

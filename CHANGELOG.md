@@ -5,6 +5,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### A name without a usable PIN is switched off — DRAFT (2026-12-02)
+- Sandra removed `USER_PIN_DANA` and the name was still on the sign-in screen. Now a personal-PIN name (אורן, דנה, אורטל, שלומית) whose Railway variable is unset, malformed or duplicated is **not offered on the sign-in screen**, **holds no session** (an open 7-day cookie is refused at once) and is **not offered as an assignee** for new work. A record that already holds the name keeps showing it. ורד (shared `APP_PIN`) is unchanged. No Apps Script change. SW v48. See CHANGELOG-names-without-pin.md.
+
 ### CI only: the browser job may run 20 minutes instead of 10 (2026-12-01)
 - On the merge commit of #204 (`f10a288`) the browser-tooling install took 7m14s (usually ~1 min) and the 10-minute limit cancelled `lead-save-browser` mid-test; on #203's merge commit the same job took 9.5 minutes. Railway's «Wait for CI» did not deploy either commit. The tests take ~3 minutes; only the limit changed. No application code.
 
