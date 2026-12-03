@@ -89,7 +89,15 @@ const H = (c) => ({ Cookie: c });
 
 /* ================= lib (pure) ================= */
 
-test('lib: the collections owner is ONE role constant — an assignable, current name; controllers sign in but are never assignable', () => {
+test('lib: the collections role — held by אורן and ורד (2026-12-03); every holder assignable and current; controllers sign in but are never assignable', () => {
+  assert.deepEqual(users.COLLECTIONS_OWNERS, ['אורן', 'ורד']);
+  assert.ok(Object.isFrozen(users.COLLECTIONS_OWNERS));
+  assert.equal(users.COLLECTIONS_OWNER, users.COLLECTIONS_OWNERS[0], 'the first holder receives a flagged payment\'s task');
+  users.COLLECTIONS_OWNERS.forEach((n) => {
+    assert.ok(users.ASSIGNEE_USERS.includes(n), n + ' can be assigned work');
+    assert.ok(!users.RETIRED_SESSION_USERS.includes(n), n + ' is current');
+    assert.ok(!users.CONTROLLER_USERS.includes(n), n + ' records payments, so can never be a controller');
+  });
   assert.equal(users.COLLECTIONS_OWNER, 'אורן');
   assert.ok(users.ASSIGNEE_USERS.includes(users.COLLECTIONS_OWNER), 'the owner can be assigned work');
   assert.ok(!users.RETIRED_SESSION_USERS.includes(users.COLLECTIONS_OWNER));
@@ -140,7 +148,7 @@ test('lib: a controller is its own scope — never full, never money-allowed; th
 test('routes: a controller reaches who-am-I, the names, logout and the verification calls — with the scope and the signed name stamped by the server', async () => {
   const o = await login('אורטל');
   let r = await request('GET', '/api/me', null, H(o));
-  assert.deepEqual(r.json, { ok: true, user: 'אורטל', moneyScope: 'controller', collectionsOwner: 'אורן' });
+  assert.deepEqual(r.json, { ok: true, user: 'אורטל', moneyScope: 'controller', collectionsOwner: 'אורן', collectionsOwners: ['אורן', 'ורד'] });
   r = await request('GET', '/api/users', null, H(o)); assert.equal(r.status, 200);
   r = await request('GET', '/api/version', null, H(o)); assert.equal(r.status, 200);
 
@@ -232,7 +240,7 @@ test('routes: nobody but a controller may verify or flag — ורד, אורן an
   // the existing sessions are untouched by the gate
   upstream = () => ({ status: 200, body: { ok: true, leads: [], clients: [] } });
   assert.equal((await request('GET', '/api/sheets?action=getData&fresh=1', null, H(await login('אורן')))).status, 200);
-  assert.deepEqual((await request('GET', '/api/me', null, H(await login('אורן')))).json, { ok: true, user: 'אורן', moneyScope: 'full', collectionsOwner: 'אורן' });
+  assert.deepEqual((await request('GET', '/api/me', null, H(await login('אורן')))).json, { ok: true, user: 'אורן', moneyScope: 'full', collectionsOwner: 'אורן', collectionsOwners: ['אורן', 'ורד'] });
 });
 
 test('routes: the gate is mounted before every /api route and decides from the signed cookie only', () => {
@@ -503,6 +511,10 @@ test('«היום»: every derived collection row is owned by the role holder; ot
   assert.deepEqual(renew.map((r) => [r.kind, r.owner]).sort(), [['one_time_unpaid', 'אורן'], ['renewal_due', 'אורן'], ['renewal_overdue', 'אורן']]);
   assert.equal(m.rowsBy.leads[0].owner, 'דנה', 'a lead keeps its own assignee');
   assert.equal(m.rowsBy.tasks.find((r) => r.kind === 'one_time_today').owner, '', 'a non-money row has no collections owner');
+  // 2026-12-03: two holders — the host passes «אורן / ורד» and every derived collection row carries it
+  const both = MyDay.build(Object.assign({ collectionsOwner: 'אורן / ורד' }, base, { user: 'ורד' }));
+  assert.deepEqual(both.rowsBy.renewals.map((r) => r.owner), both.rowsBy.renewals.map(() => 'אורן / ורד'));
+  assert.equal(both.rowsBy.leads[0].owner, 'דנה');
   // an operational session still gets no money rows at all
   assert.deepEqual(MyDay.build(Object.assign({ collectionsOwner: 'אורן' }, base, { user: 'דנה' })).rowsBy.renewals, []);
   // an old server that sends no owner: exactly what the screen showed before
@@ -554,8 +566,9 @@ test('client: the page, the panel and the script tag ship; state comes from the 
 });
 
 test('client: a collection task defaults to the role holder; the picker never offers a controller', () => {
-  assert.match(APP, /var want = kindSel\.value === 'collection' && state\.collectionsOwner \? state\.collectionsOwner : state\.user;/);
-  assert.match(APP, /collectionsOwner: state\.collectionsOwner\s*\}\);/, '«היום» is built with the owner the server sent');
+  // 2026-12-03: a holder of the role (אורן or ורד) keeps her own collection task; anyone else's goes to the first holder
+  assert.match(APP, /var want = kindSel\.value === 'collection' && state\.collectionsOwner\s*\? \(state\.collectionsOwners\.indexOf\(state\.user\) >= 0 \? state\.user : state\.collectionsOwner\)\s*: state\.user;/);
+  assert.match(APP, /collectionsOwner: state\.collectionsOwners\.length \? state\.collectionsOwners\.join\(' \/ '\) : state\.collectionsOwner\s*\}\);/, '«היום» is built with the owners the server sent');
   const picker = APP.match(/function crmAssigneeOptions\(selected\) \{\s*return \[([^\]]*)\]/)[1];
   assert.deepEqual(picker.split(',').map((x) => x.trim().replace(/'/g, '')), users.ASSIGNEE_USERS);
   users.CONTROLLER_USERS.forEach((n) => {

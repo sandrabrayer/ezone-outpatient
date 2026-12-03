@@ -254,6 +254,7 @@
     // «אימות תשלומים». UI-only as well: the server refuses every other call for such a session (controllerGate).
     controller: false,
     collectionsOwner: '', // the collections owner ROLE holder's name, from GET /api/me — no copy lives in the browser
+    collectionsOwners: [], // every holder of that role (2026-12-03: אורן and ורד), from GET /api/me
     verifications: null,  // getPaymentVerifications items; null = not loaded / unavailable (never read as «nothing waits»)
     // 2026-12-02 (CHANGELOG-names-without-pin.md): the names that are switched ON right now (GET /api/users — a
     // personal-PIN name whose Railway variable was removed is not in it). null = unknown → every name is offered.
@@ -788,6 +789,9 @@
     state.moneyScope = data.moneyScope === 'full' ? 'full' : 'ops';
     state.controller = data.moneyScope === 'controller';
     state.collectionsOwner = typeof data.collectionsOwner === 'string' ? data.collectionsOwner : '';
+    state.collectionsOwners = Array.isArray(data.collectionsOwners)
+      ? data.collectionsOwners.filter(function (n) { return typeof n === 'string' && n; })
+      : (state.collectionsOwner ? [state.collectionsOwner] : []);
     applyMoneyScopeUI();
     applyControllerUI();
     // the «אחראי» pickers offer only names that can sign in; soft — a failed read keeps every name offered
@@ -2075,7 +2079,8 @@
       leads: state.leads, clients: state.clients, stopFlags: state.stopFlags, extraRequests: state.extraRequests,
       continuation: state.continuationRows, continuationNames: contNames, offers: state.offers, tasks: state.tasks, activity: state.activity,
       today: today(), user: state.user, renewalInfo: renewalInfo, oneTimeRows: otsMyDayRows(),
-      collectionsOwner: state.collectionsOwner
+      // «אחראי» of every derived collection row: all holders of the role («אורן / ורד»)
+      collectionsOwner: state.collectionsOwners.length ? state.collectionsOwners.join(' / ') : state.collectionsOwner
     });
     var dayName = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'][new Date(today() + 'T12:00:00').getDay()];
     var card = function (k) {
@@ -6524,7 +6529,10 @@
     // a collection task belongs to the collections owner (role) unless the user picks someone else
     var kindSel = $('#taskKind'), asgSel = $('#taskAssignee');
     if (kindSel && asgSel) kindSel.onchange = function () {
-      var want = kindSel.value === 'collection' && state.collectionsOwner ? state.collectionsOwner : state.user;
+      // a holder of the role keeps her own collection task; anyone else's defaults to the first holder
+    var want = kindSel.value === 'collection' && state.collectionsOwner
+      ? (state.collectionsOwners.indexOf(state.user) >= 0 ? state.user : state.collectionsOwner)
+      : state.user;
       if (want && Array.prototype.some.call(asgSel.options, function (o) { return o.value === want; })) asgSel.value = want;
     };
     f.elements.dueDate.value = today(); f.elements.dueDate.min = today();
