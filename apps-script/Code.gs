@@ -1030,6 +1030,11 @@ function _deriveClientServiceType(client) {
  * plan (one or more comma-joined types picked in the app) is never replaced —
  * _deriveClientServiceType (which DOES overwrite) stays for the explicit
  * cross-app setClinicalType receiver only. Fail-soft like the original. */
+/* Does a stored MULTI-type plan ('a, b') contain this billing type? false for a single-type or blank plan. */
+function _planHasType(serviceType, billingType) {
+  var parts = String(serviceType == null ? '' : serviceType).split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+  return parts.length > 1 && parts.indexOf(String(billingType)) >= 0;
+}
 function _fillBlankServiceType(client) {
   if (!client) return client;
   var current = String(client.serviceType == null ? '' : client.serviceType).trim();
@@ -1400,17 +1405,34 @@ var THERAPIST_NAME_ALIASES = {
   'יופה אילנה': 'אילנה יופה',             // roster: family name first → rates: אילנה יופה
   'דרר דריה מורן': 'דר דריה מורן'         // roster: דר"ר דריה מורן (typo) → rates: ד"ר דריה מורן
 };
-function _therapistAliasKey(name) {
+/* 2026-12-03 (CHANGELOG-therapist-name-normalize.md): a name copied between sheets / apps can carry
+ * INVISIBLE characters — RTL/LTR marks (U+200E/F), embedding / isolate controls (U+202A–E,
+ * U+2066–9), zero-width spaces / joiners, a BOM — and non-breaking or other Unicode spaces, or a
+ * doubled space. They are not part of the name. Stripped / folded to one plain space here, before
+ * any match, so «אילנה  יופה» or «‏אילנה יופה» is the same therapist (never letters — a different
+ * spelling still needs an explicit THERAPIST_NAME_ALIASES entry). */
+function _therapistNameNorm(name) {
   return String(name == null ? '' : name)
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u00AD]/g, '')
+    .replace(/[ \t\u00A0\u2000-\u200A\u202F\u205F\u3000]+/g, ' ')  // NOT line breaks: a multi-line value is refused downstream
+    .trim();
+}
+function _therapistAliasKey(name) {
+  return _therapistNameNorm(name)
     .replace(/["'`\u05F4\u05F3\u201C\u201D\u2018\u2019]/g, '')
     .replace(/\s+/g, ' ').trim();
 }
 function _canonicalTherapistName(name) {
-  var n = String(name == null ? '' : name).trim();
+  var n = _therapistNameNorm(name);
   if (!n) return n;
   var rates = null;
   try { rates = _loadTherapistRates(); } catch (_) { rates = null; }
   if (!rates || _hasOwn(rates, n)) return n;            // exact name wins; no roster → unchanged
+  // the same name once invisible characters / spacing are ignored ON BOTH SIDES (a rates row typed
+  // with a stray mark or double space) — exactly one such row, else fail closed downstream
+  var same = [];
+  for (var rn0 in rates) { if (_hasOwn(rates, rn0) && _therapistNameNorm(rn0) === n) same.push(rn0); }
+  if (same.length === 1) return same[0];
   var key = _therapistAliasKey(n);
   if (!_hasOwn(THERAPIST_NAME_ALIASES, key)) return n;
   var target = THERAPIST_NAME_ALIASES[key];
@@ -3786,7 +3808,11 @@ function _setClinicalType(payload) {
 
     var client = hits[0];
     client.clinicalTreatmentType = clinical;
-    _deriveClientServiceType(client); // overwrites serviceType via _clinicalToBilling
+    // 2026-12-03 (CHANGELOG-therapist-name-normalize.md): a patient treated by TWO therapists (e.g.
+    // «טיפול משפחתי, טיפול משלים») used to have the whole plan replaced by the last assignment's
+    // single type — every save by either therapist flipped it. A plan of SEVERAL types that already
+    // contains the pushed type is kept; a single-type plan is still replaced as before.
+    if (!_planHasType(client.serviceType, CLINICAL_TO_BILLING[clinical])) _deriveClientServiceType(client);
     _stampRow(client, ''); // who/when — cross-app receiver: WHEN only, no user
 
     _writeAll(sh, CLIENTS_HEADERS, clients);
@@ -8997,7 +9023,9 @@ function _otsRecordOutcome(payload, source) {
     if (String(row.status) === 'cancelled') return { ok: false, error: 'session_cancelled', reason: 'session_cancelled' };
     if (source === 'therapists') {
       // the therapist named in the event must be the one the session is booked with
-      if (String(payload.therapist == null ? '' : payload.therapist).trim() !== String(row.therapist)) return { ok: false, error: 'therapist_mismatch', reason: 'therapist_mismatch' };
+      // 2026-12-03: compared after the same canonicalisation recordSessionOutcome uses (invisible
+      // characters, spacing, the listed roster aliases) — a roster spelling of the SAME therapist matches
+      if (_canonicalTherapistName(payload.therapist) !== _canonicalTherapistName(row.therapist)) return { ok: false, error: 'therapist_mismatch', reason: 'therapist_mismatch' };
       // A stale cross-app approval must never overwrite a DIFFERENT result that already
       // reached OUT (operator correction or earlier event). Same-outcome replays pass.
       var curSt = String(row.status);

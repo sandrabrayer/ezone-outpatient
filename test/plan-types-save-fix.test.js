@@ -61,12 +61,18 @@ test('A: an unknown clinical type never blocks a save (fail-soft kept)', () => {
   assert.equal(h.rows('Clients')[0].serviceType, '');
 });
 
-test('A: the explicit setClinicalType receiver still derives + overwrites', () => {
+test('A: the explicit setClinicalType receiver derives + overwrites — unless the multi-type plan already holds that type (2026-12-03)', () => {
+  // CHANGELOG-therapist-name-normalize.md: a two-therapist plan used to collapse to the last pushed type.
   const h = sandbox([], [base({ clinicalTreatmentType: '' })]);
   h.props.CLINICAL_TYPE_SECRET = 'clinical-fixture-secret';
   const res = h.ctx._setClinicalType({ phone: '0501234567', clinicalTreatmentType: 'פרטני כללי' });
   assert.equal(res.ok, true);
-  assert.equal(h.rows('Clients')[0].serviceType, 'פרטני');
+  assert.equal(h.rows('Clients')[0].serviceType, 'פרטני, ליווי יומי בקהילה, מעקב פסיכיאטרי', 'plan holds פרטני → kept');
+  assert.equal(h.rows('Clients')[0].clinicalTreatmentType, 'פרטני כללי');
+  const single = sandbox([], [base({ clinicalTreatmentType: '', serviceType: 'CBT' })]);
+  single.props.CLINICAL_TYPE_SECRET = 'clinical-fixture-secret';
+  single.ctx._setClinicalType({ phone: '0501234567', clinicalTreatmentType: 'פרטני כללי' });
+  assert.equal(single.rows('Clients')[0].serviceType, 'פרטני', 'single-type plan still overwritten');
 });
 
 /* ======================= B. addTherapistToRoster ============================ */

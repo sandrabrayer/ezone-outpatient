@@ -65,6 +65,18 @@ report). Still refused: no therapist name, or an implausible one. Two more expli
 report for THAT month is sent again (unchanged behaviour). The roster spellings themselves are still
 wrong in staffing (see the rename note below).
 
+# Outpatient — therapist name normalisation + two-therapist plans, 2026-12-03 (DRAFT)
+
+אילנה יופה (somatic «טיפול משלים») did not sync. OUT now folds invisible characters / extra spaces in
+therapist names (`_therapistNameNorm`), uses canonical names for one-time sessions, and
+`setClinicalType` keeps a multi-type plan that already holds the pushed type (it used to flip
+«טיפול משפחתי, טיפול משלים» to one type on every assignment save). No header change.
+`CHANGELOG-therapist-name-normalize.md`.
+
+**Open (data, not code):** her stuck «נכשל» items need «נסו שוב» in the therapists app; series booked
+as «טיפול משפחתי» must be re-booked as «טיפול משלים»; each patient's OUT plan needs
+«טיפול משלים → סומטי».
+
 # Outpatient — therapist name alias for ד"ר מיכאל שפרינץ, 2026-11-17
 
 The therapists roster (from staffing) spells him `ד" מיכאל שפרינץ`; `TherapistRates` has
