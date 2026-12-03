@@ -163,9 +163,10 @@ refuses (`unauthorized` / `not_configured`) and nothing is emailed. No Railway v
 ## Hospitalization credit transfer from the Dashboard (2026-12-03 — values are never committed)
 
 Apps Script → **Project Settings → Script properties**: `HOSPITAL_CREDIT_SECRET` (≥ 32 random chars,
-distinct from every other secret). The **same value** goes on the Dashboard Railway service as
-`OUTPATIENT_HOSPITAL_CREDIT_SECRET`. Until it exists `receiveHospitalizationCredit` refuses
-(`unauthorized`) and the Dashboard button reports it. See `CHANGELOG-active-patient-credit.md`.
+distinct from every other secret). The **same value** goes in the **Dashboard Apps Script** Script
+Properties as `HOSPITAL_CREDIT_SECRET`, next to `OUTPATIENT_CREDIT_URL` (this app's `/exec` URL). No
+Railway variable. Until it exists `receiveHospitalizationCredit` refuses (`unauthorized`) and the
+Dashboard button reports it. See `CHANGELOG-active-patient-credit.md`.
 
 ## CRM handoff status feed (OP-CRM-2 / G2 — Phase D, draft; values are never committed)
 
