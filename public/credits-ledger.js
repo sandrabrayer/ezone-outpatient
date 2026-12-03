@@ -342,6 +342,81 @@
     return cycle && cycle === cycleDate && cycle > value ? paymentDateCoverage(cycle) : paid;
   }
 
+  function dmy(iso) { var p = String(iso).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : String(iso); }
+
+  /* Is a monthly row one whose period is ALREADY PAID for? Extras and one-time
+   * sessions cover their own day and never block a monthly period. */
+  function isPaidMonthlyRow(row) {
+    if (!row || str(row.status) !== 'paid') return false;
+    var type = str(row.billingType);
+    return type === '' || type === 'monthly';
+  }
+
+  /* The first ALREADY-PAID monthly period of this client that shares at least
+   * one day with [start, end] (inclusive ISO dates), excluding the row being
+   * settled (excludeId). -> { id, start, end } (ISO) or null.
+   * EXACT MIRROR of _finPaidCoverageOverlap() in apps-script/Code.gs. */
+  function paidCoverageOverlap(payments, clientId, start, end, excludeId) {
+    var found = null;
+    (payments || []).forEach(function (row) {
+      if (!row || str(row.clientId) !== str(clientId) || str(row.id) === str(excludeId) || !isPaidMonthlyRow(row)) return;
+      var cov = paymentCoverage(row);
+      if (!cov) return;
+      var s = isoFromLocalDate(cov.start), e = isoFromLocalDate(cov.end);
+      if (s <= end && e >= start && (!found || e > found.end)) found = { id: str(row.id), start: s, end: e };
+    });
+    return found;
+  }
+
+  /* «חידוש ותשלום»: validate the payment date and the period it pays for.
+   * 2026-12-03 (CHANGELOG-late-payment-coverage.md): the payment date may fall
+   * BEFORE, INSIDE or AFTER an explicitly chosen period — a late payment for a
+   * period that already started is ordinary. Refused, each with a message that
+   * says what to fix: a missing / impossible / future payment date, a missing
+   * or invalid period (end before start, too long), a change to the period a
+   * prior row of this cycle already records, and a period that overlaps one
+   * that is already paid.
+   *   o = { intent: 'ordinary'|'advance', paymentDate, today, start, end,
+   *         prior, payments, clientId, paymentId }
+   * -> { coverage: { start, end, next } } or { error: '<Hebrew>', code }
+   * EXACT MIRROR of _finRenewalCoverageError() in apps-script/Code.gs. */
+  function renewalCoverageCheck(o) {
+    o = o || {};
+    var paid = str(o.paymentDate);
+    if (!paid) return { code: 'payment_date_missing', error: 'חסר תאריך תשלום — יש לבחור את התאריך שבו התקבל התשלום.' };
+    if (coverageDateISO(paid) !== paid || !localDateFromISO(paid)) {
+      return { code: 'payment_date_invalid', error: 'תאריך התשלום לא קיים בלוח השנה — יש לבחור תאריך תקין.' };
+    }
+    if (o.today && paid > str(o.today)) {
+      return { code: 'payment_date_future', error: 'תאריך התשלום בעתיד — יש לבחור את היום או תאריך שכבר עבר.' };
+    }
+    if (o.intent === 'ordinary') {
+      var w = paymentDateCoverage(paid);
+      return w ? { coverage: w } : { code: 'payment_date_invalid', error: 'תאריך התשלום לא קיים בלוח השנה — יש לבחור תאריך תקין.' };
+    }
+    if (o.intent !== 'advance') return { code: 'coverage_intent_missing', error: 'יש לבחור מה התשלום מכסה.' };
+    var rawS = str(o.start), rawE = str(o.end);
+    if (!rawS || !rawE) return { code: 'coverage_missing', error: 'יש למלא תאריך התחלה ותאריך סיום לתקופת הכיסוי.' };
+    var periodError = coveragePeriodError(rawS, rawE);
+    if (periodError) return { code: 'coverage_invalid', error: periodError + ' — יש לתקן את תקופת הכיסוי.' };
+    var s = coverageDateISO(rawS), e = coverageDateISO(rawE);
+    var recorded = o.prior && recordedCoverage(o.prior);
+    if (recorded) {
+      var rs = isoFromLocalDate(recorded.start), re = isoFromLocalDate(recorded.end);
+      if (rs !== s || re !== e) {
+        return { code: 'coverage_recorded_changed', error: 'לחודש הזה כבר רשומה תקופת כיסוי ' + dmy(rs) + '–' + dmy(re) +
+          ' — יש להשאיר אותה כפי שהיא (או לבדוק את הרשומה בגבייה).' };
+      }
+    }
+    var overlap = paidCoverageOverlap(o.payments, o.clientId, s, e, o.paymentId);
+    if (overlap) {
+      var after = isoFromLocalDate(addDays(localDateFromISO(overlap.end), 1));
+      return { code: 'coverage_overlap', error: 'תקופת הכיסוי חופפת לתקופה ששולמה כבר (' + dmy(overlap.start) + '–' + dmy(overlap.end) +
+        ') — יש לבחור תקופה שמתחילה ב-' + dmy(after) + ' או אחריו.' };
+    }
+    return { coverage: { start: s, end: e, next: isoFromLocalDate(addDays(localDateFromISO(e), 1)) } };
+  }
+
   function withDefaultCoverage(payment, options) {
     if (!payment) return payment;
     if (isOneTimePayment(payment)) return payment;
@@ -858,6 +933,8 @@
     paymentCoverage: paymentCoverage,
     paymentDateCoverage: paymentDateCoverage,
     legacyPaymentDateCoverage: legacyPaymentDateCoverage,
+    paidCoverageOverlap: paidCoverageOverlap,
+    renewalCoverageCheck: renewalCoverageCheck,
     paidThroughReview: paidThroughReview,
     coverageDiffersFromDefault: coverageDiffersFromDefault,
     withDefaultCoverage: withDefaultCoverage,

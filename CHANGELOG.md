@@ -5,6 +5,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### «חידוש ותשלום» accepts a late payment for an explicit period — DRAFT (2026-12-03)
+- Reported 03/12/2026: paid 03/12 for «תקופת כיסוי מפורשת» 25/11–25/12 → «תאריך תשלום לא תקין», nothing saved. Browser and source both refused any explicit period that started before the payment date.
+- Now a payment date before, inside or after the period is valid. Refused only — each with a message saying what to fix: missing / impossible / future payment date, missing or invalid period, a change to the period the cycle's row already records, and (new) an overlap with an already-paid monthly period (`renewal_coverage_overlap`).
+- One rule `CL.renewalCoverageCheck`, mirrored in `Code.gs` (parity-tested). No header change. SW v52. See CHANGELOG-late-payment-coverage.md.
+
 ### Partial payment with an agreed balance date — DRAFT (2026-12-02)
 - Record part of a month from the card («חידוש ותשלום» → «תשלום חלקי») or «גבייה» («שולם חלקית»), with the date the balance will be paid (required). Parts add up; all fields editable; «חידוש ותשלום» later settles the same row in full.
 - Until the agreed date: no «עצור טיפול», the therapists app keeps booking (debt gate treats it as an arrangement), and «היום» reminds the collections owner two days before and on the date.

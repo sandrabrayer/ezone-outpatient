@@ -37,7 +37,7 @@ function fixture(fields = {}) {
   const ctx = {
     CL: require('../public/credits-ledger'),
     state: { clients: [client], leads: [lead], payments: [], charges: [] },
-    renewClientId: client.id, addChargeClientId: client.id, editClientId: client.id, activateLeadId: lead.id,
+    renewSourceState: null, renewClientId: client.id, addChargeClientId: client.id, editClientId: client.id, activateLeadId: lead.id,
     $: (selector) => selector === '#financialSaveWarning' ? warning : selector === '#financialSaveWarningText' ? warningText : selector.startsWith('[data-') ? null : button,
     FormData: class { get(key) { return fields[key] ?? null; } has(key) { return key in fields; } },
     today: () => '2026-10-18', uid: () => 'fixture-new-' + (++serial),
