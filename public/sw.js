@@ -138,7 +138,7 @@
 // v51 (2026-12-02, partial payment with an agreed balance date): app.js, my-day.js, index.html and style.css
 //   (CHANGELOG-partial-payment-balance.md). Bumped from v50, which production serves (read from the live
 //   /sw.js on 2026-12-02, commit e052a9a).
-var CACHE = 'ezone-outpatient-v51';
+var CACHE = 'ezone-outpatient-v52';
 var SHELL = [
   './',
   './index.html',

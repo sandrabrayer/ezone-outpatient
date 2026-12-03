@@ -1718,3 +1718,6 @@ body.controller-scope #globalSearch, body.controller-scope .gs-wrap { display: n
 .renew-partial input { width: 100%; box-sizing: border-box; }
 .card-banner-balance { overflow-wrap: anywhere; }
 .billing-balance-due-wrap .billing-partial-hint { display: block; font-size: 0.85em; margin-top: 2px; }
+
+/* «חידוש ותשלום»: the coverage line names what to fix when the payment date / period is refused (2026-12-03) */
+#renewCoveragePreview.renew-coverage-error { color: var(--red); font-weight: 600; }

@@ -1,3 +1,13 @@
+# Outpatient — «חידוש ותשלום» accepts a late payment for an explicit period, 2026-12-03 (DRAFT)
+
+Reported 03/12/2026: paid 03/12 for an explicit period 25/11–25/12 → «תאריך תשלום לא תקין», nothing
+saved. Browser (`renewalCoverageSelection`) and source (`_finIntentError`, `_finPinPrior`) required an
+explicit period to start on/after the payment date. Now before/inside/after are all valid; refused only:
+missing/impossible/future payment date, invalid period, a change to the cycle row's recorded period, and
+(new, `renewal_coverage_overlap`) an overlap with an already-paid monthly period of the same patient.
+One rule `CL.renewalCoverageCheck` ↔ `_finPaidCoverageOverlap` (parity-tested). Ordinary receipts unchanged.
+No header change. SW v52. Release: Node, then Apps Script. `CHANGELOG-late-payment-coverage.md`.
+
 # Outpatient — OP-03 #124 nightly backup incident: RESOLVED and verified, 2026-11-26
 
 Live: Railway + Apps Script `20fb90f` (PR #201; Apps Script deploy run
