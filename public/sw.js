@@ -143,7 +143,10 @@
 // v53 (2026-12-04, «מעקב פסיכיאטרי לפי צורך»): app.js — the one-click per-session choice for
 //   psychiatric-follow-up-only patients (CHANGELOG-psychiatric-as-needed.md). Bumped from v52, which
 //   production serves (read from the live /sw.js on 2026-12-04, commit 88be913).
-var CACHE = 'ezone-outpatient-v53';
+// v54 (2026-12-04, money credits for active patients + hospitalization credits from the Dashboard):
+//   app.js, credits-ledger.js, index.html, style.css (CHANGELOG-active-patient-credit.md). Bumped from v53,
+//   which production serves (read from the live /sw.js on 2026-12-04, commit be05c04).
+var CACHE = 'ezone-outpatient-v54';
 var SHELL = [
   './',
   './index.html',

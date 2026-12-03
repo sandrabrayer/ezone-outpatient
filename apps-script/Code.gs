@@ -444,9 +444,20 @@ var CREDIT_COLUMNS = [
   'id', 'clientId', 'clientName', 'creditType', 'allocationMonth',
   'calculatedAmount', 'amount', 'overrideReason', 'reason', 'approvedBy',
   'decidedDate', 'payoutDate', 'status', 'paidDate', 'method', 'notes',
-  'basis', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'
+  'basis', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy',
+  // APPEND-ONLY (2026-12-03, CHANGELOG-active-patient-credit.md):
+  //   settlement       — 'payout' (money back on CREDIT_PAYOUT_DAY, the original behaviour; '' on older
+  //                      rows reads as payout) | 'deduct' (taken off the patient's next renewal).
+  //   appliedPaymentId — on a 'deduct' credit: the Payments row whose renewal it was taken off. Written
+  //                      ONLY by the renewal journal (_finApplyCreditOffset), never by saveCredit.
+  'settlement', 'appliedPaymentId'
 ];
-var CREDIT_TYPES    = ['days_unused', 'prepaid_return', 'other'];
+// The last three (APPENDED 2026-12-03) are credits of an ACTIVE patient (Sandra: overpaid hospitalization
+// after an early leave, sessions that did not take place, a discount); amounts are entered, not computed.
+var CREDIT_TYPES    = ['days_unused', 'prepaid_return', 'other', 'hospitalization_overpaid', 'sessions_not_held', 'discount'];
+var CREDIT_SETTLEMENTS = ['payout', 'deduct'];
+/* How a deduct credit is marked once a renewal takes it (method of the paid credit). */
+var CREDIT_OFFSET_METHOD = 'קיזוז מתשלום';
 var CREDIT_STATUSES = ['pending', 'paid', 'cancelled'];
 /* Day of month credits pay out on. Mirrors CREDIT_PAYOUT_DAY in
  * public/credits-ledger.js (test-guarded). */
@@ -465,7 +476,8 @@ var CREDIT_TEXT_COLUMNS = [
  * payoutDate is always re-derived from decidedDate. */
 var CREDIT_EDITABLE_COLUMNS = [
   'amount', 'overrideReason', 'approvedBy', 'decidedDate', 'status',
-  'paidDate', 'method', 'notes'
+  'paidDate', 'method', 'notes',
+  'settlement' // 2026-12-03: only while the credit is still pending (checked in _upsertCredit)
 ];
 
 /* Extra charges per client (חיובים נוספים). One row per ad-hoc treatment,
@@ -2477,6 +2489,22 @@ function _upsertCredit(credit, user) {
     if (status === 'paid' && (!paidDate || !method)) {
       return { ok: false, error: 'paid_requires_paidDate_method' };
     }
+    // Settlement (2026-12-03). '' (every row written before) reads as payout.
+    var settlement = _creditStr(record.settlement, 10) || 'payout';
+    if (CREDIT_SETTLEMENTS.indexOf(settlement) < 0) return { ok: false, error: 'bad_settlement' };
+    var applied = targetRow ? _creditStr(sheetObj.appliedPaymentId, 200) : '';
+    if (targetRow) {
+      var wasStatus = _creditStr(sheetObj.status, 20) || 'pending';
+      var wasSettlement = _creditStr(sheetObj.settlement, 10) || 'payout';
+      // A credit already paid / taken / cancelled keeps how it was settled.
+      if (wasStatus !== 'pending' && settlement !== wasSettlement) return { ok: false, error: 'settlement_locked' };
+      // A credit taken off a renewal is closed: only its notes may change.
+      if (applied && (status !== 'paid' || amount !== _creditAmount(sheetObj.amount))) return { ok: false, error: 'credit_applied_to_payment' };
+    }
+    // A deduct credit is closed ONLY by the renewal that takes it (same lock as the payment) — never by
+    // hand, which would make the money disappear without a payment row.
+    if (settlement === 'deduct' && status === 'paid' && !applied) return { ok: false, error: 'deduct_credit_closes_at_renewal' };
+    if (settlement === 'deduct' && !(amount > 0)) return { ok: false, error: 'bad_amount' };
 
     var out = {
       id:               wantId,
@@ -2499,7 +2527,9 @@ function _upsertCredit(credit, user) {
       createdAt:        String(record.createdAt || nowIso),
       createdBy:        String(record.createdBy == null ? '' : record.createdBy),
       updatedAt:        nowIso,
-      updatedBy:        stampUser
+      updatedBy:        stampUser,
+      settlement:       settlement,
+      appliedPaymentId: applied
     };
 
     if (!targetRow) {
@@ -6904,6 +6934,13 @@ function _finIntent(payload) {
     if (payload.advanceConfirmed !== true) throw new Error('invalid_renewal_advance_confirmation');
     intent.advanceConfirmed = true;
   }
+  // A deduct credit taken off THIS renewal (2026-12-03, CHANGELOG-active-patient-credit.md): the patient
+  // pays the monthly sum minus the credit. Absent on every other renewal (and on every stored intent).
+  if (_hasOwn(payload, 'creditOffset')) {
+    var co = payload.creditOffset;
+    if (!co || typeof co !== 'object' || Array.isArray(co)) throw new Error('invalid_renewal_credit');
+    intent.creditOffset = { id: String(co.id == null ? '' : co.id).slice(0, 200), amount: String(co.amount == null ? '' : co.amount) };
+  }
   // OP-BILL-01 B2: settling an EXISTING unpaid/partial row of the same cycle.
   // The browser states what it saw (id / status / amountPaid); the source
   // verifies that against the sheet at reserve, pins the full observed row into
@@ -6962,6 +6999,61 @@ function _finPinPrior(intent, payments) {
   intent.prior = _finRow(row, PAYMENTS_HEADERS);
   return '';
 }
+/* What the patient actually pays for this renewal: the monthly sum, or the sum minus a deduct credit
+ * (never below 0; a credit larger than the month is refused). As the same decimal string the browser sends. */
+function _finCashDue(intent) {
+  var price = Number(intent.patch.pricePerSession);
+  if (!intent.creditOffset) return intent.patch.pricePerSession;
+  var off = Number(intent.creditOffset.amount);
+  if (!isFinite(off) || off <= 0 || String(off) !== intent.creditOffset.amount || !intent.creditOffset.id || off > price) return '__invalid__';
+  return String(Math.round((price - off) * 100) / 100);
+}
+/* The credit a renewal wants to take, as it stands in the Credits sheet NOW. '' = it may be taken
+ * (pending, deduct, this client, exactly this amount) or it was already taken by THIS payment
+ * (an idempotent replay); otherwise an error code. */
+function _finCreditOffsetCheck(intent, paymentId) {
+  var co = intent.creditOffset;
+  if (!co) return '';
+  var sh = _ss().getSheetByName(CREDITS_SHEET);
+  var rows = sh ? _readAll(sh, CREDIT_COLUMNS) : [];
+  var hit = rows.filter(function (r) { return String(r.id) === co.id; });
+  if (hit.length !== 1) return 'renewal_credit_changed';
+  var r = hit[0];
+  if (String(r.clientId) !== intent.clientId || (String(r.settlement || '') || 'payout') !== 'deduct' ||
+      Number(r.amount) !== Number(co.amount)) return 'renewal_credit_changed';
+  var applied = String(r.appliedPaymentId == null ? '' : r.appliedPaymentId);
+  if (applied) return applied === paymentId ? '' : 'renewal_credit_changed';
+  return String(r.status || 'pending') === 'pending' ? '' : 'renewal_credit_changed';
+}
+/* Close the deduct credit as taken by this payment — under the journal's lock, after the payment row is
+ * verified. Idempotent: a credit already taken by this payment is left as it is. */
+function _finApplyCreditOffset(intent, p, user) {
+  var co = intent.creditOffset;
+  if (!co) return '';
+  var bad = _finCreditOffsetCheck(intent, p.id);
+  if (bad) return bad;
+  var sh = _ensureCreditsSheet(), last = sh.getLastRow();
+  var vals = last > 1 ? sh.getRange(2, 1, last - 1, CREDIT_COLUMNS.length).getValues() : [];
+  var idIdx = CREDIT_COLUMNS.indexOf('id'), row = 0;
+  for (var i = 0; i < vals.length; i++) if (String(vals[i][idIdx]) === co.id) { row = i + 2; break; }
+  if (!row) return 'renewal_credit_changed';
+  var rec = {};
+  CREDIT_COLUMNS.forEach(function (h, k) { rec[h] = vals[row - 2][k]; });
+  if (String(rec.appliedPaymentId || '') === p.id) return '';
+  var note = 'קוזז מתשלום ' + p.paymentDate + ' (' + p.id + ')';
+  rec.status = 'paid'; rec.paidDate = p.paymentDate; rec.method = CREDIT_OFFSET_METHOD; rec.appliedPaymentId = p.id;
+  rec.notes = (String(rec.notes || '') ? String(rec.notes) + ' · ' : '') + note;
+  rec.notes = rec.notes.slice(0, 500);
+  rec.updatedAt = new Date().toISOString(); rec.updatedBy = String(user == null ? '' : user);
+  for (var t = 0; t < CREDIT_TEXT_COLUMNS.length; t++) {
+    var tc = CREDIT_COLUMNS.indexOf(CREDIT_TEXT_COLUMNS[t]);
+    if (tc >= 0) sh.getRange(row, tc + 1, 1, 1).setNumberFormat('@');
+  }
+  sh.getRange(row, 1, 1, CREDIT_COLUMNS.length).setValues([CREDIT_COLUMNS.map(function (h) { return rec[h] == null ? '' : rec[h]; })]);
+  logAudit_('credit_offset_applied', '_applyRenewal', intent.clientId, String(rec.clientName || ''),
+    { id: co.id, amount: Number(co.amount), paymentId: p.id, updatedBy: rec.updatedBy });
+  return '';
+}
 function _finIntentError(intent, c, stored) {
   var p = intent.payment, patch = intent.patch;
   if (!stored && !intent.coverageIntent) return 'renewal_coverage_intent_required';
@@ -6997,7 +7089,7 @@ function _finIntentError(intent, c, stored) {
       Number(patch.pricePerSession) <= 0 || String(Number(patch.pricePerSession)) !== patch.pricePerSession ||
       p.id !== (intent.coverageIntent ? (intent.priorExpected ? intent.priorExpected.id : _finCyclePaymentId(intent.clientId, intent.cycleDate)) : 'pay::' + intent.clientId + '::base::' + intent.cycleDate.slice(0, 7)) ||
       p.clientId !== intent.clientId || p.dueDate !== intent.cycleDate || p.status !== 'paid' ||
-      p.billingType !== 'monthly' || p.amountDue !== patch.pricePerSession || p.amountPaid !== patch.pricePerSession ||
+      p.billingType !== 'monthly' || p.amountDue !== patch.pricePerSession || p.amountPaid !== _finCashDue(intent) ||
       (p.bundleSize !== '' && p.bundleSize !== '0') || (p.sessionsUsed !== '' && p.sessionsUsed !== '0') ||
       // a renewal is a FULL receipt: it never carries an agreed balance date (2026-12-02)
       String(p.balanceDueDate == null ? '' : p.balanceDueDate).trim() !== '' ||
@@ -7060,6 +7152,8 @@ function _reserveRenewal(payload) {
     if (invalid) return { ok: false, error: invalid };
     var priorError = _finPinPrior(intent, _finPayments(p.id, intent.clientId, intent.cycleDate, !!intent.coverageIntent));
     if (priorError) return { ok: false, error: priorError };
+    var creditError = _finCreditOffsetCheck(intent, p.id);
+    if (creditError) return { ok: false, error: creditError };
     canonical = JSON.stringify(intent);
     var after = Object.assign({}, c, patch);
     _stampRow(after, user);
@@ -7141,6 +7235,8 @@ function _applyRenewal(payload) {
     if (payments.length !== 1 || JSON.stringify(_finRow(payments[0], PAYMENTS_HEADERS)) !== JSON.stringify(_finRow(p, PAYMENTS_HEADERS))) {
       return review('payment_write_uncertain_or_changed');
     }
+    // the deduct credit this renewal took (2026-12-03): closed in the same locked step; idempotent on replay
+    if (storedIntent.creditOffset && _finApplyCreditOffset(storedIntent, p, user)) return review('credit_offset_changed');
     if (op.state !== 'done') _finWrite(journal, op, 'done', user);
     return { ok: true, operation: _finSummary(op) };
   } finally { lock.releaseLock(); }
