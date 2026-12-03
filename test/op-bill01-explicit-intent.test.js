@@ -200,12 +200,16 @@ test('previous-cycle paid evidence still grants grace for billing days other tha
   Object.assign(f.client, { billingDay: 26, startDate: '2026-09-26', nextBillingDate: '2026-10-26', status: 'פעיל' });
   Object.assign(f.ctx, { today: () => '2026-11-02', isOpsScope: () => false, isPerSession: () => false, hasBillingProblem: () => false });
   f.ctx.state.payments = [{ id: 'pay::fixture-client::base::2026-10', clientId: f.client.id, billingType: 'monthly', dueDate: '2026-10-26', status: 'paid' }];
-  for (const name of ['paymentKindFromId', 'findPaymentById', 'paymentForClientOn', 'prevMonthBasePaid', 'daysBetween', 'renewalInfo']) vm.runInContext(named(name), f.ctx);
+  // 2026-12-02: renewalInfo also reads an agreed partial-payment balance and the stop-alert state
+  // (CHANGELOG-partial-payment-balance.md) — its helpers are loaded with it.
+  f.ctx.state.myStopAlerts = [];
+  for (const name of ['paymentKindFromId', 'findPaymentById', 'paymentForClientOn', 'prevMonthBasePaid', 'daysBetween',
+    'latestAlertFor', 'balanceArrangement', 'stopAlertProgress', 'withOverdueContext', 'renewalInfo']) vm.runInContext(named(name), f.ctx);
   assert.equal(f.ctx.prevMonthBasePaid(f.client), true);
   assert.equal(f.ctx.renewalInfo(f.client).status, 'due_soon');
   assert.equal(f.ctx.renewalInfo(f.client).renewalDate, '2026-11-26');
   f.ctx.state.payments[0].status = 'partial';
-  assert.equal(f.ctx.renewalInfo(f.client).status, 'overdue');
+  assert.equal(f.ctx.renewalInfo(f.client).status, 'overdue', 'a partial row WITHOUT an agreed balance date is still a debt');
 });
 
 test('lost write reply resumes the same stored intent and never creates a second payment', () => {

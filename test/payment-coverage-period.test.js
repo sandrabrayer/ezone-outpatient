@@ -393,8 +393,9 @@ test('F: the two columns are APPENDED — every historical position is untouched
     'id', 'clientId', 'clientName', 'billingType', 'dueDate',
     'amountDue', 'amountPaid', 'status', 'paymentDate', 'method',
     'notes', 'bundleSize', 'sessionsUsed', 'coverageStart', 'coverageEnd',
+    'balanceDueDate', // APPENDED 2026-12-02 (CHANGELOG-partial-payment-balance.md) — after every earlier column
   ], '_readAll maps by POSITION: inserting or reordering re-reads every row wrong');
-  assert.deepEqual(gsHeaders('PAYMENT_TEXT_COLUMNS'), ['coverageStart', 'coverageEnd']);
+  assert.deepEqual(gsHeaders('PAYMENT_TEXT_COLUMNS'), ['coverageStart', 'coverageEnd', 'balanceDueDate']);
 });
 
 test('F: the coverage columns are forced to TEXT, so a date cell cannot drift a day', () => {
@@ -574,7 +575,8 @@ test('F: an existing row keeps its position; the coverage cells are text-forced 
   // Both guards fire on this row: the whole-column format at ensure time and
   // the per-row one before the values land. Only WHICH columns matters here.
   const cols = Array.from(new Set(forced.map((w) => PAYMENTS_HEADERS[w.col - 1]))).sort();
-  assert.deepEqual(cols, ['coverageEnd', 'coverageStart']);
+  // the agreed balance date of a partial payment is a date-as-text column too (2026-12-02)
+  assert.deepEqual(cols, ['balanceDueDate', 'coverageEnd', 'coverageStart']);
   assert.ok(forced.every((w) => w.format === '@'));
 });
 

@@ -135,7 +135,10 @@
 // v50 (2026-12-02, sessions whose therapist has no pay rate): app.js, therapist-payout.js and style.css —
 //   the «חסר תעריף» box in «תשלומי מטפלים» (CHANGELOG-session-missing-rate.md). Bumped from v49, which
 //   production serves (read from the live /sw.js on 2026-12-02, commit 0f613f3).
-var CACHE = 'ezone-outpatient-v50';
+// v51 (2026-12-02, partial payment with an agreed balance date): app.js, my-day.js, index.html and style.css
+//   (CHANGELOG-partial-payment-balance.md). Bumped from v50, which production serves (read from the live
+//   /sw.js on 2026-12-02, commit e052a9a).
+var CACHE = 'ezone-outpatient-v51';
 var SHELL = [
   './',
   './index.html',

@@ -1060,6 +1060,19 @@
           <button type="button" class="btn btn-primary" id="renewSettledAdvance">עדכון מועד הגבייה</button>
           <button type="button" class="btn btn-ghost" data-close>סגירה</button>
         </div>
+        <!-- Partial payment (2026-12-02, CHANGELOG-partial-payment-balance.md): what is already paid for this
+             month, and a separate small form that records another part with the agreed balance date. -->
+        <p id="renewPriorPartial" class="renew-prior-partial" role="status" hidden></p>
+        <div id="renewPartial" class="renew-recovery renew-partial" hidden>
+          <p id="renewPartialHead"></p>
+          <label>הסכום שהתקבל עכשיו (₪)<input id="renewPartialAmount" type="number" min="1" step="1" /></label>
+          <label>תאריך התשלום<input id="renewPartialDate" type="date" /></label>
+          <label>היתרה תשולם עד<input id="renewPartialBalanceDate" type="date" /></label>
+          <p id="renewPartialPreview" role="status"></p>
+          <p id="renewPartialError" class="crm-err" role="alert" hidden></p>
+          <button type="button" class="btn btn-primary" id="renewPartialSave">רישום תשלום חלקי</button>
+          <button type="button" class="btn btn-ghost" id="renewPartialBack">חזרה</button>
+        </div>
         <form id="renewForm" class="form-grid">
           <label class="wide">סכום חודשי (₪)<input name="renewAmount" type="number" min="0" step="1" required /></label>
           <label class="wide">תאריך תשלום<input name="renewDate" type="date" /></label>
@@ -1087,6 +1100,7 @@
           <div class="form-actions edit-only">
             <button type="button" class="btn btn-ghost" data-close>ביטול</button>
             <button type="button" class="btn btn-ghost" id="renewMarkPaid" title="סמן את החודש הנוכחי כשולם">שולם</button>
+            <button type="button" class="btn btn-ghost" id="renewPartialOpen" title="התקבל רק חלק מהסכום — רישום החלק ומועד היתרה">תשלום חלקי</button>
             <button type="submit" class="btn btn-primary" id="renewSubmit">חידוש ותשלום</button>
           </div>
         </form>

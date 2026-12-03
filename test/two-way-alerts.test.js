@@ -197,10 +197,16 @@ test('source(Code.gs): resumeTreatmentAlert + getMyStopAlerts are routed WITHOUT
   assert.match(SRC, /if \(action === 'getMyStopAlerts'\) \{[\s\S]*?return _json\(_getMyStopAlerts\(\)\);/);
 });
 
-test('source(Code.gs): _getMyStopAlerts returns only id/clientId/status/type', () => {
+test('source(Code.gs): _getMyStopAlerts returns only id/clientId/status/type (+ the day sent and a session COUNT)', () => {
+  // 2026-12-02 (CHANGELOG-partial-payment-balance.md): «לוודא שהטיפול נעצר» needs the day the alert was
+  // sent and how many sessions were reported since — a date and a number, still no names/notes/reasons.
   const fn = SRC.match(/function _getMyStopAlerts\(\)\s*\{[\s\S]*?\n\}/)[0];
-  assert.match(fn, /return \{ id: a\.id, clientId: a\.clientId, status: a\.status, type: \(a\.type \|\| 'stop'\) \};/, 'minimal fields only');
-  assert.doesNotMatch(fn, /clientName|note|reason/, 'must not leak names/notes/reasons');
+  assert.match(fn, /var out = \{ id: a\.id, clientId: a\.clientId, status: a\.status, type: \(a\.type \|\| 'stop'\) \};/, 'minimal fields only');
+  assert.match(fn, /if \(sent\) out\.sentOn = sent;/);
+  assert.match(fn, /out\.sessionsSince = n;/);
+  const assigned = (fn.match(/out\.[A-Za-z]+ =(?!=)/g) || []).map((m) => m.slice(4, -2)).sort();
+  assert.deepEqual(assigned, ['sentOn', 'sessionsSince'], 'no other field is added');
+  assert.doesNotMatch(fn, /clientName|note|reason|patientName|therapist/, 'must not leak names/notes/reasons');
 });
 
 // ===========================================================================

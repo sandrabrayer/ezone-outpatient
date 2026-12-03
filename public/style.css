@@ -1712,3 +1712,9 @@ body.controller-scope #globalSearch, body.controller-scope .gs-wrap { display: n
 .payout-rate-missing { border: 1px solid #c98a1b; background: #fff8e6; color: #5a3d00; padding: 12px 14px; margin-bottom: 12px; overflow-wrap: anywhere; }
 .payout-rate-missing p { margin: 6px 0 0; }
 .payout-rate-missing-how { font-size: 0.9em; }
+/* Partial payment with an agreed balance date (2026-12-02, CHANGELOG-partial-payment-balance.md) */
+.renew-prior-partial { background: #fff8e6; border: 1px solid #c98a1b; color: #5a3d00; border-radius: 8px; padding: 8px 10px; margin: 0 0 10px; overflow-wrap: anywhere; }
+.renew-partial label { display: block; margin: 6px 0; }
+.renew-partial input { width: 100%; box-sizing: border-box; }
+.card-banner-balance { overflow-wrap: anywhere; }
+.billing-balance-due-wrap .billing-partial-hint { display: block; font-size: 0.85em; margin-top: 2px; }
