@@ -5,6 +5,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Packages: ready to charge on arrival, prices visible, one source of truth — DRAFT (2026-12-03)
+- Sandra decided coordinators may see prices. A coordinator's package (therapists app «בקשת חבילה») is priced at the catalog on arrival — `priced` / «מוכנה לשליחה», approved by `catalog`, not paid. Only Solo (a price range) still waits for Vered. Vered can still «התאמת סכום» until it is sent.
+- Catalog and request feeds carry the prices (additive fields; the deployed therapists app ignores them until updated).
+- No duplicates in either direction: a coordinator request for a patient + package with an open offer joins it (`linkedRequests`, appended column); a second OUT offer for the same is refused (`duplicate_open_offer`). SW v53. See CHANGELOG-package-ready-to-charge.md.
+
 ### Partial payment with an agreed balance date — DRAFT (2026-12-02)
 - Record part of a month from the card («חידוש ותשלום» → «תשלום חלקי») or «גבייה» («שולם חלקית»), with the date the balance will be paid (required). Parts add up; all fields editable; «חידוש ותשלום» later settles the same row in full.
 - Until the agreed date: no «עצור טיפול», the therapists app keeps booking (debt gate treats it as an arrangement), and «היום» reminds the collections owner two days before and on the date.

@@ -53,7 +53,9 @@
     recovery_pending: 'המערכת בשחזור — נסי מאוחר יותר',
     invalid_amount: 'מחיר לא תקין', invalid_custom_item: 'יש להזין שם טיפול (2 תווים לפחות) ומחיר ליחידה',
     pricing_override_vered_only: 'פריט מותאם / מחיר ידני — ורד בלבד',
-    offer_delete_vered_only: 'מחיקה / איפוס של הצעה — ורד בלבד', items_required_reset: 'ההצעה אופסה ואין בה פריטים'
+    offer_delete_vered_only: 'מחיקה / איפוס של הצעה — ורד בלבד', items_required_reset: 'ההצעה אופסה ואין בה פריטים',
+    // 2026-12-03: one source of truth for both apps
+    duplicate_open_offer: 'כבר קיימת הצעה פתוחה לאותו מטופל ולאותה חבילה (ייתכן שנשלחה מאפליקציית המטפלים) — יש לפתוח אותה ברשימה, או לסגור / למחוק אותה לפני הצעה חדשה'
   };
   var MAX_SHEKELS_DIGITS = 7;
 
@@ -575,6 +577,8 @@
         priceLines.push(h('div', { class: 'muted', text: 'לפני מע״מ ' + formatAgorot(q.netAgorot) + ' · מע״מ ' + formatAgorot(q.vatAgorot) + ' (מחיר כולל מע״מ)' }));
     }
     if (r.status === 'priced') priceLines.push(h('div', { class: 'pkg-approved', text: 'אושר: ' + formatAgorot(r.approvedTotalAgorot) + ' — טרם שולם' }));
+    // 2026-12-03 (CHANGELOG-package-ready-to-charge.md): a coordinator's package arrives priced at the catalog
+    if (catalogPriced(r)) priceLines.push(h('div', { class: 'chip pkg-catalog-priced', text: 'תומחר אוטומטית לפי הקטלוג — מוכן לחיוב' }));
     var crm = crmOf(r);
     var items = Array.isArray(r.items) && r.items.length ? r.items : null;
     var kids = [
@@ -615,6 +619,7 @@
       return h('li', { text: what + (e.reason ? ' — ' + e.reason : '') + ' (' + e.by + (e.at ? ' · ' + fmtDay(e.at) : '') + ')' });
     })));
     if (crm === 'draft' && !emptyDraft) kids.push(pendingControls(r));
+    if (crm === 'ready_to_send' && catalogPriced(r) && !r.sentAt) kids.push(h('div', { class: 'pkg-controls' }, [adjustRow(r, 'שינוי המחיר מחזיר את ההצעה לאישור תמחור')]));
     if (emptyDraft && r.attachedType) kids.push(h('div', { class: 'pkg-controls' }, [h('button', { type: 'button', class: 'btn btn-primary pkg-redo-btn', text: '➕ הצעה חדשה לאותו לקוח', onclick: function () { S.newForm = newFormState(r.attachedType + ':' + r.attachedId, false); S.error = ''; draw(); window.scrollTo(0, 0); } })]));
     if (crm !== 'draft' && !r.attachedType && ['approved', 'rejected', 'expired'].indexOf(crm) < 0) kids.push(attachControls(r));
     if (crm !== 'draft') kids.push(crmControls(r, crm));
@@ -788,6 +793,18 @@
     })));
   }
 
+  /* A request priced automatically at the catalog price on arrival from the therapists app (2026-12-03). */
+  function catalogPriced(r) { return r.status === 'priced' && r.approvedBy === 'catalog'; }
+  function adjustRow(r, hint) {
+    var amt = h('input', { type: 'text', inputmode: 'decimal', placeholder: 'סכום מתואם ב-₪', 'aria-label': 'סכום מתואם' });
+    var why = h('input', { type: 'text', maxlength: '200', placeholder: 'סיבה (חובה)', 'aria-label': 'סיבת התאמה' });
+    return h('div', { class: 'pkg-row' }, [amt, why, h('button', { type: 'button', class: 'btn', text: 'התאמת סכום', title: hint || '', onclick: function (e) {
+      var a = parseShekels(amt.value); if (a === null) { say('סכום לא תקין', true); return; }
+      if (why.value.trim().length < 2) { say('חובה לרשום סיבה', true); return; }
+      var reason = why.value.trim();
+      busy(e.currentTarget, function () { return mutate('adjust', r, { adjustedTotalAgorot: a, reason: reason }, 'הסכום הותאם'); });
+    } })]);
+  }
   function pendingControls(r) {
     var box = [];
     if (r.needsSelection) {
@@ -798,14 +815,7 @@
         busy(e.currentTarget, function () { return mutate('adjust', r, { selectedMonthlyAgorot: a }, 'המחיר נבחר'); });
       } })]));
     } else {
-      var amt = h('input', { type: 'text', inputmode: 'decimal', placeholder: 'סכום מתואם ב-₪', 'aria-label': 'סכום מתואם' });
-      var why = h('input', { type: 'text', maxlength: '200', placeholder: 'סיבה (חובה)', 'aria-label': 'סיבת התאמה' });
-      box.push(h('div', { class: 'pkg-row' }, [amt, why, h('button', { type: 'button', class: 'btn', text: 'התאמת סכום', onclick: function (e) {
-        var a = parseShekels(amt.value); if (a === null) { say('סכום לא תקין', true); return; }
-        if (why.value.trim().length < 2) { say('חובה לרשום סיבה', true); return; }
-        var reason = why.value.trim();
-        busy(e.currentTarget, function () { return mutate('adjust', r, { adjustedTotalAgorot: a, reason: reason }, 'הסכום הותאם'); });
-      } })]));
+      box.push(adjustRow(r));
     }
     var canApprove = !(r.needsSelection && r.selectedMonthlyAgorot === null);
     box.push(h('button', { type: 'button', class: 'btn btn-primary', disabled: canApprove ? false : 'disabled', text: 'אישור תמחור → מוכנה לשליחה',

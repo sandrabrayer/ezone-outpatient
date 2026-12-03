@@ -1,3 +1,12 @@
+# Outpatient — packages ready to charge, prices visible, one source of truth, 2026-12-03 (DRAFT)
+
+Sandra decided coordinators may see prices. `createPackageRequest` now prices a coordinator's package at the
+catalog on arrival (`priced`, `approvedBy = 'catalog'`, not paid; Solo range stays `pending`). Catalog/submit/status
+feeds add price fields (additive — deployed therapists allowlist ignores them). Open offer for the same patient +
+single package/months is joined (`PackageRequests.linkedRequests`, APPENDED) or, from OUT, refused
+`duplicate_open_offer`. Therapists app needs a follow-up to SHOW prices / follow linked ids (described in
+`CHANGELOG-package-ready-to-charge.md`, not changed). SW v53. Release: Node, then Apps Script.
+
 # Outpatient — OP-03 #124 nightly backup incident: RESOLVED and verified, 2026-11-26
 
 Live: Railway + Apps Script `20fb90f` (PR #201; Apps Script deploy run
