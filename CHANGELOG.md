@@ -5,6 +5,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### אילנה יופה / therapist names with invisible characters — DRAFT (2026-12-03)
+- A therapist name carrying an RTL mark, NBSP, zero-width space or double space now resolves to its single `TherapistRates` row (exact match still wins; ambiguity fails closed). One-time sessions compare canonical names (alias + normalisation) instead of the raw text.
+- `setClinicalType` no longer collapses a two-therapist plan (e.g. «טיפול משפחתי, טיפול משלים») to the last pushed type; single-type plans behave as before.
+- No header, UI or therapists-app change. See CHANGELOG-therapist-name-normalize.md.
+
 ### Partial payment with an agreed balance date — DRAFT (2026-12-02)
 - Record part of a month from the card («חידוש ותשלום» → «תשלום חלקי») or «גבייה» («שולם חלקית»), with the date the balance will be paid (required). Parts add up; all fields editable; «חידוש ותשלום» later settles the same row in full.
 - Until the agreed date: no «עצור טיפול», the therapists app keeps booking (debt gate treats it as an arrangement), and «היום» reminds the collections owner two days before and on the date.
