@@ -67,7 +67,9 @@
   };
   // How a credit is given (2026-12-03): money back on the payout day, or taken off the next renewal.
   var CREDIT_SETTLEMENT_LABELS = { payout: 'החזר כספי ב-15 לחודש', deduct: 'קיזוז מהתשלום הבא' };
-  var ACTIVE_CREDIT_TYPES = ['hospitalization_overpaid', 'sessions_not_held', 'discount', 'other'];
+  // Recorded by hand in OUT. A hospitalization credit is NOT: it arrives from the Dashboard, where the same
+  // money closes («מומש בטיפולי חוץ») — so it can never be both refunded there and deducted here.
+  var ACTIVE_CREDIT_TYPES = ['sessions_not_held', 'discount', 'other'];
   var CREDIT_STATUS_LABELS = { pending: 'ממתין', paid: 'שולם', cancelled: 'בוטל' };
   var CREDIT_TYPES    = ['days_unused', 'prepaid_return', 'other', 'hospitalization_overpaid', 'sessions_not_held', 'discount'];
   var CREDIT_STATUSES = ['pending', 'paid', 'cancelled'];

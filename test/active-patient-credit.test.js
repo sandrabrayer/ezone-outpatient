@@ -44,7 +44,7 @@ function box() {
 
 test('source: the three reasons of an active patient (+ «אחר») are recorded with how they are given; the original types still work', () => {
   const sb = box();
-  for (const t of ['hospitalization_overpaid', 'sessions_not_held', 'discount']) {
+  for (const t of ['sessions_not_held', 'discount']) {
     for (const s of ['deduct', 'payout']) {
       const r = sb.credit({ creditType: t, settlement: s, amount: 300, calculatedAmount: 300 });
       assert.equal(r.ok, true, t + '/' + s + ': ' + JSON.stringify(r));
@@ -59,7 +59,11 @@ test('source: the three reasons of an active patient (+ «אחר») are recorded
   // a row with no settlement (every row before today) reads as payout
   const legacy = sb.credit({ creditType: 'days_unused', settlement: undefined });
   assert.equal(legacy.credit.settlement, 'payout');
-  assert.equal(sb.rows('Credits').length, 8);
+  // a hospitalization credit is never made by hand — it arrives from the Dashboard (below)
+  assert.equal(sb.credit({ creditType: 'hospitalization_overpaid' }).error, 'hospitalization_credit_from_dashboard');
+  assert.equal(sb.credit({ creditType: 'hospitalization_overpaid', __fromDashboard: true, fromDashboard: true }).error, 'hospitalization_credit_from_dashboard',
+    'no request field can claim the Dashboard origin');
+  assert.equal(sb.rows('Credits').length, 6);
   assert.equal(sb.isLocked(), false);
 });
 
@@ -167,6 +171,8 @@ test('module: the credit a renewal may take, the form rule, and the payout list 
   const ok = { creditType: 'sessions_not_held', amount: '400', settlement: 'payout', reason: '' };
   assert.equal(CL.activeCreditProblem(ok), '');
   assert.equal(CL.activeCreditProblem(Object.assign({}, ok, { creditType: 'days_unused' })), 'יש לבחור סיבת זיכוי');
+  assert.equal(CL.activeCreditProblem(Object.assign({}, ok, { creditType: 'hospitalization_overpaid' })), 'יש לבחור סיבת זיכוי', 'arrives from the Dashboard only');
+  assert.deepEqual(CL.ACTIVE_CREDIT_TYPES, ['sessions_not_held', 'discount', 'other']);
   assert.equal(CL.activeCreditProblem(Object.assign({}, ok, { amount: '0' })), 'יש להזין סכום זיכוי גדול מ-0');
   assert.equal(CL.activeCreditProblem(Object.assign({}, ok, { amount: '10.555' })), 'סכום לא תקין');
   assert.equal(CL.activeCreditProblem(Object.assign({}, ok, { settlement: '' })), 'יש לבחור איך יינתן הזיכוי');
@@ -181,4 +187,58 @@ test('module: the credit a renewal may take, the form rule, and the payout list 
 test('scope: recording a credit is a money write — the operational session and accounting controllers are refused', () => {
   assert.equal(MS.isMoneyAction('POST', 'saveCredit'), true);
   assert.equal(MS.controllerActionAllowed('POST', 'saveCredit'), false);
+});
+
+/* -------------------- a hospitalization credit from the Dashboard -------------------- */
+
+const HSECRET = 'hospital-credit-secret-with-at-least-32-characters!!';
+function receive(sb, over) {
+  return JSON.parse(sb.ctx.doPost({ parameter: {}, postData: { contents: JSON.stringify(Object.assign({
+    action: 'receiveHospitalizationCredit', secret: HSECRET, creditUid: 'crd-0a1b2c3d-4e5f', amount: 1200, phone: '050-000-0091',
+    patientName: 'מטופל זיכוי', approvedAt: '2026-12-02T10:00:00.000Z', approvedBy: 'סנדרה' }, over || {})) } }).getContent());
+}
+
+test('transfer: an approved Dashboard credit opens here as a deduct credit, matched by phone; idempotent; no free text copied', () => {
+  const sb = box();
+  sb.props.HOSPITAL_CREDIT_SECRET = HSECRET;
+  const r = receive(sb);
+  assert.deepEqual(r, { ok: true, creditId: 'credit::c1::2026-12::1', clientId: 'c1' });
+  const row = sb.rows('Credits')[0];
+  assert.deepEqual([row.creditType, row.settlement, Number(row.amount), row.status, row.approvedBy, row.createdBy, row.reason],
+    ['hospitalization_overpaid', 'deduct', 1200, 'pending', 'סנדרה', 'Dashboard', 'זיכוי מאשפוז — הועבר מהדשבורד']);
+  assert.deepEqual(JSON.parse(row.basis), { source: 'dashboard', creditUid: 'crd-0a1b2c3d-4e5f', approvedAt: '2026-12-02T10:00:00.000Z', approvedBy: 'סנדרה', approvedAmount: 1200 });
+  // the same transfer again: the same credit, nothing new
+  assert.deepEqual(receive(sb), { ok: true, already: true, creditId: 'credit::c1::2026-12::1', clientId: 'c1' });
+  assert.equal(sb.rows('Credits').length, 1);
+  // the same uid with another amount while pending is refused (never silently re-priced)
+  assert.equal(receive(sb, { amount: 900 }).error, 'amount_mismatch');
+  // and it is taken off the next renewal like any deduct credit
+  const req = sb.renewal({ id: row.id, amount: '1200' }, '1800');
+  assert.equal(sb.post(req).ok, true);
+  assert.equal(sb.apply(req.opId).operation.state, 'done');
+  assert.deepEqual([sb.rows('Credits')[0].status, Number(sb.rows('Payments')[0].amountPaid)], ['paid', 1800]);
+});
+
+test('transfer: fail closed — secret, uid, amount, phone, approval, and exactly ONE active patient', () => {
+  const sb = box();
+  assert.equal(receive(sb).error, 'unauthorized', 'no secret configured → nothing is accepted');
+  sb.props.HOSPITAL_CREDIT_SECRET = 'too-short';
+  assert.equal(receive(sb, { secret: 'too-short' }).error, 'unauthorized', 'a weak secret is never accepted');
+  sb.props.HOSPITAL_CREDIT_SECRET = HSECRET;
+  assert.equal(receive(sb, { secret: HSECRET.slice(0, -1) + 'x' }).error, 'unauthorized');
+  assert.equal(receive(sb, { proxySecret: process.env.OUTPATIENT_PROXY_SECRET, secret: undefined }).error, 'unauthorized', 'the browser proxy key does not open it');
+  for (const bad of ['', 'credit::c1::2026-12::1', 'crd-<script>', 'crd-1']) assert.equal(receive(sb, { creditUid: bad }).error, 'bad_credit_uid', bad);
+  for (const bad of [0, -5, 'abc', 10.555, 2000000]) assert.equal(receive(sb, { amount: bad }).error, 'bad_amount', String(bad));
+  assert.equal(receive(sb, { phone: '12' }).error, 'bad_phone');
+  assert.equal(receive(sb, { approvedAt: '' }).error, 'not_approved');
+  assert.equal(receive(sb, { approvedBy: '' }).error, 'not_approved');
+  assert.equal(receive(sb, { phone: '0501234000' }).error, 'client_not_found');
+  // two active patients on one phone: never guessed
+  sb.seed('Clients', JSON.parse(JSON.stringify(sb.ctx.CLIENTS_HEADERS)), [Object.assign({}, CLIENT), Object.assign({}, CLIENT, { id: 'c9', name: 'כפול' })]);
+  assert.equal(receive(sb).error, 'client_ambiguous');
+  // a patient who finished treatment is not matched
+  sb.seed('Clients', JSON.parse(JSON.stringify(sb.ctx.CLIENTS_HEADERS)), [Object.assign({}, CLIENT, { status: 'סיים טיפול' })]);
+  assert.equal(receive(sb).error, 'client_not_found');
+  assert.equal((sb.rows('Credits') || []).length, 0);
+  assert.equal(sb.isLocked(), false);
 });

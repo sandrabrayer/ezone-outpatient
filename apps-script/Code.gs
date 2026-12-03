@@ -2391,8 +2391,64 @@ function _creditDate(v) {
  *     from the sheet's REFUSES the write as a stale-save conflict.
  * A ZERO amount is a valid row — "no refund owed" is a decision, not silence.
  */
-function _upsertCredit(credit, user) {
+/* A hospitalization credit used in OUT (2026-12-03, CHANGELOG-active-patient-credit.md).
+ * Sandra: ורד starts it in the Dashboard on a credit whose exact amount Sandra approved; it closes there
+ * as «מומש בטיפולי חוץ» and opens here as a credit taken off the patient's next payments.
+ * POST action=receiveHospitalizationCredit, secret HOSPITAL_CREDIT_SECRET (server-to-server only):
+ *   { creditUid, amount, phone, patientName, approvedAt, approvedBy }
+ * - matched by the canonical phone to EXACTLY ONE active client (not ended / not inactive); none or
+ *   several → refused, nothing written (the Dashboard keeps its credit open);
+ * - idempotent on creditUid: the same transfer again returns the credit it already created;
+ * - the new credit: hospitalization_overpaid, settlement deduct, the approved amount, pending; the
+ *   Dashboard reference and approval in `basis` (no free text from the Dashboard is copied). */
+var HOSPITAL_CREDIT_UID_RE = /^crd-[A-Za-z0-9-]{8,80}$/;
+function _receiveHospitalizationCredit(payload) {
+  var p = payload || {};
+  var uid = String(p.creditUid == null ? '' : p.creditUid).trim();
+  if (!HOSPITAL_CREDIT_UID_RE.test(uid)) return { ok: false, error: 'bad_credit_uid' };
+  var amount = Number(p.amount);
+  if (!isFinite(amount) || !(amount > 0) || Math.round(amount * 100) !== amount * 100 || amount > 1000000) return { ok: false, error: 'bad_amount' };
+  var ph = _canonicalPhone(p.phone);
+  if (!ph.phone) return { ok: false, error: 'bad_phone' };
+  var approvedAt = String(p.approvedAt == null ? '' : p.approvedAt).slice(0, 40);
+  var approvedBy = String(p.approvedBy == null ? '' : p.approvedBy).slice(0, 60);
+  if (!approvedAt || !approvedBy) return { ok: false, error: 'not_approved' };
+  // idempotent: this Dashboard credit was already received
+  var csh = _ss().getSheetByName(CREDITS_SHEET);
+  var rows = csh ? _readAll(csh, CREDIT_COLUMNS) : [];
+  for (var i = 0; i < rows.length; i++) {
+    var b = {};
+    try { b = JSON.parse(String(rows[i].basis || '{}')) || {}; } catch (_) { b = {}; }
+    if (b.source === 'dashboard' && b.creditUid === uid) {
+      if (Number(rows[i].amount) !== amount && String(rows[i].status) === 'pending') return { ok: false, error: 'amount_mismatch', creditId: String(rows[i].id) };
+      return { ok: true, already: true, creditId: String(rows[i].id), clientId: String(rows[i].clientId) };
+    }
+  }
+  var clients = _readAll(_ensureSheet('Clients', CLIENTS_HEADERS), CLIENTS_HEADERS).filter(function (c) {
+    var st = String(c.status == null ? '' : c.status).trim();
+    return st !== 'סיים טיפול' && st !== 'לא פעיל' && _crossAppPhone(c).phone === ph.phone;
+  });
+  if (clients.length === 0) return { ok: false, error: 'client_not_found' };
+  if (clients.length > 1) return { ok: false, error: 'client_ambiguous' };
+  var c = clients[0], today = _todayISODate();
+  var res = _upsertCredit({
+    clientId: String(c.id), clientName: String(c.name || ''), creditType: 'hospitalization_overpaid',
+    allocationMonth: today.slice(0, 7), calculatedAmount: amount, amount: amount,
+    reason: 'זיכוי מאשפוז — הועבר מהדשבורד', approvedBy: approvedBy, decidedDate: today, status: 'pending',
+    settlement: 'deduct', notes: '',
+    basis: JSON.stringify({ source: 'dashboard', creditUid: uid, approvedAt: approvedAt, approvedBy: approvedBy, approvedAmount: amount })
+  }, 'Dashboard', { fromDashboard: true, creditUid: uid });
+  if (!res || !res.ok) return res || { ok: false, error: 'credit_not_saved' };
+  var out = { ok: true, creditId: String(res.credit.id), clientId: String(res.credit.clientId || c.id) };
+  if (res.already) out.already = true;
+  return out;
+}
+
+/* `internal` (2026-12-03) is a SERVER-SIDE flag object, never read from a request body:
+ * { fromDashboard: true } only from _receiveHospitalizationCredit. */
+function _upsertCredit(credit, user, internal) {
   if (!credit || typeof credit !== 'object') return { ok: false, error: 'missing_credit' };
+  var fromDashboard = !!(internal && internal.fromDashboard === true);
   var stampUser = String(user == null ? '' : user);
 
   var lock = LockService.getScriptLock();
@@ -2409,6 +2465,20 @@ function _upsertCredit(credit, user) {
 
     var wantId = _creditStr(credit.id, 200);
     var record, targetRow = 0;
+    // Dashboard transfer: the same creditUid twice never makes two credits — re-checked HERE, under the
+    // lock, so two concurrent deliveries cannot both pass the receiver's fast-path check.
+    if (fromDashboard && internal.creditUid) {
+      var basisIdx = CREDIT_COLUMNS.indexOf('basis');
+      for (var bi = 0; bi < existing.length; bi++) {
+        var bb = {};
+        try { bb = JSON.parse(String(existing[bi][basisIdx] || '{}')) || {}; } catch (_) { bb = {}; }
+        if (bb.source === 'dashboard' && bb.creditUid === internal.creditUid) {
+          var dup = {};
+          for (var bc = 0; bc < CREDIT_COLUMNS.length; bc++) dup[CREDIT_COLUMNS[bc]] = existing[bi][bc];
+          return { ok: true, already: true, credit: dup };
+        }
+      }
+    }
 
     if (wantId) {
       // ---- EDIT ----
@@ -2489,6 +2559,9 @@ function _upsertCredit(credit, user) {
     if (status === 'paid' && (!paidDate || !method)) {
       return { ok: false, error: 'paid_requires_paidDate_method' };
     }
+    // A hospitalization credit is created ONLY by the Dashboard transfer (_receiveHospitalizationCredit),
+    // which closes the same money in the Dashboard ledger — a hand-made one could be paid twice.
+    if (!targetRow && creditType === 'hospitalization_overpaid' && !fromDashboard) return { ok: false, error: 'hospitalization_credit_from_dashboard' };
     // Settlement (2026-12-03). '' (every row written before) reads as payout.
     var settlement = _creditStr(record.settlement, 10) || 'payout';
     if (CREDIT_SETTLEMENTS.indexOf(settlement) < 0) return { ok: false, error: 'bad_settlement' };
@@ -9198,6 +9271,9 @@ var SOURCE_POST_AUTH = {
   acknowledgeRenewal: 'OUTPATIENT_PROXY_SECRET',
   applyRenewal: 'OUTPATIENT_PROXY_SECRET',
   reserveRenewal: 'OUTPATIENT_PROXY_SECRET',
+  // 2026-12-03: the Dashboard (server.js, never a browser) hands over a hospitalization credit whose amount
+  // Sandra approved; its own secret, so it unlocks nothing else (CHANGELOG-active-patient-credit.md).
+  receiveHospitalizationCredit: 'HOSPITAL_CREDIT_SECRET',
   // 2026-12-02: move a card's billing date past a cycle that is already paid (one cell; money).
   advancePaidCycle: 'OUTPATIENT_PROXY_SECRET',
   getRenewalState: 'OUTPATIENT_PROXY_SECRET',
@@ -9307,6 +9383,7 @@ function _sourceAuthOk(action, method, params, payload) {
   if (key === 'OUTPATIENT_PROXY_SECRET' && expected.trim().length < 32) return false;
   if (key === 'ONE_TIME_SESSIONS_SECRET' && expected.trim().length < 32) return false;
   if (key === 'PAYROLL_SEND_SECRET' && expected.trim().length < 32) return false;
+  if (key === 'HOSPITAL_CREDIT_SECRET' && expected.trim().length < 32) return false;
   if ((key === 'PACKAGE_CATALOG_SECRET' || key === 'PACKAGE_REQUEST_SECRET') && !_pkgConfigSecretOk(key, expected)) return false;
   if (got.length !== expected.length) return false;
   var diff = 0;
@@ -9648,6 +9725,7 @@ function doPost(e) {
       return _json(_upsertPayment(payload.payment));
     }
     if (action === 'getCredits') return _json(_getCredits());
+    if (action === 'receiveHospitalizationCredit') return _json(_receiveHospitalizationCredit(payload));
     if (action === 'saveCredit') {
       // INTERNAL write (same trust level as savePayment) — the outpatient app
       // posts it same-origin through the session-cookie-gated Node proxy; no

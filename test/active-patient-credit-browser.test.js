@@ -165,8 +165,12 @@ test('browser: card «זיכוי» records a deduct discount; «חידוש ות�
 
 test('browser: unticking the credit records the full sum and leaves the credit open', skipOpt, async (t) => {
   const f = await fixture(t); if (!f) return;
-  f.sb.post({ action: 'saveCredit', user: 'ורד', moneyScope: 'full', credit: { clientId: 'fx-bill', clientName: 'מטופל בגבייה', creditType: 'hospitalization_overpaid',
-    allocationMonth: TODAY.slice(0, 7), calculatedAmount: 400, amount: 400, reason: '', decidedDate: TODAY, status: 'pending', settlement: 'deduct' } });
+  // a hospitalization credit arrives from the Dashboard (server-to-server, its own secret)
+  const HS = 'hospital-credit-secret-with-at-least-32-characters!!';
+  f.sb.props.HOSPITAL_CREDIT_SECRET = HS;
+  const got = JSON.parse(f.sb.ctx.doPost({ parameter: {}, postData: { contents: JSON.stringify({ action: 'receiveHospitalizationCredit', secret: HS,
+    creditUid: 'crd-7f00aa11-bb22', amount: 400, phone: '0500000072', patientName: 'מטופל בגבייה', approvedAt: TODAY + 'T08:00:00.000Z', approvedBy: 'סנדרה' }) } }).getContent());
+  assert.equal(got.ok, true, JSON.stringify(got));
   const page = await f.login();
   await f.openRenew(page, 'מטופל בגבייה');
   await page.locator('#renewCredit:not([hidden])').waitFor();

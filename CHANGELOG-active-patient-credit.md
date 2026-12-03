@@ -51,6 +51,30 @@ session and accounting controllers are refused by the server).
 - `appliedPaymentId` is never accepted from the browser.
 - Existing rows read `settlement = payout` — exactly their behaviour until now.
 
+### A hospitalization credit used in OUT (transfer from the Dashboard)
+
+Sandra, 03/12/2026: a hospitalization credit is **started by ורד in the Dashboard**, and needs
+**Sandra's approval of the exact amount — same as a payout**. The money then closes in the Dashboard
+ledger («מומש בטיפולי חוץ») and opens here as a credit taken off the patient's next payments.
+
+- New POST `receiveHospitalizationCredit`, server-to-server only, its **own** secret
+  `HOSPITAL_CREDIT_SECRET` (Script Property, ≥ 32 chars; missing/short → `unauthorized`; the browser
+  proxy key does not open it).
+- Payload `{ creditUid, amount, phone, patientName, approvedAt, approvedBy }`. Validated: uid
+  `crd-…`, amount > 0 in agorot, canonical phone, approval present.
+- Matched by canonical phone to **exactly one** active client; none (or only finished/inactive) →
+  `client_not_found`, several → `client_ambiguous`. Nothing is written on a refusal, so the Dashboard
+  keeps its credit open.
+- Creates `hospitalization_overpaid`, `settlement = deduct`, the approved amount, `createdBy =
+  Dashboard`; `basis` = `{ source:'dashboard', creditUid, approvedAt, approvedBy, approvedAmount }`.
+  No free text from the Dashboard is copied.
+- **Idempotent** on `creditUid` (re-checked under the script lock): the same transfer again returns
+  the same credit; a different amount for a still-pending one → `amount_mismatch`.
+- A hospitalization credit can **no longer be recorded by hand** in OUT
+  (`hospitalization_credit_from_dashboard`; removed from the «זיכוי» picker) — the same money can never
+  be refunded in the Dashboard and deducted here. The Dashboard origin is a server-side argument,
+  never a request field.
+
 ## Data
 
 `Credits.settlement`, `Credits.appliedPaymentId` — **appended** after `updatedBy`.
@@ -64,7 +88,8 @@ New `creditType` values: `hospitalization_overpaid`, `sessions_not_held`, `disco
 
 ## Tests
 
-- `test/active-patient-credit.test.js` (7): recording, settlement rules, renewal offset (success,
+- `test/active-patient-credit.test.js` (9; +2 for the Dashboard transfer — success/idempotent/
+  renewal offset, and every fail-closed path): recording, settlement rules, renewal offset (success,
   idempotent replay, every refusal, a whole-month credit), change between reserve and apply → review,
   module helpers, scope.
 - `test/active-patient-credit-browser.test.js` (2, CI browser job): card «זיכוי» → deduct + payout

@@ -39,7 +39,9 @@ check and Sandra's approvals. See docs/OP03-RELEASE-READINESS-20261123.md.
 
 `Credits` gains two APPENDED columns: `settlement` (`payout` | `deduct`; '' reads as payout) and
 `appliedPaymentId`. New `creditType`s: `hospitalization_overpaid`, `sessions_not_held`, `discount`
-(entered by ורד / אורן from the card's «זיכוי»). A `deduct` credit is taken off the next renewal through
+(entered by ורד / אורן from the card's «זיכוי»; `hospitalization_overpaid` ONLY via the Dashboard transfer
+— POST `receiveHospitalizationCredit`, secret `HOSPITAL_CREDIT_SECRET`, Sandra-approved amount, matched by
+phone to one active client, idempotent on the Dashboard `creditUid`). A `deduct` credit is taken off the next renewal through
 the financial journal (`reserveRenewal.creditOffset`): payment `amountDue` = the monthly sum, `amountPaid`
 = sum − credit, and the credit is closed in the same locked apply step (idempotent; a credit changed
 in between sends the operation to review). Deduct credits never appear in «זיכויים לתשלום».
