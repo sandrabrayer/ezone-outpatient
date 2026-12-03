@@ -203,7 +203,8 @@ test('expired is computed at read time from validUntil (not stored); follow-up a
   assert.equal(mgr.ok, true, JSON.stringify(mgr));
   const legacy = (await rpc('list')).json.items.find((x) => x.id === uuid(3));
   assert.deepEqual(legacy.items.map((i) => [i.packageKey, i.qty, i.lineGrossAgorot]), [['emdr_core', 1, 340000]]);
-  assert.equal(legacy.crmStatus, 'draft'); assert.equal(legacy.createdFrom, 'manager');
+  // 2026-12-03: a coordinator's package arrives priced at the catalog (ready to charge), not as a draft
+  assert.equal(legacy.crmStatus, 'ready_to_send'); assert.equal(legacy.createdFrom, 'manager'); assert.equal(legacy.approvedBy, 'catalog');
 });
 
 test('roles: אורן / דנה cannot create or move offers; authority fields in the body are refused; price-free /api/offers only for a full-money session', async () => {
@@ -234,7 +235,8 @@ test('roles: אורן / דנה cannot create or move offers; authority fields in
   assert.equal(v.status, 200); assert.ok(v.json.offers.length >= 2);
   const o = v.json.offers.find((x) => x.id === uuid(1));
   assert.equal(o.crmStatus, 'approved'); assert.equal(o.attachedType, 'lead'); assert.equal(o.attachedId, 'lead-1'); assert.equal(o.itemCount, 2);
-  assert.ok(!/agorot|gross|net|vat|price|amount/i.test(v.body), 'no amount, VAT, discount or price constant in the summary feed: ' + v.body.slice(0, 200));
+  // the stored status word «priced» is a stage name, not an amount
+  assert.ok(!/agorot|gross|net|vat|price|amount/i.test(v.body.replace(/"status":"priced"/g, '')), 'no amount, VAT, discount or price constant in the summary feed: ' + v.body.slice(0, 200));
   assert.equal(v.headers['cache-control'], 'no-store');
   // the money-flagged offer events never reach an ops session's activity read
   const danaAct = await request('GET', '/api/sheets?action=getActivity', null, { Cookie: sess('דנה') });
@@ -365,7 +367,8 @@ test('pricing flexibility: override without reason → 400; bad amounts → 400;
   assert.match(GS, /var PACKAGE_PRICE_OVERRIDE_USERS = \['ורד'\];/);
   assert.match(SRV, /requireSession, requirePricingPrivilege, requireCatalogAdmin/);
   assert.deepEqual(require('../lib/users').PRICE_OVERRIDE_USERS, ['ורד']);
-  assert.equal(GS.indexOf("'items', 'validUntil', 'assignee', 'notes', 'followUpDate', 'sentAtIso', 'sentTo', 'decisionAtIso', 'createdFrom'\n];") > 0, true, 'PACKAGE_REQUEST_HEADERS unchanged (lines + log live in the existing items / adjustLog columns)');
+  assert.equal(GS.indexOf("'items', 'validUntil', 'assignee', 'notes', 'followUpDate', 'sentAtIso', 'sentTo', 'decisionAtIso', 'createdFrom',\n") > 0, true, 'PACKAGE_REQUEST_HEADERS: the CRM columns stay in place (lines + log live in the existing items / adjustLog columns)');
+  assert.ok(/'createdFrom',\n  \/\/ APPENDED 2026-12-03[^\n]*\n(  \/\/[^\n]*\n)*  'linkedRequests'\n\];/.test(GS), 'only linkedRequests appended after createdFrom (2026-12-03)');
   // browser estimate helper mirrors the split (display only)
   const PP = require('../public/package-pricing.js');
   const est = PP.estimateTotals([{ unitGross: 340000, qty: 2, overrideUnitAgorot: 300000 }, { custom: true, unitAgorot: 50000, qty: 3 }]);

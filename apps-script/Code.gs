@@ -7261,14 +7261,18 @@ var PACKAGE_REQUEST_HEADERS = [
   // Offers CRM (2026-11-03, APPENDED): multi-item snapshot (a legacy row reads as ONE item from
   // packageKey/months/quoteSnapshot), offer validity, owner, notes, follow-up, the manual «sent»
   // confirmation and where the request was created. Older rows read '' for all of them.
-  'items', 'validUntil', 'assignee', 'notes', 'followUpDate', 'sentAtIso', 'sentTo', 'decisionAtIso', 'createdFrom'
+  'items', 'validUntil', 'assignee', 'notes', 'followUpDate', 'sentAtIso', 'sentTo', 'decisionAtIso', 'createdFrom',
+  // APPENDED 2026-12-03 (CHANGELOG-package-ready-to-charge.md): JSON [{ requestId, requesterKey, payloadHash, at }] —
+  // a coordinator request from the therapists app for a package that already had an OPEN offer for the same
+  // patient is LINKED here instead of creating a second row (one source of truth for price and status).
+  'linkedRequests'
 ];
 /* Columns Sheets would otherwise coerce (ISO timestamps -> Date, hex hashes ->
  * numbers). Forced to plain text next to PHONE/STAMP columns. */
 var PACKAGE_TEXT_COLUMNS = {
   payloadHash: true, validFromIso: true, createdAtIso: true,
   approvedAtIso: true, attachedAtIso: true, allowedMonths: true,
-  validUntil: true, followUpDate: true, sentAtIso: true, decisionAtIso: true, sentTo: true
+  validUntil: true, followUpDate: true, sentAtIso: true, decisionAtIso: true, sentTo: true, linkedRequests: true
 };
 /* Offer (CRM) status keys — STABLE English, Hebrew at render time only. The stored `status`
  * column keeps its two legacy values and gains the CRM ones: pending ≙ draft, priced ≙
@@ -7498,8 +7502,33 @@ function _pkgPublicItem(r) {
     sessionMinutes: _pkgInt(r.sessionMinutes),
     allowedMonths: _pkgParseMonths(r.allowedMonths),
     needsPricing: String(r.unit) === 'per_month_range',
-    sortOrder: _pkgInt(r.sortOrder)
+    sortOrder: _pkgInt(r.sortOrder),
+    // 2026-12-03 (CHANGELOG-package-ready-to-charge.md): Sandra decided the coordinators may see prices.
+    // ADDITIVE fields (an older therapists allowlist simply ignores them). Integer agorot, VAT included.
+    priceAgorot: _pkgPublicPrice(r).priceAgorot,
+    monthlyPriceAgorot: _pkgPublicPrice(r).monthlyPriceAgorot,
+    priceMinAgorot: _pkgPublicPrice(r).priceMinAgorot,
+    priceMaxAgorot: _pkgPublicPrice(r).priceMaxAgorot,
+    vatIncluded: true
   };
+}
+/* The catalog price a coordinator sees, computed by the SAME _pkgComputeQuote that prices a request:
+ * a pack / flat row -> its total; a monthly row -> the monthly price (the total depends on the months
+ * chosen); a range row -> its monthly min / max (Vered picks the price). null when the row is unusable. */
+function _pkgPublicPrice(r) {
+  var unit = String(r.unit), out = { priceAgorot: null, monthlyPriceAgorot: null, priceMinAgorot: null, priceMaxAgorot: null };
+  if (String(r.vatBasis) !== 'inclusive') return out;
+  if (unit === 'per_session_pack' || unit === 'flat') {
+    var q = _pkgComputeQuote(r, 0, null);
+    if (q.ok && !q.needsSelection) out.priceAgorot = q.grossAgorot;
+  } else if (unit === 'per_month') {
+    var m = _pkgInt(r.monthlyPriceAgorot);
+    if (_pkgIsIntInRange(m, 1, PACKAGE_MAX_AGOROT)) out.monthlyPriceAgorot = m;
+  } else if (unit === 'per_month_range') {
+    var lo = _pkgInt(r.priceMinAgorot), hi = _pkgInt(r.priceMaxAgorot);
+    if (_pkgIsIntInRange(lo, 1, PACKAGE_MAX_AGOROT) && _pkgIsIntInRange(hi, lo, PACKAGE_MAX_AGOROT)) { out.priceMinAgorot = lo; out.priceMaxAgorot = hi; }
+  }
+  return out;
 }
 /* Manager-visible status (price-free). The 03-Nov offers CRM now persists
  * sent/awaiting_decision/approved/rejected as distinct stages. Before this
@@ -7513,8 +7542,17 @@ function _pkgManagerStatusView(req) {
   if (stored === 'pending' || stored === 'draft') return 'pending';
   return ['sent', 'awaiting_decision', 'approved', 'rejected', 'expired'].indexOf(stored) >= 0 ? stored : 'pending';
 }
-function _pkgSubmitView(req, duplicate) {
-  return { ok: true, requestId: String(req.id), status: _pkgManagerStatusView(req), duplicate: duplicate === true };
+/* The price of a request once it is ready to charge (approved total, integer agorot, VAT included), else
+ * null. 2026-12-03: coordinators may see prices — ADDITIVE field on the manager views. */
+function _pkgManagerTotal(req) {
+  if (_pkgManagerStatusView(req) === 'pending' || req.approvedTotalAgorot === '' || req.approvedTotalAgorot === null || req.approvedTotalAgorot === undefined) return null;
+  var t = _pkgInt(req.approvedTotalAgorot);
+  return _pkgIsIntInRange(t, 0, PACKAGE_MAX_AGOROT) ? t : null;
+}
+function _pkgSubmitView(req, duplicate, linked) {
+  var out = { ok: true, requestId: String(req.id), status: _pkgManagerStatusView(req), duplicate: duplicate === true, totalAgorot: _pkgManagerTotal(req) };
+  if (linked) out.linked = true;   // an OPEN offer for this patient + package already existed: this request joined it
+  return out;
 }
 function _pkgStatusItem(req) {
   return {
@@ -7522,8 +7560,38 @@ function _pkgStatusItem(req) {
     status: _pkgManagerStatusView(req),
     packageKey: String(req.packageKey),
     months: _pkgInt(req.months),
-    createdAt: String(req.createdAtIso)
+    createdAt: String(req.createdAtIso),
+    totalAgorot: _pkgManagerTotal(req),
+    createdFrom: String(req.createdFrom || 'manager') === 'outpatient' ? 'outpatient' : 'manager'
   };
+}
+function _pkgLinksOf(req) {
+  var links = [];
+  try { links = req && req.linkedRequests ? JSON.parse(req.linkedRequests) : []; } catch (_) { links = []; }
+  return Array.isArray(links) ? links.filter(function (l) { return l && typeof l === 'object'; }) : [];
+}
+/* OPEN = an offer that can still be charged or decided: pending / priced / sent / awaiting_decision, not
+ * deleted, not rejected / approved, and not expired by its validity date. */
+function _pkgIsOpen(req) {
+  return ['draft', 'ready_to_send', 'sent', 'awaiting_decision'].indexOf(_pkgCrmStatus(req)) >= 0;
+}
+function _pkgNameKey(v) { return String(v == null ? '' : v).replace(/[\u200e\u200f\u202a-\u202e]/g, '').replace(/\s+/g, ' ').trim(); }
+/* The OPEN request for the same patient and exactly this ONE catalog package (and months), from either
+ * app, or null. Same patient = same valid phone; when neither side has a phone, the same name. */
+function _pkgOpenTwin(rows, phone, name, packageKey, months, exceptId) {
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    if (String(r.id) === String(exceptId) || !_pkgIsOpen(r)) continue;
+    var rp = _recoverPhone(r.patientPhone);
+    var same = phone ? rp === phone : (!rp && _pkgNameKey(r.patientName) === _pkgNameKey(name) && _pkgNameKey(name).length >= 2);
+    if (!same) continue;
+    var items = _pkgItemsOf(r);
+    if (items.length !== 1) continue;
+    var it = items[0] || {};
+    if (it.custom || String(it.packageKey) !== packageKey || _pkgInt(it.months) !== _pkgInt(months) || (it.qty !== undefined && _pkgInt(it.qty) !== 1)) continue;
+    return r;
+  }
+  return null;
 }
 
 function _pkgConfigSecretOk(key, expected) {
@@ -7553,7 +7621,10 @@ function _pkgManagerStatus(params) {
     if (wanted && !PACKAGE_UUID_RE.test(wanted)) return { ok: false, error: 'invalid_request_id' };
     var rows = _readAll(_pkgRequestSheet(), PACKAGE_REQUEST_HEADERS);
     var mine = rows.filter(function (r) {
-      return String(r.requesterKey) === requester && (!wanted || String(r.id) === wanted);
+      if (String(r.status) === 'deleted' && String(r.requesterKey) !== requester) return false;
+      var links = _pkgLinksOf(r).filter(function (l) { return String(l.requesterKey) === requester; });
+      if (String(r.requesterKey) !== requester && !links.length) return false;
+      return !wanted || String(r.id) === wanted || links.some(function (l) { return String(l.requestId) === wanted; });
     });
     mine.sort(function (a, b) { return String(b.createdAtIso) < String(a.createdAtIso) ? -1 : 1; });
     return { ok: true, items: mine.slice(0, 50).map(_pkgStatusItem) };
@@ -7588,11 +7659,19 @@ function _pkgCreateRequest(payload) {
     if (!lock) return { ok: false, error: 'busy' };
     try {
       var reqSh = _pkgRequestSheet();
-      var existing = _pkgFindRowById(_readAll(reqSh, PACKAGE_REQUEST_HEADERS), requestId);
+      var allRows = _readAll(reqSh, PACKAGE_REQUEST_HEADERS);
+      var existing = _pkgFindRowById(allRows, requestId);
       if (existing) {
         // Same id + same payload -> the existing safe result (any time later).
         // Same id + different payload -> rejected.
         if (_pkgConstEq(existing.payloadHash, hash)) return _pkgSubmitView(existing, true);
+        return { ok: false, error: 'request_id_conflict' };
+      }
+      // A retry of a request that was LINKED to an existing offer: the same safe answer, no new row.
+      for (var li = 0; li < allRows.length; li++) {
+        var hit = _pkgLinksOf(allRows[li]).filter(function (l) { return String(l.requestId) === requestId; })[0];
+        if (!hit) continue;
+        if (String(hit.requesterKey) === requester && _pkgConstEq(hit.payloadHash, hash)) return _pkgSubmitView(allRows[li], true, true);
         return { ok: false, error: 'request_id_conflict' };
       }
       var cat = _readAll(_pkgCatalogSheet(), PACKAGE_CATALOG_HEADERS);
@@ -7602,15 +7681,39 @@ function _pkgCreateRequest(payload) {
       var q = _pkgComputeQuote(row, months, null);
       if (!q.ok) return { ok: false, error: q.error };
       var now = _pkgNow();
+      // ONE source of truth (2026-12-03): an OPEN offer for the same patient and package — entered in
+      // either app — is joined, never duplicated. Only the link is written (one cell).
+      var twin = _pkgOpenTwin(allRows, phone, name, packageKey, months, '');
+      if (twin) {
+        var links = _pkgLinksOf(twin);
+        links.push({ requestId: requestId, requesterKey: requester, payloadHash: hash, at: now });
+        var rowNum = allRows.indexOf(twin) + 2;
+        reqSh.getRange(rowNum, PACKAGE_REQUEST_HEADERS.indexOf('linkedRequests') + 1).setNumberFormat('@').setValue(JSON.stringify(links.slice(-20)));
+        twin.linkedRequests = JSON.stringify(links.slice(-20));
+        return _pkgSubmitView(twin, true, true);
+      }
+      // READY TO CHARGE (2026-12-03): a package composed by a coordinator is priced at the catalog price on
+      // arrival — no pricing round trip. Only a range row (Solo housing) still needs Vered's choice.
+      var snapshot = _pkgSnapshot(row, q, now), auto = !q.needsSelection;
+      var approved = '';
+      if (auto) {
+        var final = {};
+        Object.keys(snapshot).forEach(function (k) { final[k] = snapshot[k]; });
+        final.adjusted = false; final.pricedBy = 'catalog';
+        final.finalGrossAgorot = q.grossAgorot; final.finalNetAgorot = q.netAgorot; final.finalVatAgorot = q.vatAgorot;
+        final.approvedAtIso = now;
+        approved = JSON.stringify(final);
+      }
       var rec = {
-        id: requestId, payloadHash: hash, status: 'pending', revision: 1,
+        id: requestId, payloadHash: hash, status: auto ? 'priced' : 'pending', revision: 1,
         requesterKey: requester, patientName: name, patientPhone: phone,
         packageKey: packageKey, months: months, catalogRowId: String(row.id), catalogEpoch: epoch,
-        selectedMonthlyAgorot: '', quoteSnapshot: JSON.stringify(_pkgSnapshot(row, q, now)),
+        selectedMonthlyAgorot: '', quoteSnapshot: JSON.stringify(snapshot),
         adjustedTotalAgorot: '', adjustReason: '', adjustLog: '[]',
-        approvedTotalAgorot: '', approvedSnapshot: '', approvedAtIso: '', approvedBy: '',
+        approvedTotalAgorot: auto ? q.grossAgorot : '', approvedSnapshot: approved, approvedAtIso: auto ? now : '', approvedBy: auto ? 'catalog' : '',
         attachedType: '', attachedId: '', attachedAtIso: '', attachedBy: '',
-        opLog: '[]', createdAtIso: now, updatedAt: now, updatedBy: requester
+        opLog: '[]', createdAtIso: now, updatedAt: now, updatedBy: requester,
+        createdFrom: 'manager', linkedRequests: ''
       };
       reqSh.appendRow(_pkgRowToCells(PACKAGE_REQUEST_HEADERS, rec));
       return _pkgSubmitView(rec, false);
@@ -7947,6 +8050,11 @@ function _pkgCatalogRowForRequest(rec) {
 function _pkgAdminAdjust(payload) {
   var p = payload || {};
   return _pkgMutate(payload, function (rec, user, now) {
+    // 2026-12-03: a request priced automatically at the catalog price stays adjustable by Vered until it is
+    // sent; adjusting returns it to pending (the catalog approval is cleared) and she approves the new price.
+    if (String(rec.status) === 'priced' && String(rec.approvedBy) === 'catalog' && !rec.sentAtIso) {
+      rec.status = 'pending'; rec.approvedTotalAgorot = ''; rec.approvedSnapshot = ''; rec.approvedAtIso = ''; rec.approvedBy = '';
+    }
     if (String(rec.status) !== 'pending') return { ok: false, error: 'already_priced' };
     var hasSel = p.selectedMonthlyAgorot !== undefined && p.selectedMonthlyAgorot !== null;
     var hasAdj = p.adjustedTotalAgorot !== undefined && p.adjustedTotalAgorot !== null;
@@ -8152,6 +8260,12 @@ function _pkgAdminCreate(payload) {
       var now = _pkgNow();
       var priced = _pkgPriceItems(cat, p.items, now, user);
       if (!priced.ok) return priced;
+      // ONE source of truth (2026-12-03): the same single catalog package for the same patient while an
+      // offer is still OPEN (entered here or by a coordinator in the therapists app) is not entered twice.
+      if (priced.items.length === 1 && !priced.items[0].custom) {
+        var twin = _pkgOpenTwin(_readAll(reqSh, PACKAGE_REQUEST_HEADERS), phone, name, String(priced.items[0].packageKey), priced.items[0].months, requestId);
+        if (twin && (!priced.items[0].qty || _pkgInt(priced.items[0].qty) === 1)) return { ok: false, error: 'duplicate_open_offer', existingId: String(twin.id) };
+      }
       // the aggregate snapshot points at the first CATALOG line (a custom line has no catalog row)
       var first = priced.items.filter(function (x) { return !x.custom; })[0] || priced.items[0];
       var aggregate = {

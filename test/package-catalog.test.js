@@ -139,7 +139,9 @@ test('headers: both package sheets are append-only (guard pins the exact current
     'adjustLog', 'approvedTotalAgorot', 'approvedSnapshot', 'approvedAtIso', 'approvedBy', 'attachedType', 'attachedId',
     'attachedAtIso', 'attachedBy', 'opLog', 'createdAtIso', 'updatedAt', 'updatedBy',
     // offers CRM (2026-11-03) — APPENDED
-    'items', 'validUntil', 'assignee', 'notes', 'followUpDate', 'sentAtIso', 'sentTo', 'decisionAtIso', 'createdFrom']));
+    'items', 'validUntil', 'assignee', 'notes', 'followUpDate', 'sentAtIso', 'sentTo', 'decisionAtIso', 'createdFrom',
+    // one source of truth across both apps (2026-12-03) — APPENDED
+    'linkedRequests']));
 });
 
 test('seed: every PDF family is imported once, idempotently, each row with a PDF page reference', () => {
@@ -289,12 +291,14 @@ test('admin assertion: tampered body, other action, expired, far-future, wrong s
 
 /* ---------------- allowlist contract ---------------- */
 const FINANCIAL_KEY = /agorot|price|total|gross|net|vat|amount|adjust|approved|snapshot|quote|(^|[^a-z])owed|paid|revenue|cost|fee|sum/i;
-function deepScan(value, path, hits, secrets) {
+// The ONLY price keys the manager feeds may carry since 2026-12-03 (catalog prices + approved total).
+const MANAGER_PRICE_KEYS = new Set(['priceAgorot', 'monthlyPriceAgorot', 'priceMinAgorot', 'priceMaxAgorot', 'vatIncluded', 'totalAgorot']);
+function deepScan(value, path, hits, secrets, allowed) {
   if (value === null || value === undefined) return;
   if (typeof value === 'object') {
     for (const [k, v] of Object.entries(value)) {
-      if (FINANCIAL_KEY.test(k)) hits.push(path + '.' + k);
-      deepScan(v, path + '.' + k, hits, secrets);
+      if (FINANCIAL_KEY.test(k) && !(allowed && allowed.has(k))) hits.push(path + '.' + k);
+      deepScan(v, path + '.' + k, hits, secrets, allowed);
     }
     return;
   }
@@ -302,24 +306,24 @@ function deepScan(value, path, hits, secrets) {
   for (const sec of secrets) if (s.includes(sec)) hits.push(path + '=' + sec);
 }
 
-test('allowlist contract: nested financial fields injected into stored rows never reach manager feeds, submit/status or errors', () => {
+// 2026-12-03 (CHANGELOG-package-ready-to-charge.md): Sandra decided the coordinators may see PRICES. The manager
+// feeds now carry exactly the catalog price fields and the request's approved total — still built field by
+// field, so nothing else stored (snapshots, adjust log, op log, adjusted total, reasons) can ever reach them.
+test('allowlist contract: manager feeds carry only the catalog prices and the approved total; injected stored fields never leak', () => {
   const sb = seeded();
   const ok = submit(sb, { packageKey: 'emdr_standard' });
   assert.equal(ok.ok, true);
-  // Poison every stored place a leak could come from: nested JSON blobs, extra
-  // keys inside them, and price-looking numbers in the catalog + request rows.
   const POISON = { grossAgorot: 777777, amountOwed: 424242, nested: { priceTotalAgorot: 313131, deeper: [{ vatAgorot: 98989, netAgorot: 76767 }] } };
   const rsh = sb.sheets.PackageRequests, rg = rsh.grid, h = rg[0];
   for (const col of ['quoteSnapshot', 'approvedSnapshot', 'adjustLog', 'opLog']) rg[1][h.indexOf(col)] = JSON.stringify(POISON);
   rg[1][h.indexOf('adjustedTotalAgorot')] = 555555;
-  rg[1][h.indexOf('approvedTotalAgorot')] = 666666;
   rg[1][h.indexOf('adjustReason')] = 'amountOwed 424242';
   const csh = sb.sheets.PackageCatalog.grid, ch = csh[0];
   csh[1][ch.indexOf('sourceRef')] = 'ignored text 777777';
-  const secrets = ['777777', '424242', '313131', '98989', '76767', '555555', '666666', '85000', '680000', '340000', '1500000', '850000', '1360000'];
+  const secrets = ['777777', '424242', '313131', '98989', '76767', '555555'];
   const outputs = {
     catalog: publicCatalog(sb),
-    submitSame: submit(sb, {}, REQ),                 // new id: fresh submit
+    submitSame: submit(sb, { patientPhone: '0529999999' }),
     status: status(sb, { requesterKey: 'oren' }),
     statusById: status(sb, { requesterKey: 'oren', requestId: ok.requestId }),
     errBadSecret: publicCatalog(sb, 'x'),
@@ -331,16 +335,23 @@ test('allowlist contract: nested financial fields injected into stored rows neve
   };
   for (const [name, out] of Object.entries(outputs)) {
     const hits = [];
-    deepScan(out, name, hits, secrets);
+    deepScan(out, name, hits, secrets, MANAGER_PRICE_KEYS);
     assert.deepEqual(hits, [], name + ' leaked: ' + JSON.stringify(out));
   }
-  // Exact allowlisted shapes (anything extra is a contract break).
   const sortedKeys = (o) => Object.keys(o).sort().join();
-  for (const it of outputs.catalog.items) assert.equal(sortedKeys(it), 'allowedMonths,family,key,needsPricing,sessionMinutes,sessions,sortOrder,tier,unit');
+  for (const it of outputs.catalog.items) assert.equal(sortedKeys(it), 'allowedMonths,family,key,monthlyPriceAgorot,needsPricing,priceAgorot,priceMaxAgorot,priceMinAgorot,sessionMinutes,sessions,sortOrder,tier,unit,vatIncluded');
   assert.equal(sortedKeys(outputs.catalog), 'catalogEpoch,items,ok');
-  assert.equal(sortedKeys(outputs.submitSame), 'duplicate,ok,requestId,status');
+  assert.equal(sortedKeys(outputs.submitSame), 'duplicate,ok,requestId,status,totalAgorot');
   assert.equal(sortedKeys(outputs.status), 'items,ok');
-  for (const it of outputs.status.items) assert.equal(sortedKeys(it), 'createdAt,months,packageKey,requestId,status');
+  for (const it of outputs.status.items) assert.equal(sortedKeys(it), 'createdAt,createdFrom,months,packageKey,requestId,status,totalAgorot');
+  // the prices are the catalog's own, computed by the same quote engine
+  const byKey = Object.fromEntries(outputs.catalog.items.map((i) => [i.key, i]));
+  assert.equal(byKey.emdr_core.priceAgorot, quote(sb, 'emdr_core').quote.grossAgorot);
+  assert.equal(byKey.emdr_standard.priceAgorot, 680000);
+  const monthly = outputs.catalog.items.find((i) => i.unit === 'per_month');
+  assert.ok(monthly && monthly.priceAgorot === null && monthly.monthlyPriceAgorot > 0);
+  assert.deepEqual([byKey.solo_housing.priceAgorot, byKey.solo_housing.priceMinAgorot > 0, byKey.solo_housing.priceMaxAgorot >= byKey.solo_housing.priceMinAgorot], [null, true, true]);
+  assert.equal(outputs.statusById.items[0].totalAgorot, 680000, 'the approved (catalog) total');
 });
 
 test('allowlist contract: a corrupt/unreadable store yields a FIXED error code, never internal text', () => {
@@ -357,7 +368,7 @@ test('allowlist contract: a corrupt/unreadable store yields a FIXED error code, 
 
 test('manager feeds never expose another requester\'s requests; status is scoped to the derived requesterKey', () => {
   const sb = seeded();
-  const o = submit(sb, { requesterKey: 'oren' }), s = submit(sb, { requesterKey: 'shahar' });
+  const o = submit(sb, { requesterKey: 'oren' }), s = submit(sb, { requesterKey: 'shahar', patientPhone: '0527654321' });
   assert.deepEqual(status(sb, { requesterKey: 'oren' }).items.map((i) => i.requestId), [o.requestId]);
   assert.deepEqual(status(sb, { requesterKey: 'shahar' }).items.map((i) => i.requestId), [s.requestId]);
   assert.deepEqual(status(sb, { requesterKey: 'shahar', requestId: o.requestId }).items, []);
@@ -370,7 +381,7 @@ test('request: same id + same payload returns the existing safe result — also 
   const id = uuid();
   const epoch = epochOf(sb);
   const first = submit(sb, { requestId: id, catalogEpoch: epoch });
-  assert.deepEqual([first.ok, first.duplicate, first.status], [true, false, 'pending']);
+  assert.deepEqual([first.ok, first.duplicate, first.status], [true, false, 'priced']);
   // The script's clock jumps 3 hours ahead: an old retry must still dedupe.
   vm.runInContext(`globalThis.__RealDate = Date; globalThis.Date = class extends __RealDate {
     constructor(...a) { if (a.length) super(...a); else super(__RealDate.now() + 3 * 3600 * 1000); }
@@ -391,11 +402,39 @@ test('request: same id + different payload is rejected and changes nothing', () 
   assert.equal(sb.rows('PackageRequests').length, 1);
 });
 
-test('request: the SAME patient/package under a NEW id is a new request (no window dedupe)', () => {
+// 2026-12-03: ONE source of truth — the same patient + package while an offer is OPEN joins that offer.
+test('request: the SAME patient/package under a NEW id joins the open offer (linked, no second row); a closed one does not', () => {
   const sb = seeded();
+  const a = submit(sb, {});
+  assert.equal(a.duplicate, false);
+  const b = submit(sb, { requesterKey: 'shahar' });
+  assert.deepEqual([b.ok, b.duplicate, b.linked, b.requestId, b.status], [true, true, true, a.requestId, 'priced']);
+  assert.equal(sb.rows('PackageRequests').length, 1);
+  // the joining coordinator sees it in their own feed
+  assert.deepEqual(status(sb, { requesterKey: 'shahar' }).items.map((i) => i.requestId), [a.requestId]);
+  // a different package, another patient, or a different month count is a separate offer
+  assert.equal(submit(sb, { packageKey: 'cbt_core' }).duplicate, false);
+  assert.equal(submit(sb, { patientPhone: '0527777777' }).duplicate, false);
+  assert.equal(sb.rows('PackageRequests').length, 3);
+  // once the offer is closed (rejected), the same patient/package is a NEW offer
+  const g = sb.sheets.PackageRequests.grid; g[1][g[0].indexOf('status')] = 'rejected';
   assert.equal(submit(sb, {}).duplicate, false);
-  assert.equal(submit(sb, {}).duplicate, false);
-  assert.equal(sb.rows('PackageRequests').length, 2);
+  assert.equal(sb.rows('PackageRequests').length, 4);
+});
+
+test('request: a linked retry with the SAME id is idempotent; the same id with another payload is a conflict', () => {
+  const sb = seeded();
+  const a = submit(sb, {});
+  const id = uuid();
+  const b = submit(sb, { requesterKey: 'shahar', requestId: id });
+  assert.equal(b.linked, true);
+  const replay = submit(sb, { requesterKey: 'shahar', requestId: id });
+  assert.deepEqual([replay.ok, replay.duplicate, replay.linked, replay.requestId], [true, true, true, a.requestId]);
+  assert.deepEqual(submit(sb, { requesterKey: 'shahar', requestId: id, patientName: 'אחר' }), { ok: false, error: 'request_id_conflict' });
+  assert.deepEqual(status(sb, { requesterKey: 'shahar', requestId: id }).items.map((i) => i.requestId), [a.requestId]);
+  assert.deepEqual(status(sb, { requesterKey: 'oren', requestId: id }).items, [], 'the alias belongs to its requester only');
+  assert.equal(JSON.parse(sb.rows('PackageRequests')[0].linkedRequests).length, 1);
+  assert.equal(sb.rows('PackageRequests').length, 1);
 });
 
 test('request: concurrency — a busy lock writes nothing; a retry after the lock frees creates exactly one row', () => {
@@ -451,20 +490,41 @@ function run(sb, action, id, rev, extra = {}, opId = uuid()) {
   return admin(sb, action, { requestId: id, opId, expectedRevision: rev, ...extra });
 }
 
-test('approve: moves pending -> priced (quoted, NOT paid), replay is idempotent, stale revision is refused', () => {
+// 2026-12-03: a coordinator's package arrives READY TO CHARGE at the catalog price (no pricing round trip).
+test('ready to charge: a coordinator request is priced at the catalog on arrival (NOT paid); approve is not needed', () => {
   const sb = seeded();
   const r = submit(sb, { packageKey: 'cbt_standard' });
+  assert.deepEqual([r.status, r.totalAgorot], ['priced', 600000]);
+  const rec = sb.rows('PackageRequests')[0];
+  assert.deepEqual([rec.status, Number(rec.approvedTotalAgorot), rec.approvedBy, Number(rec.revision)], ['priced', 600000, 'catalog', 1]);
+  const snap = JSON.parse(rec.approvedSnapshot);
+  assert.deepEqual([snap.pricedBy, snap.adjusted, snap.finalGrossAgorot, snap.finalNetAgorot + snap.finalVatAgorot], ['catalog', false, 600000, 600000]);
+  assert.equal(run(sb, 'adminApprovePackageRequest', r.requestId, 1).error, 'already_priced');
+  assert.equal(status(sb, { requesterKey: 'oren' }).items[0].status, 'priced');
+  for (const n of ['Payments', 'ClientCharges', 'Credits']) assert.equal(sb.rows(n).length, 0, 'priced is not a charge');
+});
+
+test('approve (Vered): moves pending -> priced, replay is idempotent, stale revision is refused', () => {
+  const sb = seeded();
+  const r = submit(sb, { packageKey: 'cbt_standard' });
+  // Vered re-prices the catalog request: it returns to pending, she approves her own price
+  assert.equal(run(sb, 'adminAdjustPackageRequest', r.requestId, 1, { adjustedTotalAgorot: 550000, reason: 'הנחה' }).ok, true);
+  assert.equal(status(sb, { requesterKey: 'oren' }).items[0].status, 'pending');
   const op = uuid();
-  const a = run(sb, 'adminApprovePackageRequest', r.requestId, 1, {}, op);
+  const a = run(sb, 'adminApprovePackageRequest', r.requestId, 2, {}, op);
   assert.equal(a.ok, true);
   assert.equal(a.request.status, 'priced');
-  assert.equal(a.request.approvedTotalAgorot, 600000);
-  assert.equal(a.request.revision, 2);
-  const replay = run(sb, 'adminApprovePackageRequest', r.requestId, 1, {}, op);   // same op id, stale revision
-  assert.deepEqual([replay.ok, replay.replay, replay.request.revision], [true, true, 2]);
-  assert.equal(run(sb, 'adminApprovePackageRequest', r.requestId, 1).error, 'revision_conflict');
-  assert.equal(run(sb, 'adminApprovePackageRequest', r.requestId, 2).error, 'already_priced');
-  assert.equal(status(sb, { requesterKey: 'oren' }).items[0].status, 'priced');
+  assert.equal(a.request.approvedTotalAgorot, 550000);
+  assert.equal(a.request.revision, 3);
+  const replay = run(sb, 'adminApprovePackageRequest', r.requestId, 2, {}, op);
+  assert.deepEqual([replay.ok, replay.replay, replay.request.revision], [true, true, 3]);
+  assert.equal(run(sb, 'adminApprovePackageRequest', r.requestId, 2).error, 'revision_conflict');
+  assert.equal(run(sb, 'adminApprovePackageRequest', r.requestId, 3).error, 'already_priced');
+  assert.deepEqual([status(sb, { requesterKey: 'oren' }).items[0].status, status(sb, { requesterKey: 'oren' }).items[0].totalAgorot], ['priced', 550000]);
+  // once SENT, a catalog-priced request is no longer re-priced by an adjust
+  const r2 = submit(sb, { packageKey: 'cbt_core' });
+  assert.equal(run(sb, 'adminSetPackageRequestStatus', r2.requestId, 1, { status: 'sent', sentTo: 'oren' }).ok, true);
+  assert.equal(run(sb, 'adminAdjustPackageRequest', r2.requestId, 2, { adjustedTotalAgorot: 1, reason: 'x y' }).error, 'already_priced');
 });
 
 test('adjust: needs a recorded reason, is logged, and changes the approved total — the original quote snapshot stays', () => {
@@ -500,11 +560,13 @@ test('attach: stores a REFERENCE only — no charge, payment or credit is create
   sb.seed('Clients', sb.ctx.CLIENTS_HEADERS, [{ id: 'c-1', name: 'לקוח' }]);
   sb.seed('Leads', sb.ctx.LEADS_HEADERS, [{ id: 'l-1', name: 'ליד' }]);
   const before = JSON.stringify(['Clients', 'Leads', 'Payments', 'ClientCharges', 'Credits', 'TherapistRates'].map((n) => sb.rows(n)));
-  const r = submit(sb, {});
-  assert.equal(run(sb, 'adminAttachPackageRequest', r.requestId, 1, { targetType: 'client', targetId: 'c-1' }).error, 'not_priced');
-  run(sb, 'adminApprovePackageRequest', r.requestId, 1);
-  assert.equal(run(sb, 'adminAttachPackageRequest', r.requestId, 2, { targetType: 'client', targetId: 'nope' }).error, 'target_not_found');
-  assert.equal(run(sb, 'adminAttachPackageRequest', r.requestId, 2, { targetType: 'patient', targetId: 'c-1' }).error, 'invalid_target');
+  const solo = submit(sb, { packageKey: 'solo_housing', months: 3 });
+  assert.equal(run(sb, 'adminAttachPackageRequest', solo.requestId, 1, { targetType: 'client', targetId: 'c-1' }).error, 'not_priced');
+  const r = submit(sb, {});   // arrives priced (ready to charge) — attachable at once
+  assert.equal(run(sb, 'adminAttachPackageRequest', r.requestId, 1, { targetType: 'client', targetId: 'nope' }).error, 'target_not_found');
+  assert.equal(run(sb, 'adminAttachPackageRequest', r.requestId, 1, { targetType: 'patient', targetId: 'c-1' }).error, 'invalid_target');
+  // move it to revision 2 the same way the old test did (approve → here: a follow-up note), keeping the revisions below
+  assert.equal(run(sb, 'adminSetPackageRequestStatus', r.requestId, 1, { notes: 'מעקב' }).ok, true);
   const op = uuid();
   const at = run(sb, 'adminAttachPackageRequest', r.requestId, 2, { targetType: 'client', targetId: 'c-1' }, op);
   assert.equal(at.ok, true);
@@ -532,8 +594,8 @@ test('versioning: a catalog edit appends v2, flips only the old active cell, nev
   const all = sb.rows('PackageCatalog').filter((x) => x.key === 'emdr_core');
   assert.deepEqual(all.map((x) => [x.id, Number(x.active), Number(x.pricePerSessionAgorot)]), [['emdr_core@v1', 0, 85000], ['emdr_core@v2', 1, 90000]]);
   assert.deepEqual(JSON.parse(sb.rows('PackageRequests')[0].quoteSnapshot), before, 'existing quote unchanged');
-  const ap = run(sb, 'adminApprovePackageRequest', r.requestId, 1);
-  assert.equal(ap.request.approvedTotalAgorot, 340000, 'approved on the quote\'s own catalog version, not the new price');
+  assert.equal(Number(sb.rows('PackageRequests')[0].approvedTotalAgorot), 340000, 'priced on the quote\'s own catalog version, not the new price');
+  assert.equal(status(sb, { requesterKey: 'oren', requestId: r.requestId }).items[0].totalAgorot, 340000);
   assert.equal(quote(sb, 'emdr_core').quote.grossAgorot, 360000, 'new quotes use v2');
   assert.equal(submit(sb, { catalogEpoch: e1 }).error, 'stale_catalog', 'a manager on the old catalog must refresh');
   assert.equal(submit(sb, {}).ok, true);
@@ -560,7 +622,9 @@ test('catalog edit validation: a row that cannot produce a quote or has non-inte
 test('actor: the admin user in the audit trail comes from the signed body (Node overwrites it), never a client role field', () => {
   const sb = seeded();
   const r = submit(sb, {});
-  run(sb, 'adminApprovePackageRequest', r.requestId, 1);
+  assert.equal(sb.rows('PackageRequests')[0].approvedBy, 'catalog', 'an automatic catalog price is attributed to the catalog');
+  run(sb, 'adminAdjustPackageRequest', r.requestId, 1, { adjustedTotalAgorot: 300000, reason: 'הנחה' });
+  run(sb, 'adminApprovePackageRequest', r.requestId, 2);
   assert.equal(sb.rows('PackageRequests')[0].approvedBy, 'ורד');
 });
 
@@ -594,4 +658,66 @@ test('manager package status projects actual offer progress, including terminal 
     }
   }
   assert.equal(sb.rows('PackageRequests').length, 1, 'status reads/retries never create new rows');
+});
+
+/* ---------------- one source of truth across both apps (2026-12-03, CHANGELOG-package-ready-to-charge.md) ---------------- */
+const adminCreate = (sb, over = {}) => admin(sb, 'adminCreatePackageRequest',
+  { requestId: uuid(), patientName: 'דנה כהן', patientPhone: '0501234567', items: [{ packageKey: 'emdr_core' }], ...over });
+
+test('sync: an offer entered in OUT first — the coordinator\'s request for the same patient + package joins it (no duplicate)', () => {
+  const sb = seeded();
+  const out = adminCreate(sb);
+  assert.equal(out.ok, true, JSON.stringify(out));
+  const m = submit(sb, {});
+  assert.deepEqual([m.ok, m.duplicate, m.linked, m.requestId], [true, true, true, out.request.id]);
+  assert.equal(m.status, 'pending', 'the OUT offer is still a draft: the coordinator sees its real stage');
+  assert.equal(m.totalAgorot, null, 'no price before it is approved');
+  assert.equal(sb.rows('PackageRequests').length, 1);
+  assert.deepEqual(status(sb, { requesterKey: 'oren' }).items.map((i) => [i.requestId, i.createdFrom]), [[out.request.id, 'outpatient']]);
+  // Vered approves in OUT → the coordinator's feed shows the price and the stage (single source of truth)
+  assert.equal(run(sb, 'adminApprovePackageRequest', out.request.id, 1).ok, true);
+  assert.deepEqual([status(sb, { requesterKey: 'oren' }).items[0].status, status(sb, { requesterKey: 'oren' }).items[0].totalAgorot], ['priced', 340000]);
+});
+
+test('sync: a package entered by a coordinator first — OUT refuses a second open offer for the same patient + package', () => {
+  const sb = seeded();
+  const m = submit(sb, {});
+  const dup = adminCreate(sb);
+  assert.deepEqual([dup.ok, dup.error, dup.existingId], [false, 'duplicate_open_offer', m.requestId]);
+  assert.equal(sb.rows('PackageRequests').length, 1, 'nothing written');
+  // a different package, a multi-line offer, two units, another patient, or after the first is closed → allowed
+  assert.equal(adminCreate(sb, { items: [{ packageKey: 'cbt_core' }] }).ok, true);
+  assert.equal(adminCreate(sb, { items: [{ packageKey: 'emdr_core' }, { packageKey: 'cbt_single' }] }).ok, true);
+  assert.equal(adminCreate(sb, { items: [{ packageKey: 'emdr_core', qty: 2 }] }).ok, true);
+  assert.equal(adminCreate(sb, { patientPhone: '0529876543' }).ok, true);
+  const g = sb.sheets.PackageRequests.grid; g[1][g[0].indexOf('status')] = 'deleted';
+  assert.equal(adminCreate(sb).ok, true);
+});
+
+test('sync: without phones the same patient is matched by name (bidi marks / spaces ignored); different names never merge', () => {
+  const sb = seeded();
+  const a = submit(sb, { patientPhone: '', patientName: 'רון  לוי' });
+  const b = submit(sb, { patientPhone: '', patientName: '‏רון לוי', requesterKey: 'shahar' });
+  assert.deepEqual([b.linked, b.requestId], [true, a.requestId]);
+  assert.equal(submit(sb, { patientPhone: '', patientName: 'רון לוין' }).duplicate, false);
+  // a phone on one side and none on the other is NOT assumed to be the same patient
+  assert.equal(submit(sb, { patientPhone: '0541112222', patientName: 'רון לוי' }).duplicate, false);
+});
+
+test('sync: an expired open offer does not absorb a new request', () => {
+  const sb = seeded();
+  const out = adminCreate(sb, { validUntil: '2020-01-01' });
+  assert.equal(out.ok, true);
+  assert.equal(submit(sb, {}).duplicate, false);
+  assert.equal(sb.rows('PackageRequests').length, 2);
+});
+
+test('ready to charge: per-month and range rows — monthly priced at once; Solo stays for Vered with its min/max visible', () => {
+  const sb = seeded();
+  const cat = publicCatalog(sb);
+  const day = cat.items.find((i) => i.key === 'day_track_basic');
+  const r = submit(sb, { packageKey: 'day_track_basic', months: day.allowedMonths[0] });
+  assert.deepEqual([r.status, r.totalAgorot], ['priced', day.monthlyPriceAgorot * day.allowedMonths[0]]);
+  const solo = submit(sb, { packageKey: 'solo_housing', months: 3, patientPhone: '0520000000' });
+  assert.deepEqual([solo.status, solo.totalAgorot], ['pending', null]);
 });

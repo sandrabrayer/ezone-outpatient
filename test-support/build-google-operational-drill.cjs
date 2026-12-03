@@ -70,12 +70,11 @@ function fixture() {
   }
   assert.equal(admin('adminSeedPackageCatalog').ok, true);
   const requestId = '11111111-2222-4333-8444-555555555555';
+  // since 2026-12-03 a coordinator's package arrives priced at the catalog (ready to charge) — no approve step
   assert.equal(s.post({ action: 'createPackageRequest', requestId,
     secret: s.props.PACKAGE_REQUEST_SECRET, requesterKey: 'oren', patientName: event.patientName,
     patientPhone: event.phone, packageKey: 'emdr_core', months: 0,
-    catalogEpoch: admin('adminGetPackageCatalog').catalogEpoch }).ok, true);
-  assert.equal(admin('adminApprovePackageRequest', { requestId, expectedRevision: 1,
-    opId: '99999999-2222-4333-8444-555555555555' }).ok, true);
+    catalogEpoch: admin('adminGetPackageCatalog').catalogEpoch }).status, 'priced');
   let crmContact = null;
   if (Array.isArray(s.ctx.TASKS_HEADERS) && Array.isArray(s.ctx.ACTIVITY_HEADERS)) {
     crmContact = { action: 'logContact', user: 'ורד', moneyScope: 'full', submissionId: 'drill-contact',

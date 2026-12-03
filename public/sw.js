@@ -138,7 +138,9 @@
 // v51 (2026-12-02, partial payment with an agreed balance date): app.js, my-day.js, index.html and style.css
 //   (CHANGELOG-partial-payment-balance.md). Bumped from v50, which production serves (read from the live
 //   /sw.js on 2026-12-02, commit e052a9a).
-var CACHE = 'ezone-outpatient-v51';
+// v53 (2026-12-03, packages ready to charge + one source of truth): package-pricing.js changed (catalog-priced
+//   chip + adjust, duplicate_open_offer message). v52 is taken by the late-payment renewal PR. LIVE v51 verified.
+var CACHE = 'ezone-outpatient-v53';
 var SHELL = [
   './',
   './index.html',
