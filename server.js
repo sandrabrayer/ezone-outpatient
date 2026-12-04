@@ -4,7 +4,7 @@ const path = require('path');
 const { checkPin } = require('./lib/pin');
 const { createLoginToken, verifySessionToken, readSessionUser, readSessionJti } = require('./lib/session');
 const { SESSION_USERS, RETIRED_SESSION_USERS } = require('./lib/users');
-const { CATALOG_ADMIN_USERS, PRICE_OVERRIDE_USERS, OFFER_DELETE_USERS, CONTACT_VOID_USERS, COLLECTIONS_OWNER, PERSONAL_PIN_ENV, resolveUserPins } = require('./lib/users');
+const { CATALOG_ADMIN_USERS, PRICE_OVERRIDE_USERS, OFFER_DELETE_USERS, CONTACT_VOID_USERS, COLLECTIONS_OWNER, COLLECTIONS_OWNERS, PERSONAL_PIN_ENV, resolveUserPins } = require('./lib/users');
 const catalogAdmin = require('./lib/catalog-admin');
 const moneyScope = require('./lib/money-scope');
 const backendCaps = require('./lib/backend-capabilities');
@@ -990,7 +990,9 @@ app.get('/api/me', requireLoginStage, (req, res) => {
   // enforces it on every route regardless of what the browser does with it.
   // collectionsOwner (2026-12-01): the ROLE holder's name (lib/users.js COLLECTIONS_OWNER) — the browser
   // shows it as the owner of collection work and keeps no copy of its own.
-  res.status(200).json({ ok: true, user, moneyScope: user ? moneyScope.scopeOf(user) : moneyScope.SCOPE_OPS, collectionsOwner: user ? COLLECTIONS_OWNER : '' });
+  // collectionsOwners (2026-12-03): every holder of the role (אורן and ורד); collectionsOwner stays the first.
+  res.status(200).json({ ok: true, user, moneyScope: user ? moneyScope.scopeOf(user) : moneyScope.SCOPE_OPS,
+    collectionsOwner: user ? COLLECTIONS_OWNER : '', collectionsOwners: user ? COLLECTIONS_OWNERS.slice() : [] });
 });
 
 /* GET /api/users — the fixed list of names the login name picker offers

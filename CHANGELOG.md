@@ -5,6 +5,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Collections are held by אורן AND ורד — DRAFT (2026-12-03)
+- Sandra: «כרגע גבייה תהיה גם של אורן וגם של ורד». `lib/users.js` `COLLECTIONS_OWNERS = ['אורן','ורד']`; `/api/me` adds `collectionsOwners`. «היום» shows every derived collection row as «אורן / ורד»; a collection task either of them opens defaults to herself (anyone else's → אורן). A flagged payment's task still goes to אורן (Code.gs unchanged; Vered sees it on the team page). No Apps Script change. SW v52. See CHANGELOG-collections-both-owners.md.
+
 ### Partial payment with an agreed balance date — DRAFT (2026-12-02)
 - Record part of a month from the card («חידוש ותשלום» → «תשלום חלקי») or «גבייה» («שולם חלקית»), with the date the balance will be paid (required). Parts add up; all fields editable; «חידוש ותשלום» later settles the same row in full.
 - Until the agreed date: no «עצור טיפול», the therapists app keeps booking (debt gate treats it as an arrangement), and «היום» reminds the collections owner two days before and on the date.

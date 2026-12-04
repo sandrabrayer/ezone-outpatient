@@ -372,6 +372,9 @@ subscriptions, check-ins or unapproved production release.
 
 Sandra, 01/12/2026: אורן owns outpatient collections for now; אורטל / שלומית
 (accounting) only confirm that the money arrived. `CHANGELOG-collections-roles-verification.md`.
+**03/12/2026:** the role is held by BOTH אורן and ורד (`COLLECTIONS_OWNERS`; `/api/me` adds
+`collectionsOwners`). A flagged payment's task still goes to the first holder (אורן — Code.gs unchanged).
+`CHANGELOG-collections-both-owners.md`.
 
 - **Role, not a name:** `lib/users.js` `COLLECTIONS_OWNER` + Code.gs `COLLECTIONS_OWNER`
   (parity-tested). The browser reads it from `GET /api/me` (`collectionsOwner`).
