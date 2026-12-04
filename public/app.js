@@ -135,8 +135,18 @@
   // as a package, with no package evidence — no monthly amount AND no paid monthly
   // base payment row at all. A client with a monthly amount is never suggested
   // (Vered flips those by hand in עריכה if they really pay per visit).
+  /* «מעקב פסיכיאטרי לפי צורך» (Oren, 01/12/2026, point 2; CHANGELOG-psychiatric-as-needed.md): a patient
+   * whose ONLY service is מעקב פסיכיאטרי comes when needed and pays per visit — billed as a monthly
+   * package they show «עצור טיפול» forever. Such a client is suggested the per-session mode too, WHATEVER
+   * the price (a psychiatric visit has a price of its own) and whatever was paid before. Still one click,
+   * never automatic. */
+  function isPsychiatricOnly(c) {
+    var services = c ? parseServices(c.serviceType) : [];
+    return services.length === 1 && services[0] === 'מעקב פסיכיאטרי';
+  }
   function suggestPerSession(c) {
     if (!c || isPerSession(c) || c.status === 'סיים טיפול' || c.status === 'לא פעיל') return false;
+    if (isPsychiatricOnly(c)) return true;
     var services = parseServices(c.serviceType);
     if (services.length !== 1 || services[0] !== 'פרטני') return false;
     if (toNum(c.pricePerSession) > 0) return false;
@@ -2973,6 +2983,10 @@
       '<div class="renewal-actions">' +
         (kind === 'stop'
           ? '<button class="btn btn-wa" data-action="wa-payer-overdue">💬 בקשת תשלום למשלם</button>' +
+            // psychiatric follow-up only: most likely «לפי צורך», not an unpaid package (point 2)
+            (state.role === 'editor' && !isOpsScope() && suggestPerSession(c) && isPsychiatricOnly(c)
+              ? '<button class="btn btn-ghost" data-action="suggest-per-session" title="מעקב פסיכיאטרי בלבד — אם מגיע/ה לפי צורך: תשלום לפי טיפול, בלי חבילה חודשית ובלי «עצור טיפול»">מעקב לפי צורך — תשלום לפי טיפול</button>'
+              : '') +
             renderStopAlertControl(c)
           : '<button class="btn btn-wa" data-action="wa-payer-renewal">💬 בקשת חידוש למשלם</button>'
         ) +
@@ -2999,6 +3013,9 @@
       openWhatsApp(c.payerPhone, buildPayerOverdueMsg(c));
     } else if (action === 'stop-alert') {
       sendStopAlert(c);
+    } else if (action === 'suggest-per-session') {
+      if (state.role !== 'editor') return;
+      busyRun(btn, function () { return setBillingMode(c, 'per_session'); });
     } else if (action === 'resume-treatment') {
       resumeTreatment(c);
     }
@@ -7198,7 +7215,9 @@
       moneyPanel =
         '<div class="cc-panel cc-money cc-money-per-session">' +
           '<div class="cc-panel-title">כספים</div>' +
-          '<div class="cc-chips"><span class="chip chip-per-session" title="משלם/ת לפני כל טיפול — ללא מחזור חידוש, ללא גבייה חודשית">משלם/ת לפי טיפול</span></div>' +
+          '<div class="cc-chips"><span class="chip chip-per-session" title="משלם/ת לפני כל טיפול — ללא מחזור חידוש, ללא גבייה חודשית">משלם/ת לפי טיפול</span>' +
+            (isPsychiatricOnly(c) ? '<span class="chip chip-psy-as-needed" title="מגיע/ה לפי צורך — כל ביקור נרשם ומשולם בנפרד (טיפול חד פעמי)">מעקב פסיכיאטרי לפי צורך</span>' : '') +
+          '</div>' +
           (toNum(c.pricePerSession) > 0 ? '<div class="cc-amount">' + money(c.pricePerSession) + '<span class="cc-amount-sub">מחיר לטיפול</span></div>' : '') +
           startRow +
           chargesHtml +
@@ -7207,7 +7226,9 @@
       // One-click SUGGESTION only (never automatic): a פרטני-only client with no paid
       // package cycle may really be paying per visit — Vered decides.
       var suggestChip = state.role === 'editor' && !isOpsScope() && suggestPerSession(c)
-        ? '<button type="button" class="chip chip-suggest-per-session" data-action="suggest-per-session" title="מטופל/ת פרטני ללא חבילה ששולמה — לסמן כתשלום לפי טיפול?">סמן כתשלום לפי טיפול?</button>'
+        ? (isPsychiatricOnly(c)
+          ? '<button type="button" class="chip chip-suggest-per-session chip-suggest-psy" data-action="suggest-per-session" title="מעקב פסיכיאטרי בלבד — אם המטופל/ת מגיע/ה לפי צורך ומשלם/ת על כל ביקור, אין חבילה חודשית ואין «עצור טיפול»">מעקב פסיכיאטרי לפי צורך? לסמן כתשלום לפי טיפול</button>'
+          : '<button type="button" class="chip chip-suggest-per-session" data-action="suggest-per-session" title="מטופל/ת פרטני ללא חבילה ששולמה — לסמן כתשלום לפי טיפול?">סמן כתשלום לפי טיפול?</button>')
         : '';
       moneyPanel =
         '<div class="cc-panel cc-money">' +
