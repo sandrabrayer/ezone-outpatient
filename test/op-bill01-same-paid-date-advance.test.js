@@ -76,6 +76,7 @@ async function submitFutureRenewal(confirmResult, paidDate = '2026-10-25') {
     showRenewalOperation(op) { f.ctx.renewSourceState.operation = op; },
     renewalErrorMessage: err => String(err),
     renewNotice() {}, // the on-screen refusal line (2026-12-02); cleared at the start of every attempt
+    renewCreditCtx: null, // no open credit to deduct (2026-12-03, CHANGELOG-active-patient-credit.md)
     async refreshRenewalState() { assert.fail('unexpected recovery path'); }
   });
   vm.runInContext(named('submitDurableRenewal'), f.ctx);
