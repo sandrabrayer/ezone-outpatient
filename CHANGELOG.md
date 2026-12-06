@@ -5,6 +5,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### FIX: «financial_journal_corrupt» blocked every save — HOTFIX (2026-12-06)
+- Production (06/12/2026, אורן): «שלב הבא: שיחת היכרות» on a lead failed with «שגיאה: Error: financial_journal_corrupt». Root cause: `PAYMENTS_HEADERS` gained `balanceDueDate` on 2026-12-02; every renewal row in `FinancialOps` written before that stores a payment without it, so re-canonicalizing the stored intent no longer matched and the whole journal read as corrupt — which blocks `saveAll` and every money write. A stored renewal intent is now canonicalized with the payment columns it was written with (an in-order prefix of today's append-only list, never shorter than the journal-era schema); a pinned prior row compares with appended columns empty; an apply of an older open op writes the appended column as `''`. Tampered rows still fail closed. No data repair, no frontend change. See CHANGELOG-journal-legacy-payment-schema.md.
+
 ### Money credits for ACTIVE patients — DRAFT (2026-12-03)
 - Sandra: a credit comes from money overpaid for a hospitalization the patient left early, from sessions that did not take place, or from a discount; each credit is either taken off the next payment or paid back on the 15th; ורד and אורן record them. New card button «זיכוי»; the renewal offers «לקזז זיכוי …» and records the payment at the sum minus the credit, closing the credit in the same locked journal step. `Credits.settlement` + `appliedPaymentId` appended. A hospitalization credit arrives only from the Dashboard (ורד starts it, Sandra approves the exact amount): POST `receiveHospitalizationCredit` with its own `HOSPITAL_CREDIT_SECRET`; hand-made ones are refused. See CHANGELOG-active-patient-credit.md.
 
