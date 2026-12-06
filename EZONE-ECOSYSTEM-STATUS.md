@@ -1063,3 +1063,13 @@ coverage intent and four workflow integrity fixes are under acceptance; no
 production mutation. [Evidence, cross-app gaps, release and rollback](docs/OUT-PAYMENT-WORKFLOW-ACCEPTANCE-20261120.md).
 Therapists task 4 remains separately owned. Native Google and live paired
 acceptance must not be inferred from source/HTTP/browser fixture tests.
+
+## Outpatient hotfix — journal vs appended payment columns (2026-12-06)
+
+- Appending `balanceDueDate` to `PAYMENTS_HEADERS` (2026-12-02) made every older
+  `FinancialOps` renewal row fail re-canonicalization → `financial_journal_corrupt`
+  blocked every save. Fixed: stored renewal intents canonicalize with their own
+  payment columns (in-order prefix, journal-era minimum). **Rule:** any append to a
+  `*_HEADERS` list embedded in a stored journal intent must keep older intents valid
+  (store the headers, or validate against the stored prefix). See
+  CHANGELOG-journal-legacy-payment-schema.md.

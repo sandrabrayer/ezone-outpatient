@@ -6866,7 +6866,10 @@ function _finJournal() {
           (_finActive(op) && _extraIntentV1Error(intent, original))) throw new Error('financial_journal_corrupt');
     } else {
     if (intent.kind || ['charge_writing', 'charge_done'].indexOf(op.state) >= 0) throw new Error('financial_journal_corrupt');
-    if (intent.snapshot !== op.before || JSON.stringify(_finIntent(intent)) !== op.intent ||
+    var canonical;
+    try { canonical = JSON.stringify(_finIntent(intent, true)); }
+    catch (_) { throw new Error('financial_journal_corrupt'); }  // a stored intent that no longer parses is corruption
+    if (intent.snapshot !== op.before || canonical !== op.intent ||
         (_finActive(op) && _finIntentError(intent, original, true)) || before.values.some(function (v) { return typeof v !== 'string'; }) ||
         after.values.some(function (v, c) {
           var h = before.headers[c];
@@ -6988,12 +6991,30 @@ function _finDayAfter(value) {
   return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
 }
 function _finCyclePaymentId(clientId, cycle) { return 'pay::' + clientId + '::base::' + cycle; }
-function _finIntent(payload) {
+/* The payment columns a renewal intent is canonicalized with. A fresh request uses
+ * today's PAYMENTS_HEADERS. A STORED intent keeps the columns it was written with:
+ * PAYMENTS_HEADERS is append-only, so those are an in-order prefix of today's list
+ * (2026-12-06, CHANGELOG-journal-legacy-payment-schema.md — rows written before
+ * 'balanceDueDate' was appended on 2026-12-02 made the whole journal read as corrupt
+ * and blocked every save). The journal started (2026-10-18) after 'coverageEnd'
+ * (2026-09-21), so no genuine stored intent is shorter than that. */
+var FIN_STORED_PAYMENT_MIN_COLS = PAYMENTS_HEADERS.indexOf('coverageEnd') + 1;
+function _finPaymentHeaders(p, stored) {
+  if (!stored) return PAYMENTS_HEADERS.slice();
+  var keys = (p && typeof p === 'object' && !Array.isArray(p)) ? Object.keys(p) : [];
+  if (keys.length < FIN_STORED_PAYMENT_MIN_COLS || keys.length > PAYMENTS_HEADERS.length ||
+      JSON.stringify(keys) !== JSON.stringify(PAYMENTS_HEADERS.slice(0, keys.length))) {
+    throw new Error('invalid_renewal_intent');
+  }
+  return keys;
+}
+function _finIntent(payload, stored) {
   var p = payload.payment || {}, patch = payload.patch || {}, out = {};
   var fields = ['pricePerSession', 'paymentDate', 'nextBillingDate', 'sessionsPerWeek', 'packageChangeDate'];
   fields.forEach(function (k) { if (_hasOwn(patch, k)) out[k] = String(patch[k] == null ? '' : patch[k]); });
   if (Object.keys(patch).some(function (k) { return fields.indexOf(k) < 0; })) throw new Error('invalid_renewal_patch');
-  var payment = {}; PAYMENTS_HEADERS.forEach(function (h) { payment[h] = String(p[h] == null ? '' : p[h]); });
+  var paymentHeaders = _finPaymentHeaders(p, stored);
+  var payment = {}; paymentHeaders.forEach(function (h) { payment[h] = String(p[h] == null ? '' : p[h]); });
   var intent = { opId: String(payload.opId || ''), clientId: String(payload.clientId || ''),
     snapshot: String(payload.snapshot || ''), cycleDate: String(payload.cycleDate || ''), patch: out, payment: payment };
   if (_hasOwn(payload, 'coverageIntent')) {
@@ -7026,7 +7047,7 @@ function _finIntent(payload) {
   }
   // The pinned row survives re-canonicalization of a STORED intent only; a
   // fresh reserve drops it and pins from the sheet (_reserveRenewal).
-  if (Array.isArray(payload.prior) && payload.prior.length === PAYMENTS_HEADERS.length &&
+  if (Array.isArray(payload.prior) && payload.prior.length === paymentHeaders.length &&
       payload.prior.every(function (v) { return typeof v === 'string'; })) intent.prior = payload.prior.slice();
   if (!/^[A-Za-z0-9_-]{12,120}$/.test(intent.opId) || !intent.clientId ||
       !intent.snapshot || JSON.stringify(intent).length > 40000) throw new Error('invalid_renewal_intent');
@@ -7048,7 +7069,10 @@ function _finPriorMismatch(intent, payments) {
   if (!intent.prior) return payments.length ? 'payment_exists' : '';
   if (payments.length !== 1) return 'prior_payment_changed';
   var seen = JSON.stringify(_finRow(payments[0], PAYMENTS_HEADERS));
-  return seen === JSON.stringify(intent.prior) ? '' : 'prior_payment_changed';
+  // A prior pinned before a column was appended is compared with that column empty.
+  var pinned = intent.prior.slice();
+  while (pinned.length < PAYMENTS_HEADERS.length) pinned.push('');
+  return seen === JSON.stringify(pinned) ? '' : 'prior_payment_changed';
 }
 /* B2: validate the browser's expectation against the sheet at RESERVE and pin
  * the full observed row. Returns an error code or ''. Legacy-id rows
@@ -7300,7 +7324,7 @@ function _applyRenewal(payload) {
       var paymentValues = PAYMENTS_HEADERS.map(function (h, i) {
         if (numericPayment.indexOf(h) >= 0) return p[h] === '' ? '' : Number(p[h]);
         sh.getRange(row, i + 1).setNumberFormat('@');
-        return p[h];
+        return p[h] == null ? '' : p[h];  // a stored intent may predate an appended column
       });
       sh.getRange(row, 1, 1, PAYMENTS_HEADERS.length).setValues([paymentValues]);
       payments = _finPayments(op.paymentId, op.clientId, op.cycleDate, !!storedIntent.coverageIntent);
