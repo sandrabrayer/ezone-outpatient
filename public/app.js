@@ -8776,6 +8776,7 @@
     if (err && err.code === 'finance_unavailable') return FINANCE_UNAVAILABLE_MSG; // nothing was sent
     if (/renewal_coverage_intent_required|renewal_coverage_protocol_unavailable/.test(message)) return 'יש לרענן את היישום לפני רישום תשלום חדש. גרסת המקור טרם אישרה את תקופת התשלום; לא נוצר חיוב.';
     if (/renewal_recorded_coverage_changed|renewal_duplicate_cycle|renewal_cycle_requires_review/.test(message)) return 'קיימת תקופת תשלום או רשומת גבייה שדורשת בדיקה. יש לשמור את הכיסוי הרשום ולבדוק בגבייה לפני חידוש.';
+    if (message.indexOf('renewal_coverage_overlap') >= 0) return 'תקופת הכיסוי חופפת לתקופה ששולמה כבר. יש לבחור תקופה שמתחילה אחרי סוף התקופה ששולמה (אפשר לבדוק אותה בגבייה).';
     if (message.indexOf('extra_charge_pending') >= 0) return 'יש חיוב נוסף פתוח למטופל. יש לחזור אל הוסף טיפול ולהשלים את הבדיקה לפני חידוש.';
     if (message.indexOf('renewal_payment_exists') >= 0) return 'כבר קיימת רשומת תשלום לחודש הזה. יש לבדוק אותה בגבייה לפני חידוש.';
     if (message.indexOf('renewal_advance_confirmation_required') >= 0) return 'כבר דווח תשלום באותו תאריך. כדי לרשום מקדמה נוספת לחודש הבא יש לפתוח מחדש ולאשר במפורש שזה תשלום נפרד.';
@@ -9038,24 +9039,30 @@
     renewSourceState = null;
     renewLoadToken++;
   }
+  /* 2026-12-03 (CHANGELOG-late-payment-coverage.md): ONE rule decides the
+   * payment date and the period it pays for — CL.renewalCoverageCheck, mirrored
+   * by _finRenewalCoverageError in Code.gs. A late payment (paid after the
+   * chosen period started) is valid; every refusal says what to fix.
+   * -> { coverage: { start, end, next } } or { error, code }. */
   function renewalCoverageSelection(form) {
-    var mode = form.renewCoverageIntent.value, paid = form.renewDate.value || today();
-    if (mode === 'ordinary') return CL && CL.paymentDateCoverage(paid);
-    if (mode !== 'advance') return null;
-    var start = form.renewCoverageStart.value, end = form.renewCoverageEnd.value;
-    if (!start || !end || CL.coveragePeriodError(start, end)) return null;
+    if (!CL) return { error: 'לא ניתן לחשב את תקופת הכיסוי. יש לרענן את היישום.' };
     var prior = renewSourceState && renewSourceState.priorPayment;
-    var preserving = prior && fmtDate(prior.coverageStart) === start && fmtDate(prior.coverageEnd) === end;
-    if (start < paid && !preserving) return null;
-    return { start: start, end: end, next: addDays(end, 1) };
+    return CL.renewalCoverageCheck({
+      intent: form.renewCoverageIntent.value, paymentDate: form.renewDate.value, today: today(),
+      start: form.renewCoverageStart.value, end: form.renewCoverageEnd.value, prior: prior || null,
+      payments: state.payments, clientId: renewClientId,
+      paymentId: renewSourceState && renewSourceState.paymentId
+    });
   }
   function updateRenewalCoveragePreview(form) {
     var explicit = form.renewCoverageIntent.value === 'advance';
     $('#renewCoverageFields').hidden = !explicit;
-    var coverage = renewalCoverageSelection(form);
-    $('#renewCoveragePreview').textContent = coverage
+    var check = renewalCoverageSelection(form), coverage = check.coverage;
+    var preview = $('#renewCoveragePreview');
+    preview.classList.toggle('renew-coverage-error', !coverage);
+    preview.textContent = coverage
       ? 'כיסוי: ' + displayDate(coverage.start) + ' עד ' + displayDate(coverage.end) + ' · גבייה הבאה: ' + displayDate(coverage.next)
-      : 'יש לבחור תקופת כיסוי תקינה; תקופה רשומה נשמרת ללא שינוי.';
+      : check.error;
   }
   async function submitDurableRenewal(form) {
     var submit = $('#renewSubmit');
@@ -9065,14 +9072,15 @@
     var c = normalizeClientFromSheet(renewSourceState.client);
     var fd = new FormData(form), amount = toNum(fd.get('renewAmount'));
     if (!amount || amount <= 0) { toast('יש להזין סכום', true); return; }
-    var paidDate = fd.get('renewDate') || today(), notes = (fd.get('renewNotes') || '').trim();
+    var paidDate = String(fd.get('renewDate') || ''), notes = (fd.get('renewNotes') || '').trim();
     var pkg = readPackageSessionsFromForm(c, form), changed = packageSessionsChanged(c, pkg);
     // The operator distinguishes an ordinary receipt from an explicit period.
     // Ordinary coverage starts on paidDate; an advance uses the chosen pair.
     var coverageIntent = fd.get('renewCoverageIntent');
-    var paidCoverage = renewalCoverageSelection(form);
-    if (!paidCoverage || paidDate > today()) {
-      toast('תאריך תשלום לא תקין', true); return;
+    var coverageCheck = renewalCoverageSelection(form), paidCoverage = coverageCheck.coverage;
+    if (!paidCoverage) {
+      // the precise reason (what to fix) — in the toast AND kept on screen
+      toast(coverageCheck.error, true); renewNotice(coverageCheck.error); return;
     }
     // The scheduled cycle date remains the immutable financial item key.
     var patch = { pricePerSession: amount, paymentDate: paidDate,

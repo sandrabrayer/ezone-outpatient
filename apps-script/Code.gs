@@ -6990,6 +6990,32 @@ function _finDayAfter(value) {
   var p = String(value).split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2] + 1);
   return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
 }
+/* The period a stored payment row pays for: its recorded pair when usable, else the inferred
+ * cycle [dueDate, dueDate + 1 month − 1 day]. EXACT MIRROR of CL.paymentCoverage(). */
+function _finRowCoverage(row) {
+  var s = _coverageDateISO(row.coverageStart), e = _coverageDateISO(row.coverageEnd);
+  if (s && e && !_coveragePeriodError(row.coverageStart, row.coverageEnd)) return { start: s, end: e };
+  var due = _asISODate(row.dueDate);
+  if (!due) return null;
+  var w = _finPaidDateCoverage(due);
+  return w ? { start: w.start, end: w.end } : null;
+}
+/* 2026-12-03: the first ALREADY-PAID monthly period of this client sharing a day with
+ * [start, end], excluding the row being settled. Extras / one-time rows never block.
+ * -> { id, start, end } or null. EXACT MIRROR of CL.paidCoverageOverlap(). */
+function _finPaidCoverageOverlap(clientId, start, end, excludeId) {
+  var sh = _ss().getSheetByName('Payments');
+  if (!sh) return null;
+  var found = null;
+  _readAll(sh, PAYMENTS_HEADERS).forEach(function (row) {
+    var type = String(row.billingType == null ? '' : row.billingType).trim();
+    if (String(row.clientId) !== String(clientId) || String(row.id) === String(excludeId) ||
+        String(row.status == null ? '' : row.status).trim() !== 'paid' || (type !== '' && type !== 'monthly')) return;
+    var cov = _finRowCoverage(row);
+    if (cov && cov.start <= end && cov.end >= start && (!found || cov.end > found.end)) found = { id: String(row.id), start: cov.start, end: cov.end };
+  });
+  return found;
+}
 function _finCyclePaymentId(clientId, cycle) { return 'pay::' + clientId + '::base::' + cycle; }
 /* The payment columns a renewal intent is canonicalized with. A fresh request uses
  * today's PAYMENTS_HEADERS. A STORED intent keeps the columns it was written with:
@@ -7089,8 +7115,6 @@ function _finPinPrior(intent, payments) {
   }
   if (String(row.clientId) !== intent.clientId || String(row.id).indexOf('::chg-') >= 0 ||
       (intent.coverageIntent && _asISODate(row.dueDate) !== intent.cycleDate)) return 'prior_payment_changed';
-  if (intent.coverageIntent === 'advance' && p.coverageStart < p.paymentDate &&
-      (p.coverageStart !== _coverageDateISO(row.coverageStart) || p.coverageEnd !== _coverageDateISO(row.coverageEnd))) return 'renewal_recorded_coverage_changed';
   if (intent.coverageIntent && (String(row.coverageStart || '').trim() || String(row.coverageEnd || '').trim()) &&
       (_coveragePeriodError(row.coverageStart, row.coverageEnd) || p.coverageStart !== _coverageDateISO(row.coverageStart) || p.coverageEnd !== _coverageDateISO(row.coverageEnd))) return 'renewal_recorded_coverage_changed';
   intent.prior = _finRow(row, PAYMENTS_HEADERS);
@@ -7173,8 +7197,11 @@ function _finIntentError(intent, c, stored) {
       patch.nextBillingDate === paidWindow.next;
   if (intent.coverageIntent === 'advance') newPolicy = !!paidWindow && !!p.coverageStart && !!p.coverageEnd &&
       !_coveragePeriodError(p.coverageStart, p.coverageEnd) && p.coverageStart === _coverageDateISO(p.coverageStart) &&
-      p.coverageEnd === _coverageDateISO(p.coverageEnd) && patch.nextBillingDate === _finDayAfter(p.coverageEnd) &&
-      (p.coverageStart >= p.paymentDate || !!intent.priorExpected);
+      p.coverageEnd === _coverageDateISO(p.coverageEnd) && patch.nextBillingDate === _finDayAfter(p.coverageEnd);
+  // 2026-12-03 (CHANGELOG-late-payment-coverage.md): an explicit period may start BEFORE the payment
+  // date — a late payment for a period already under way is valid. A recorded period of the row being
+  // settled stays pinned (_finPinPrior), and an overlap with an already-paid period is refused at
+  // reserve (_finPaidCoverageOverlap).
   var legacyReplay = !!stored && !intent.coverageIntent && patch.nextBillingDate === _finNext(c, intent.cycleDate);
   if (!newPolicy && !legacyReplay) return 'renewal_period_changed';
   // The PAYMENT may not be dated in the future; the window itself may start
@@ -7249,6 +7276,10 @@ function _reserveRenewal(payload) {
     if (invalid) return { ok: false, error: invalid };
     var priorError = _finPinPrior(intent, _finPayments(p.id, intent.clientId, intent.cycleDate, !!intent.coverageIntent));
     if (priorError) return { ok: false, error: priorError };
+    if (intent.coverageIntent === 'advance') {
+      var overlap = _finPaidCoverageOverlap(intent.clientId, p.coverageStart, p.coverageEnd, p.id);
+      if (overlap) return { ok: false, error: 'renewal_coverage_overlap', overlap: overlap };
+    }
     var creditError = _finCreditOffsetCheck(intent, p.id);
     if (creditError) return { ok: false, error: creditError };
     canonical = JSON.stringify(intent);

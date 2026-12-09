@@ -5,6 +5,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### «חידוש ותשלום» accepts a late payment for an explicit period — DRAFT (2026-12-03)
+- Reported 03/12/2026: paid 03/12 for «תקופת כיסוי מפורשת» 25/11–25/12 → «תאריך תשלום לא תקין», nothing saved. Browser and source both refused any explicit period that started before the payment date.
+- Now a payment date before, inside or after the period is valid. Refused only — each with a message saying what to fix: missing / impossible / future payment date, missing or invalid period, a change to the period the cycle's row already records, and (new) an overlap with an already-paid monthly period (`renewal_coverage_overlap`).
+- One rule `CL.renewalCoverageCheck`, mirrored in `Code.gs` (parity-tested). No header change. SW v55. See CHANGELOG-late-payment-coverage.md.
+
 ### FIX: «financial_journal_corrupt» blocked every save — HOTFIX (2026-12-06)
 - Production (06/12/2026, אורן): «שלב הבא: שיחת היכרות» on a lead failed with «שגיאה: Error: financial_journal_corrupt». Root cause: `PAYMENTS_HEADERS` gained `balanceDueDate` on 2026-12-02; every renewal row in `FinancialOps` written before that stores a payment without it, so re-canonicalizing the stored intent no longer matched and the whole journal read as corrupt — which blocks `saveAll` and every money write. A stored renewal intent is now canonicalized with the payment columns it was written with (an in-order prefix of today's append-only list, never shorter than the journal-era schema); a pinned prior row compares with appended columns empty; an apply of an older open op writes the appended column as `''`. Tampered rows still fail closed. No data repair, no frontend change. See CHANGELOG-journal-legacy-payment-schema.md.
 
