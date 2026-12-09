@@ -1,3 +1,22 @@
+# Outpatient — packages ready to charge, prices visible, one source of truth, 2026-12-03 (DRAFT)
+
+Sandra decided coordinators may see prices. `createPackageRequest` now prices a coordinator's package at the
+catalog on arrival (`priced`, `approvedBy = 'catalog'`, not paid; Solo range stays `pending`). Catalog/submit/status
+feeds add price fields (additive — deployed therapists allowlist ignores them). Open offer for the same patient +
+single package/months is joined (`PackageRequests.linkedRequests`, APPENDED) or, from OUT, refused
+`duplicate_open_offer`. Therapists app needs a follow-up to SHOW prices / follow linked ids (described in
+`CHANGELOG-package-ready-to-charge.md`, not changed). SW v56. Release: Node, then Apps Script.
+
+# Outpatient — «חידוש ותשלום» accepts a late payment for an explicit period, 2026-12-03 (DRAFT)
+
+Reported 03/12/2026: paid 03/12 for an explicit period 25/11–25/12 → «תאריך תשלום לא תקין», nothing
+saved. Browser (`renewalCoverageSelection`) and source (`_finIntentError`, `_finPinPrior`) required an
+explicit period to start on/after the payment date. Now before/inside/after are all valid; refused only:
+missing/impossible/future payment date, invalid period, a change to the cycle row's recorded period, and
+(new, `renewal_coverage_overlap`) an overlap with an already-paid monthly period of the same patient.
+One rule `CL.renewalCoverageCheck` ↔ `_finPaidCoverageOverlap` (parity-tested). Ordinary receipts unchanged.
+No header change. SW v55. Release: Node, then Apps Script. `CHANGELOG-late-payment-coverage.md`.
+
 # Outpatient — OP-03 #124 nightly backup incident: RESOLVED and verified, 2026-11-26
 
 Live: Railway + Apps Script `20fb90f` (PR #201; Apps Script deploy run

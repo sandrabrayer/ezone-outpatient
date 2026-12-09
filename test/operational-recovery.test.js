@@ -120,10 +120,10 @@ test('real package catalog and approved request survive operational restore and 
     requestId: randomUUID(), requesterKey: 'oren', patientName: event.patientName,
     patientPhone: event.phone, packageKey: 'emdr_core', months: 0,
     catalogEpoch: packageAdmin(s, 'adminGetPackageCatalog').catalogEpoch };
-  assert.equal(s.post(request).ok, true);
-  assert.equal(packageAdmin(s, 'adminApprovePackageRequest', {
-    requestId: request.requestId, expectedRevision: 1, opId: randomUUID()
-  }).ok, true);
+  // since 2026-12-03 a coordinator's package arrives priced at the catalog (approved, ready to charge)
+  const created = s.post(request);
+  assert.deepEqual([created.ok, created.status], [true, 'priced']);
+  assert.equal(s.rows('PackageRequests')[0].approvedBy, 'catalog');
   const expectedCatalog = s.rows('PackageCatalog'), expectedRequests = s.rows('PackageRequests');
   const h = snapshot(s), r = restored(h);
   assert.equal(preflight(h, r).ok, true);

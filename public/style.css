@@ -1725,3 +1725,5 @@ body.controller-scope #globalSearch, body.controller-scope .gs-wrap { display: n
 .active-credit-settlement { border: 0; padding: 0; margin: 0; }
 .active-credit-settlement label { display: block; margin: 4px 0; }
 .renew-credit { background: #eef8f1; border: 1px solid #5aa874; color: #1f4d2c; border-radius: 8px; padding: 8px 10px; overflow-wrap: anywhere; }
+/* «חידוש ותשלום»: the coverage line names what to fix when the payment date / period is refused (2026-12-03) */
+#renewCoveragePreview.renew-coverage-error { color: var(--red); font-weight: 600; }

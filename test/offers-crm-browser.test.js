@@ -175,10 +175,11 @@ for (const vp of [{ name: 'desktop 1280px', width: 1280, height: 900 }, { name: 
     // double click → ONE request
     const createBtn = page.locator('.pkg-create-btn');
     await createBtn.dblclick();
-    await page.locator('.pkg-card', { hasText: 'ליד להצעה' }).waitFor();
     const mine = () => f.sb.rows('PackageRequests').filter((r) => r.createdFrom === 'outpatient');
+    // by id: since 2026-12-03 the fixture's manager request arrives ready to charge, so ITS «שיוך» picker also lists this lead
+    await page.waitForFunction(() => [...document.querySelectorAll('.pkg-card .pkg-head strong')].some((el) => el.textContent === 'ליד להצעה'));
     assert.equal(mine().length, 1, 'a double click created one request (the two manager requests are fixture rows)');
-    const card = () => page.locator('.pkg-card', { hasText: 'ליד להצעה' });
+    const card = () => page.locator('.pkg-card[data-request-id="' + mine()[0].id + '"]');
     assert.match(await card().textContent(), /טיוטה/);
     assert.equal(await card().locator('.pkg-items-list li').count(), 3, 'all three lines listed');
     const stored = mine()[0];
@@ -233,7 +234,13 @@ for (const vp of [{ name: 'desktop 1280px', width: 1280, height: 900 }, { name: 
     await page.locator('.pkg-filters .pkg-chip', { hasText: /^נשלחה/ }).click();
     assert.equal(await page.locator('.pkg-card').count(), 1);
     await page.locator('.pkg-filters .pkg-chip', { hasText: /^טיוטה/ }).click();
-    assert.equal(await page.locator('.pkg-card').count(), 2, 'the two manager drafts');
+    assert.equal(await page.locator('.pkg-card').count(), 1, 'the Solo manager request (a range needs Vered\'s price)');
+    await page.locator('.pkg-filters .pkg-chip', { hasText: /^מוכנה לשליחה/ }).click();
+    const auto = page.locator('.pkg-card', { hasText: 'מטופל אורן' });
+    assert.equal(await auto.count(), 1, 'the EMDR manager request arrived priced at the catalog (2026-12-03)');
+    assert.match(await auto.textContent(), /תומחר אוטומטית לפי הקטלוג — מוכן לחיוב/);
+    assert.equal(await auto.getByRole('button', { name: 'התאמת סכום' }).count(), 1, 'Vered can still adjust it before it is sent');
+    await page.locator('.pkg-filters .pkg-chip', { hasText: /^טיוטה/ }).click();
     assert.equal(await page.locator('.pkg-card', { hasText: 'ליד להצעה' }).count(), 0);
     // the lead card shows the offer; «היום שלי» has the follow-up row today
     await page.click('.tab[data-view="leads"]');
