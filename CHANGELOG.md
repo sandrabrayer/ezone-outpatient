@@ -5,6 +5,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### אילנה יופה / therapist names with invisible characters — DRAFT (2026-12-03)
+- A therapist name carrying an RTL mark, NBSP, zero-width space or double space now resolves to its single `TherapistRates` row (exact match still wins; ambiguity fails closed). One-time sessions compare canonical names (alias + normalisation) instead of the raw text.
+- `setClinicalType` no longer collapses a two-therapist plan (e.g. «טיפול משפחתי, טיפול משלים») to the last pushed type; single-type plans behave as before.
+- No header, UI or therapists-app change. See CHANGELOG-therapist-name-normalize.md.
+
 ### Packages: ready to charge on arrival, prices visible, one source of truth — DRAFT (2026-12-03)
 - Sandra decided coordinators may see prices. A coordinator's package (therapists app «בקשת חבילה») is priced at the catalog on arrival — `priced` / «מוכנה לשליחה», approved by `catalog`, not paid. Only Solo (a price range) still waits for Vered. Vered can still «התאמת סכום» until it is sent.
 - Catalog and request feeds carry the prices (additive fields; the deployed therapists app ignores them until updated).
