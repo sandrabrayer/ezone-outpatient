@@ -138,7 +138,15 @@
 // v51 (2026-12-02, partial payment with an agreed balance date): app.js, my-day.js, index.html and style.css
 //   (CHANGELOG-partial-payment-balance.md). Bumped from v50, which production serves (read from the live
 //   /sw.js on 2026-12-02, commit e052a9a).
-var CACHE = 'ezone-outpatient-v51';
+// v52 (2026-12-03, collections held by אורן and ורד): app.js (CHANGELOG-collections-both-owners.md).
+//   Bumped from v51, which production serves (read from the live /sw.js on 2026-12-03, commit 8955cc4).
+// v53 (2026-12-04, «מעקב פסיכיאטרי לפי צורך»): app.js — the one-click per-session choice for
+//   psychiatric-follow-up-only patients (CHANGELOG-psychiatric-as-needed.md). Bumped from v52, which
+//   production serves (read from the live /sw.js on 2026-12-04, commit 88be913).
+// v54 (2026-12-04, money credits for active patients + hospitalization credits from the Dashboard):
+//   app.js, credits-ledger.js, index.html, style.css (CHANGELOG-active-patient-credit.md). Bumped from v53,
+//   which production serves (read from the live /sw.js on 2026-12-04, commit be05c04).
+var CACHE = 'ezone-outpatient-v54';
 var SHELL = [
   './',
   './index.html',

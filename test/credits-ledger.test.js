@@ -87,15 +87,16 @@ test('Code.gs defines the credits ledger write path', () => {
   assert.ok(/function _ensureCreditsSheet\(/.test(GS), '_ensureCreditsSheet missing');
 });
 
-test('CREDIT_COLUMNS is the pinned 21-column contract, clientId single-keyed', () => {
+test('CREDIT_COLUMNS is the pinned 23-column contract (21 + two APPENDED 2026-12-03), clientId single-keyed', () => {
   const cols = parseArrayLiteral('CREDIT_COLUMNS');
   assert.deepEqual(cols, [
     'id', 'clientId', 'clientName', 'creditType', 'allocationMonth',
     'calculatedAmount', 'amount', 'overrideReason', 'reason', 'approvedBy',
     'decidedDate', 'payoutDate', 'status', 'paidDate', 'method', 'notes',
-    'basis', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'
+    'basis', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy',
+    'settlement', 'appliedPaymentId' // CHANGELOG-active-patient-credit.md — after every earlier column
   ]);
-  assert.equal(cols.length, 21);
+  assert.equal(cols.length, 23);
   // The Dashboard's dual identity columns collapsed to ONE real key here.
   assert.ok(!cols.includes('patientId'), 'patientId must not survive the port');
   assert.ok(!cols.includes('patientKey'), 'patientKey must not survive the port');
@@ -117,10 +118,11 @@ test('editable columns are the only mutable ones; the computed figure is not', (
   const editable = parseArrayLiteral('CREDIT_EDITABLE_COLUMNS');
   assert.deepEqual(editable, [
     'amount', 'overrideReason', 'approvedBy', 'decidedDate', 'status',
-    'paidDate', 'method', 'notes'
+    'paidDate', 'method', 'notes',
+    'settlement' // 2026-12-03: while pending only (enforced in _upsertCredit)
   ]);
   ['calculatedAmount', 'reason', 'basis', 'clientId', 'creditType',
-    'allocationMonth', 'createdAt', 'createdBy', 'payoutDate'].forEach((col) => {
+    'allocationMonth', 'createdAt', 'createdBy', 'payoutDate', 'appliedPaymentId'].forEach((col) => {
     assert.ok(!editable.includes(col), col + ' must stay immutable on edit');
   });
 });

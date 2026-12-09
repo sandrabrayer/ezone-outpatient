@@ -94,7 +94,7 @@ test('the names that are switched on are untouched — an old cookie and a fresh
   for (const [name, pin, scope] of [['ורד', '424242', 'full'], ['אורן', '515151', 'full'], ['אורטל', '737373', 'controller']]) {
     const me = await request('GET', '/api/me', null, oldCookie(name));
     assert.equal(me.status, 200, name);
-    assert.deepEqual(me.json, { ok: true, user: name, moneyScope: scope, collectionsOwner: 'אורן' });
+    assert.deepEqual(me.json, { ok: true, user: name, moneyScope: scope, collectionsOwner: 'אורן', collectionsOwners: ['אורן', 'ורד'] });
     const login = await tryLogin(name, pin);
     assert.equal(login.status, 200, name + ' login');
     assert.ok((login.headers['set-cookie'] || [])[0], name + ' gets a cookie');

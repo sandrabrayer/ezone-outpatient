@@ -727,6 +727,37 @@
     <!-- Credits / refunds ledger (money only). Opens after a discharge saves,
          and from the מטופלים לא פעילים tab for an already-discharged patient.
          One line per credit decision; a ZERO is still a recorded decision. -->
+    <!-- «זיכוי» for an ACTIVE patient (2026-12-03, CHANGELOG-active-patient-credit.md) -->
+    <div id="activeCreditModal" class="modal" hidden>
+      <div class="modal-card">
+        <div class="modal-title">זיכוי למטופל/ת</div>
+        <div class="modal-sub" id="activeCreditClient"></div>
+        <p id="activeCreditLoadWarning" class="credit-warning" hidden></p>
+        <div id="activeCreditList" class="active-credit-list"></div>
+        <form id="activeCreditForm" class="form-grid" novalidate>
+          <label class="wide">סיבת הזיכוי
+            <select name="creditType" required>
+              <option value="">בחרו…</option>
+              <option value="sessions_not_held">מפגשים שלא התקיימו</option>
+              <option value="discount">הנחה</option>
+              <option value="other">אחר</option>
+            </select>
+          </label>
+          <label>סכום (₪)<input name="amount" type="number" min="1" step="1" required /></label>
+          <fieldset class="wide active-credit-settlement">
+            <legend>איך יינתן הזיכוי</legend>
+            <label><input type="radio" name="settlement" value="deduct" checked /> קיזוז מהתשלום הבא</label>
+            <label><input type="radio" name="settlement" value="payout" /> החזר כספי ב-15 לחודש</label>
+          </fieldset>
+          <label class="wide">פירוט (חובה ב«אחר»)<input name="reason" type="text" maxlength="300" /></label>
+          <p id="activeCreditError" class="crm-err wide" role="alert" hidden></p>
+          <div class="form-actions wide">
+            <button type="button" class="btn btn-ghost" data-close>סגירה</button>
+            <button type="submit" class="btn btn-primary" id="activeCreditSave">רישום זיכוי</button>
+          </div>
+        </form>
+      </div>
+    </div>
     <div id="creditsModal" class="modal" hidden>
       <div class="modal-card credits-modal">
         <div class="modal-title">זיכויים והחזרים</div>
@@ -1075,6 +1106,11 @@
         </div>
         <form id="renewForm" class="form-grid">
           <label class="wide">סכום חודשי (₪)<input name="renewAmount" type="number" min="0" step="1" required /></label>
+          <!-- An open credit to deduct (2026-12-03, CHANGELOG-active-patient-credit.md): taken off THIS payment
+               when ticked — the patient pays the monthly sum minus the credit; the credit closes in the same save. -->
+          <div id="renewCredit" class="renew-credit wide" hidden>
+            <label><input type="checkbox" id="renewCreditUse" checked /> <span id="renewCreditText"></span></label>
+          </div>
           <label class="wide">תאריך תשלום<input name="renewDate" type="date" /></label>
           <label class="wide">מה התשלום מכסה?
             <select name="renewCoverageIntent">
