@@ -5,6 +5,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Packages: ready to charge on arrival, prices visible, one source of truth — DRAFT (2026-12-03)
+- Sandra decided coordinators may see prices. A coordinator's package (therapists app «בקשת חבילה») is priced at the catalog on arrival — `priced` / «מוכנה לשליחה», approved by `catalog`, not paid. Only Solo (a price range) still waits for Vered. Vered can still «התאמת סכום» until it is sent.
+- Catalog and request feeds carry the prices (additive fields; the deployed therapists app ignores them until updated).
+- No duplicates in either direction: a coordinator request for a patient + package with an open offer joins it (`linkedRequests`, appended column); a second OUT offer for the same is refused (`duplicate_open_offer`). SW v56. See CHANGELOG-package-ready-to-charge.md.
+
 ### «חידוש ותשלום» accepts a late payment for an explicit period — DRAFT (2026-12-03)
 - Reported 03/12/2026: paid 03/12 for «תקופת כיסוי מפורשת» 25/11–25/12 → «תאריך תשלום לא תקין», nothing saved. Browser and source both refused any explicit period that started before the payment date.
 - Now a payment date before, inside or after the period is valid. Refused only — each with a message saying what to fix: missing / impossible / future payment date, missing or invalid period, a change to the period the cycle's row already records, and (new) an overlap with an already-paid monthly period (`renewal_coverage_overlap`).

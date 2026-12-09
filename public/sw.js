@@ -150,7 +150,9 @@
 //   period or an overlap with a paid period): app.js, credits-ledger.js, style.css
 //   (CHANGELOG-late-payment-coverage.md). Bumped from v54, which production serves (read from the live
 //   /sw.js on 2026-12-09, commit 8bc5bfd).
-var CACHE = 'ezone-outpatient-v55';
+// v56 (2026-12-09, packages ready to charge + one source of truth): package-pricing.js (catalog-priced chip +
+//   adjust, duplicate_open_offer message; CHANGELOG-package-ready-to-charge.md). Bumped from v55 (#211).
+var CACHE = 'ezone-outpatient-v56';
 var SHELL = [
   './',
   './index.html',

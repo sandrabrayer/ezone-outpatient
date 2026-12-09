@@ -1,3 +1,12 @@
+# Outpatient — packages ready to charge, prices visible, one source of truth, 2026-12-03 (DRAFT)
+
+Sandra decided coordinators may see prices. `createPackageRequest` now prices a coordinator's package at the
+catalog on arrival (`priced`, `approvedBy = 'catalog'`, not paid; Solo range stays `pending`). Catalog/submit/status
+feeds add price fields (additive — deployed therapists allowlist ignores them). Open offer for the same patient +
+single package/months is joined (`PackageRequests.linkedRequests`, APPENDED) or, from OUT, refused
+`duplicate_open_offer`. Therapists app needs a follow-up to SHOW prices / follow linked ids (described in
+`CHANGELOG-package-ready-to-charge.md`, not changed). SW v56. Release: Node, then Apps Script.
+
 # Outpatient — «חידוש ותשלום» accepts a late payment for an explicit period, 2026-12-03 (DRAFT)
 
 Reported 03/12/2026: paid 03/12 for an explicit period 25/11–25/12 → «תאריך תשלום לא תקין», nothing

@@ -7,7 +7,23 @@ side is implemented in **ezone-therapists #105** (draft; routes in `server.js` +
 confirmations and Sandra's final approval remain (`docs/package-release-checklist.md`). Where the shipped behaviour goes beyond
 the original contract below, a **"Shipped:"** note says so.
 
-## 0. Principles
+## v2 — 2026-12-03: prices visible, ready to charge, one source of truth (supersedes the "no price" rules below)
+
+Sandra decided on 03/12/2026 that the coordinators **may see prices**. OUT now (`CHANGELOG-package-ready-to-charge.md`):
+
+* `getPackageCatalogPublic` items add `priceAgorot`, `monthlyPriceAgorot`, `priceMinAgorot`, `priceMaxAgorot`
+  (integer agorot or `null`) and `vatIncluded: true`.
+* `createPackageRequest` prices the request at the catalog on arrival: `status: 'priced'` (ready to charge, NOT paid)
+  and `totalAgorot` in the reply. A range row (Solo) stays `pending` with `totalAgorot: null`.
+* An OPEN offer for the same patient + the same single package/months (entered in either app) is **joined**, not
+  duplicated: the reply is `{ requestId: <the existing offer>, duplicate: true, linked: true, status, totalAgorot }`.
+  Follow the returned `requestId`. A retry with the same id + payload is idempotent; another payload → `request_id_conflict`.
+* `getPackageRequestStatus` items add `totalAgorot` and `createdFrom` (`manager` | `outpatient`), and include the
+  offers this requester joined; `requestId=` also accepts the requester's own joined id.
+* Inputs are unchanged: a browser / request body may still never SEND a price (the forbidden-field rule stays).
+* All fields are additive; the deployed therapists allowlist ignores them until it is updated.
+
+## 0. Principles (v1 — the price rules here are superseded by v2 above)
 
 * Only **Oren** and **Shahar** may use the feature. Their identity comes from the
   **signed therapists session** (server side). A name typed in the browser, a
