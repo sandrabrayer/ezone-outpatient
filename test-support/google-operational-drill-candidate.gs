@@ -13,7 +13,7 @@ function op03Drill_(phase) {
       ScriptApp.getScriptId() !== expectedScriptId) throw new Error('Wrong isolated script project');
   // A bound project can be an application. This drill requires a standalone one.
   if (SpreadsheetApp.getActiveSpreadsheet()) throw new Error('Standalone test project required');
-  var metadata = {"sourceCodeSHA256":"88af16b98aff623959669da769dfe9b04a39a3aca33b058e539f9d5f261ef661","helperSHA256":"64ec6f158de392c30a9639e16dcc53a63c30c08b576480eb50f0e95d05fbe6ed","drillDefinitionSHA256":"96daa306f15784b3a25988646a123f609563136daf4690aae43f090c46fbb864","helpers":["ACTIVITY_HEADERS","ACTIVITY_SHEET","AUDIT_LOG_HEADERS","AUDIT_LOG_SHEET","BILLING_PRICES","CARE_ASSIGNEES_OK","CHARGES_HEADERS","CLIENTS_DATA_VERSION_PROP","CLIENTS_HEADERS","CLIENTS_REMOVED_HEADERS","CLINICAL_TO_BILLING","CONTACT_CHANNELS","CONTACT_DIRECTIONS","CONTACT_DIRECTION_HE","CONTACT_NO_FOLLOW_UP_OUTCOME","CONTACT_NO_FOLLOW_UP_TEXT","CONTACT_OUTCOMES","CONTACT_OUTCOME_HE","CONTINUATION_HEADERS","CONTINUATION_SHEET","COVERAGE_MAX_DAYS","CREDIT_COLUMNS","CREDIT_GRANTING_OUTCOMES","CRM_ID_RE","CRM_TEXT_COLUMNS","DAY_CENTER_BILLING","DAY_CENTER_MONTHLY_BY_FREQ","EXTRA_SESSION_HEADERS","FINANCIAL_OP_HEADERS","FINANCIAL_OP_STATES","GLOBAL_RATE_WORD","GROUP_BILLING","INTEGRITY_APPROVED_MANUAL_POLICY_SHA256","INTEGRITY_DATA_SNAPSHOT_RE","INTEGRITY_SNAPSHOT_PREFIX","LEADS_HEADERS","ONE_TIME_MAX_OPLOG","ONE_TIME_OUTCOME_STATUS","ONE_TIME_SESSIONS_SHEET","ONE_TIME_SESSION_HEADERS","ONE_TIME_TEXT_COLUMNS","PACKAGE_CATALOG_HEADERS","PACKAGE_REQUEST_HEADERS","PACKAGE_TEXT_COLUMNS","PACKAGE_UUID_RE","PAYMENTS_HEADERS","PAYMENT_TEXT_COLUMNS","PAY_MODEL_RATE_MISSING","PHONE_COLUMNS","PREFERRED_HOUSES","PREFERRED_HOUSE_MAX_LEN","PSYCHIATRIST_RATES","REMOVED_LEADS_HEADERS","REPAIR_PLAN_HEADERS","REPAIR_PLAN_SHEET","SESSION_LOG_HEADERS","SESSION_OUTCOME_OP_HEADERS","SESSION_OUTCOME_OP_SHEET","SESSION_OUTCOME_ROW_STAMP_KEYS","SESSION_STATUS_BY_OUTCOME","SESSION_UNITS","SETTINGS_HEADERS","STAMP_COLUMNS","STOP_ALERTS_HEADERS","STOP_ALERTS_SHEET","STOP_FLAGS_HEADERS","TASKS_HEADERS","TASKS_SHEET","TASK_KINDS","TASK_SOURCES","THERAPIST_FLAT_RATES","THERAPIST_NAME_ALIASES","THERAPIST_RATES_HEADERS","THERAPIST_RATES_SHEET","_activityAppend","_activityEvent","_applyExtraCharge","_applyRenewal","_asISODate","_billingPrice","_bumpDataVersion","_canonicalTherapistName","_clampDayIso","_clinicalToBilling","_computeSessionPay","_computeSessionValue","_coverageDateISO","_coveragePeriodError","_crmActor","_crmAssignee","_crmIso","_crmNo","_crmNow","_crmOps","_crmSubmissionId","_crmText","_crmTime","_crmToday","_ensurePaymentsSheet","_ensureSheet","_extraAppend","_extraIntent","_extraIntentV1Error","_extraObservationMatches","_extraReadback","_extraRows","_extraSame","_finActive","_finAddMonth","_finClient","_finCyclePaymentId","_finDayAfter","_finDue","_finGuard","_finGuardRewrite","_finIntent","_finIntentError","_finIntentWithoutPrior","_finJournal","_finLegacyPaidDateCoverage","_finNext","_finPaidDateCoverage","_finPaymentOwner","_finPayments","_finPinPrior","_finPriorMismatch","_finRow","_finSnapshot","_finSummary","_finWrite","_formatPhoneColumns","_happenedInMonth","_hasOwn","_integrityCaptureData","_integrityCertificateGrid","_integrityFingerprint","_integrityManualPolicyRows","_integrityOtherPrefix","_integrityRecoveryMetadata","_integritySourceSpecs","_integrityValidateCrmGrid_","_integrityValidateRestoreSet","_integrityVerifyGrid","_integrityVerifyManualPolicy","_integrityVerifyManualTarget","_integrityVerifyRecoveredWorkbook","_integrityWriteSnapshot","_isContinuationDate","_isDayCenterBilling","_isGlobalRate","_isOpsScope","_isRateMissing","_isRealCalendarDate","_isTextForcedColumn","_loadTherapistRates","_logContact","_markForwarded","_monthKey","_nextCycleDueDate","_otsFindIndex","_otsHasOp","_otsMoneyScopeOps","_otsOpLog","_otsPushOp","_otsRecordOutcome","_otsView","_otsWriteRow","_outcomeGrantsCredit","_payoutMonthOf","_pkgInt","_pkgLock","_pkgRowToCells","_pkgUnlock","_planMonthlyQuota","_preferredHouseOrNull","_priceRateMissingRows","_readAll","_readDataVersion","_recordSessionOutcome","_recoverPhone","_reportRevisionCell","_reportRevisionMs","_requestUser","_reserveRenewal","_sanitizeLeadText","_sessionReportOrder","_sessionsPerMonth","_setPreferredHouse","_soAck","_soCommitGroup","_soEventKey","_soJournalRows","_soLiveCredit","_soLiveRow","_soOpenJournal","_soPayloadStamp","_soPendingGroup","_soRecoveryHold","_soResumeOp","_soRowStamp","_soWriteLog","_ss","_stampClientRowAt","_stampRow","_taskClean","_taskMoney","_taskOut","_taskVisible","_tasksRead","_therapistAliasKey","_therapistNameOrNull","_therapistPay","_therapistPayModel","_toCredits","_toNumberOrZero","_todayISODate","_writeAll","_writeCreditsOwed","_writePreferredHouse","beginOutpatientRecovery","finishOutpatientRecovery"]};
+  var metadata = {"sourceCodeSHA256":"c431e461c6a3b402ca7ca058f5683d61f50365d3da1813f6eaaa62330f2b4986","helperSHA256":"4144c8e4ced94c9e586202c4b5ba289d681eba06489be88eecf0bad69c6af753","drillDefinitionSHA256":"d72f1ea884a5eb0b9b8df11931cff33afc80db94c8f65455696eb61e8fe6f94a","helpers":["ACTIVITY_HEADERS","ACTIVITY_SHEET","AUDIT_LOG_HEADERS","AUDIT_LOG_SHEET","BILLING_PRICES","CARE_ASSIGNEES_OK","CHARGES_HEADERS","CLIENTS_DATA_VERSION_PROP","CLIENTS_HEADERS","CLIENTS_REMOVED_HEADERS","CLINICAL_TO_BILLING","CONTACT_CHANNELS","CONTACT_DIRECTIONS","CONTACT_DIRECTION_HE","CONTACT_NO_FOLLOW_UP_OUTCOME","CONTACT_NO_FOLLOW_UP_TEXT","CONTACT_OUTCOMES","CONTACT_OUTCOME_HE","CONTINUATION_HEADERS","CONTINUATION_SHEET","COVERAGE_MAX_DAYS","CREDITS_SHEET","CREDIT_COLUMNS","CREDIT_GRANTING_OUTCOMES","CREDIT_OFFSET_METHOD","CREDIT_TEXT_COLUMNS","CRM_ID_RE","CRM_TEXT_COLUMNS","DAY_CENTER_BILLING","DAY_CENTER_MONTHLY_BY_FREQ","EXTRA_SESSION_HEADERS","FINANCIAL_OP_HEADERS","FINANCIAL_OP_STATES","FIN_STORED_PAYMENT_MIN_COLS","GLOBAL_RATE_WORD","GROUP_BILLING","INTEGRITY_APPROVED_MANUAL_POLICY_SHA256","INTEGRITY_DATA_SNAPSHOT_RE","INTEGRITY_SNAPSHOT_PREFIX","LEADS_HEADERS","ONE_TIME_MAX_OPLOG","ONE_TIME_OUTCOME_STATUS","ONE_TIME_SESSIONS_SHEET","ONE_TIME_SESSION_HEADERS","ONE_TIME_TEXT_COLUMNS","PACKAGE_CATALOG_HEADERS","PACKAGE_REQUEST_HEADERS","PACKAGE_TEXT_COLUMNS","PACKAGE_UUID_RE","PAYMENTS_HEADERS","PAYMENT_TEXT_COLUMNS","PAY_MODEL_RATE_MISSING","PHONE_COLUMNS","PREFERRED_HOUSES","PREFERRED_HOUSE_MAX_LEN","PSYCHIATRIST_RATES","REMOVED_LEADS_HEADERS","REPAIR_PLAN_HEADERS","REPAIR_PLAN_SHEET","SESSION_LOG_HEADERS","SESSION_OUTCOME_OP_HEADERS","SESSION_OUTCOME_OP_SHEET","SESSION_OUTCOME_ROW_STAMP_KEYS","SESSION_STATUS_BY_OUTCOME","SESSION_UNITS","SETTINGS_HEADERS","STAMP_COLUMNS","STOP_ALERTS_HEADERS","STOP_ALERTS_SHEET","STOP_FLAGS_HEADERS","TASKS_HEADERS","TASKS_SHEET","TASK_KINDS","TASK_SOURCES","THERAPIST_FLAT_RATES","THERAPIST_NAME_ALIASES","THERAPIST_RATES_HEADERS","THERAPIST_RATES_SHEET","_activityAppend","_activityEvent","_applyExtraCharge","_applyRenewal","_asISODate","_billingPrice","_bumpDataVersion","_canonicalTherapistName","_clampDayIso","_clinicalToBilling","_computeSessionPay","_computeSessionValue","_coverageDateISO","_coveragePeriodError","_crmActor","_crmAssignee","_crmIso","_crmNo","_crmNow","_crmOps","_crmSubmissionId","_crmText","_crmTime","_crmToday","_ensureCreditsSheet","_ensurePaymentsSheet","_ensureSheet","_extraAppend","_extraIntent","_extraIntentV1Error","_extraObservationMatches","_extraReadback","_extraRows","_extraSame","_finActive","_finAddMonth","_finApplyCreditOffset","_finCashDue","_finClient","_finCreditOffsetCheck","_finCyclePaymentId","_finDayAfter","_finDue","_finGuard","_finGuardRewrite","_finIntent","_finIntentError","_finIntentWithoutPrior","_finJournal","_finLegacyPaidDateCoverage","_finNext","_finPaidDateCoverage","_finPaymentHeaders","_finPaymentOwner","_finPayments","_finPinPrior","_finPriorMismatch","_finRow","_finSnapshot","_finSummary","_finWrite","_formatPhoneColumns","_happenedInMonth","_hasOwn","_integrityCaptureData","_integrityCertificateGrid","_integrityFingerprint","_integrityManualPolicyRows","_integrityOtherPrefix","_integrityRecoveryMetadata","_integritySourceSpecs","_integrityValidateCrmGrid_","_integrityValidateRestoreSet","_integrityVerifyGrid","_integrityVerifyManualPolicy","_integrityVerifyManualTarget","_integrityVerifyRecoveredWorkbook","_integrityWriteSnapshot","_isContinuationDate","_isDayCenterBilling","_isGlobalRate","_isOpsScope","_isRateMissing","_isRealCalendarDate","_isTextForcedColumn","_loadTherapistRates","_logContact","_markForwarded","_monthKey","_nextCycleDueDate","_otsFindIndex","_otsHasOp","_otsMoneyScopeOps","_otsOpLog","_otsPushOp","_otsRecordOutcome","_otsView","_otsWriteRow","_outcomeGrantsCredit","_payoutMonthOf","_pkgInt","_pkgLock","_pkgRowToCells","_pkgUnlock","_planMonthlyQuota","_preferredHouseOrNull","_priceRateMissingRows","_readAll","_readDataVersion","_recordSessionOutcome","_recoverPhone","_reportRevisionCell","_reportRevisionMs","_requestUser","_reserveRenewal","_sanitizeLeadText","_sessionReportOrder","_sessionsPerMonth","_setPreferredHouse","_soAck","_soCommitGroup","_soEventKey","_soJournalRows","_soLiveCredit","_soLiveRow","_soOpenJournal","_soPayloadStamp","_soPendingGroup","_soRecoveryHold","_soResumeOp","_soRowStamp","_soWriteLog","_ss","_stampClientRowAt","_stampRow","_taskClean","_taskMoney","_taskOut","_taskVisible","_tasksRead","_therapistAliasKey","_therapistNameOrNull","_therapistPay","_therapistPayModel","_toCredits","_toNumberOrZero","_todayISODate","_writeAll","_writeCreditsOwed","_writePreferredHouse","beginOutpatientRecovery","finishOutpatientRecovery","logAudit_"]};
   var fixture = {"grids":{"Leads":[["id","name","phone","serviceType","location","note","stage","sessionsPerWeek","pricePerSession","startDate","created","introDateTime","house_of_origin","not_relevant_reason","not_relevant_note","assignedTo","updatedAt","updatedBy","preferredHouse","contactName","contactPhone","contactRelation"]],"Clients":[["id","name","serviceType","location","sessionsPerWeek","pricePerSession","startDate","status","exitDate","fromLead","source","notes","billingType","billingDay","bundleSize","bundlePrice","sessionsUsed","bundlePaid","house_of_origin","responsiblePerson","serviceScope","treatmentContactPhone","payerName","payerPhone","paymentLink","phone","paymentStatus","paymentDate","nextBillingDate","creditsOwed","clinicalTreatmentType","packageChangeDate","assignedTo","paymentAmountOverrides","updatedAt","updatedBy","plannedExitDate","preferredHouse","billingMode","complementaryType","privateTherapists","patientTypeOverride"],["journal-client","בדיקת חידוש","פרטני","","{\"פרטני\":1}",600,"2026-01-31","פעיל","","","","","",31,"","","","","","","","","","","","0500000001","","2026-02-25","2026-03-28","","","","","","2026-10-20T10:00:00.000Z","","","","","","",""],["drill-session-client","בדיקת שחזור סינתטית","","","1","","","פעיל","","","","","","","","","","","","","","","","","","0500000099","","","",1,"","","","","2026-10-20T10:00:00.000Z","","","רמות השבים","","","",""]],"FinancialOps":[["id","clientId","cycleDate","paymentId","intent","state","before","after","createdAt","updatedAt","updatedBy","resolution"],["renewal-fixture-0001","journal-client","2026-02-28","pay::journal-client::base::2026-02-28","{\"opId\":\"renewal-fixture-0001\",\"clientId\":\"journal-client\",\"snapshot\":\"{\\\"headers\\\":[\\\"id\\\",\\\"name\\\",\\\"serviceType\\\",\\\"location\\\",\\\"sessionsPerWeek\\\",\\\"pricePerSession\\\",\\\"startDate\\\",\\\"status\\\",\\\"exitDate\\\",\\\"fromLead\\\",\\\"source\\\",\\\"notes\\\",\\\"billingType\\\",\\\"billingDay\\\",\\\"bundleSize\\\",\\\"bundlePrice\\\",\\\"sessionsUsed\\\",\\\"bundlePaid\\\",\\\"house_of_origin\\\",\\\"responsiblePerson\\\",\\\"serviceScope\\\",\\\"treatmentContactPhone\\\",\\\"payerName\\\",\\\"payerPhone\\\",\\\"paymentLink\\\",\\\"phone\\\",\\\"paymentStatus\\\",\\\"paymentDate\\\",\\\"nextBillingDate\\\",\\\"creditsOwed\\\",\\\"clinicalTreatmentType\\\",\\\"packageChangeDate\\\",\\\"assignedTo\\\",\\\"paymentAmountOverrides\\\",\\\"updatedAt\\\",\\\"updatedBy\\\",\\\"plannedExitDate\\\",\\\"preferredHouse\\\",\\\"billingMode\\\",\\\"complementaryType\\\",\\\"privateTherapists\\\",\\\"patientTypeOverride\\\"],\\\"values\\\":[\\\"journal-client\\\",\\\"בדיקת חידוש\\\",\\\"פרטני\\\",\\\"\\\",\\\"{\\\\\\\"פרטני\\\\\\\":1}\\\",\\\"500\\\",\\\"2026-01-31\\\",\\\"פעיל\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"31\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"0500000001\\\",\\\"\\\",\\\"2026-01-31\\\",\\\"2026-02-28\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\"]}\",\"cycleDate\":\"2026-02-28\",\"patch\":{\"pricePerSession\":\"600\",\"paymentDate\":\"2026-02-25\",\"nextBillingDate\":\"2026-03-28\"},\"payment\":{\"id\":\"pay::journal-client::base::2026-02-28\",\"clientId\":\"journal-client\",\"clientName\":\"בדיקת חידוש\",\"billingType\":\"monthly\",\"dueDate\":\"2026-02-28\",\"amountDue\":\"600\",\"amountPaid\":\"600\",\"status\":\"paid\",\"paymentDate\":\"2026-02-25\",\"method\":\"\",\"notes\":\"תשלום לבדיקה\",\"bundleSize\":\"\",\"sessionsUsed\":\"\",\"coverageStart\":\"2026-02-28\",\"coverageEnd\":\"2026-03-27\",\"balanceDueDate\":\"\"},\"coverageIntent\":\"advance\"}","acknowledged","{\"headers\":[\"id\",\"name\",\"serviceType\",\"location\",\"sessionsPerWeek\",\"pricePerSession\",\"startDate\",\"status\",\"exitDate\",\"fromLead\",\"source\",\"notes\",\"billingType\",\"billingDay\",\"bundleSize\",\"bundlePrice\",\"sessionsUsed\",\"bundlePaid\",\"house_of_origin\",\"responsiblePerson\",\"serviceScope\",\"treatmentContactPhone\",\"payerName\",\"payerPhone\",\"paymentLink\",\"phone\",\"paymentStatus\",\"paymentDate\",\"nextBillingDate\",\"creditsOwed\",\"clinicalTreatmentType\",\"packageChangeDate\",\"assignedTo\",\"paymentAmountOverrides\",\"updatedAt\",\"updatedBy\",\"plannedExitDate\",\"preferredHouse\",\"billingMode\",\"complementaryType\",\"privateTherapists\",\"patientTypeOverride\"],\"values\":[\"journal-client\",\"בדיקת חידוש\",\"פרטני\",\"\",\"{\\\"פרטני\\\":1}\",\"500\",\"2026-01-31\",\"פעיל\",\"\",\"\",\"\",\"\",\"\",\"31\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"0500000001\",\"\",\"2026-01-31\",\"2026-02-28\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"]}","{\"headers\":[\"id\",\"name\",\"serviceType\",\"location\",\"sessionsPerWeek\",\"pricePerSession\",\"startDate\",\"status\",\"exitDate\",\"fromLead\",\"source\",\"notes\",\"billingType\",\"billingDay\",\"bundleSize\",\"bundlePrice\",\"sessionsUsed\",\"bundlePaid\",\"house_of_origin\",\"responsiblePerson\",\"serviceScope\",\"treatmentContactPhone\",\"payerName\",\"payerPhone\",\"paymentLink\",\"phone\",\"paymentStatus\",\"paymentDate\",\"nextBillingDate\",\"creditsOwed\",\"clinicalTreatmentType\",\"packageChangeDate\",\"assignedTo\",\"paymentAmountOverrides\",\"updatedAt\",\"updatedBy\",\"plannedExitDate\",\"preferredHouse\",\"billingMode\",\"complementaryType\",\"privateTherapists\",\"patientTypeOverride\"],\"values\":[\"journal-client\",\"בדיקת חידוש\",\"פרטני\",\"\",\"{\\\"פרטני\\\":1}\",\"600\",\"2026-01-31\",\"פעיל\",\"\",\"\",\"\",\"\",\"\",\"31\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"0500000001\",\"\",\"2026-02-25\",\"2026-03-28\",\"\",\"\",\"\",\"\",\"\",\"2026-10-20T10:00:00.000Z\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"]}","2026-10-20T10:00:00.000Z","2026-10-20T10:00:00.000Z","","completion_seen"],["extra-fixture-operation","journal-client","2026-10-31","pay::journal-client::chg-extra-fixture-charge::once","{\"kind\":\"extra_charge\",\"version\":1,\"opId\":\"extra-fixture-operation\",\"clientId\":\"journal-client\",\"snapshot\":\"{\\\"headers\\\":[\\\"id\\\",\\\"name\\\",\\\"serviceType\\\",\\\"location\\\",\\\"sessionsPerWeek\\\",\\\"pricePerSession\\\",\\\"startDate\\\",\\\"status\\\",\\\"exitDate\\\",\\\"fromLead\\\",\\\"source\\\",\\\"notes\\\",\\\"billingType\\\",\\\"billingDay\\\",\\\"bundleSize\\\",\\\"bundlePrice\\\",\\\"sessionsUsed\\\",\\\"bundlePaid\\\",\\\"house_of_origin\\\",\\\"responsiblePerson\\\",\\\"serviceScope\\\",\\\"treatmentContactPhone\\\",\\\"payerName\\\",\\\"payerPhone\\\",\\\"paymentLink\\\",\\\"phone\\\",\\\"paymentStatus\\\",\\\"paymentDate\\\",\\\"nextBillingDate\\\",\\\"creditsOwed\\\",\\\"clinicalTreatmentType\\\",\\\"packageChangeDate\\\",\\\"assignedTo\\\",\\\"paymentAmountOverrides\\\",\\\"updatedAt\\\",\\\"updatedBy\\\",\\\"plannedExitDate\\\",\\\"preferredHouse\\\",\\\"billingMode\\\",\\\"complementaryType\\\",\\\"privateTherapists\\\",\\\"patientTypeOverride\\\"],\\\"values\\\":[\\\"journal-client\\\",\\\"בדיקת חידוש\\\",\\\"פרטני\\\",\\\"\\\",\\\"{\\\\\\\"פרטני\\\\\\\":1}\\\",\\\"500\\\",\\\"2026-01-31\\\",\\\"פעיל\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"31\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"0500000001\\\",\\\"\\\",\\\"2026-01-31\\\",\\\"2026-02-28\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\",\\\"\\\"]}\",\"cycleDate\":\"2026-10-31\",\"chargeHeaders\":[\"id\",\"clientId\",\"description\",\"amount\",\"billingType\",\"chargeDate\",\"billingDay\",\"active\",\"notes\",\"created\",\"treatmentType\",\"frequencyPerWeek\"],\"paymentHeaders\":[\"id\",\"clientId\",\"clientName\",\"billingType\",\"dueDate\",\"amountDue\",\"amountPaid\",\"status\",\"paymentDate\",\"method\",\"notes\",\"bundleSize\",\"sessionsUsed\",\"coverageStart\",\"coverageEnd\",\"balanceDueDate\"],\"charge\":{\"id\":\"extra-fixture-charge\",\"clientId\":\"journal-client\",\"description\":\"טיפול לבדיקה\",\"amount\":\"500\",\"billingType\":\"one_time\",\"chargeDate\":\"2026-09-01\",\"billingDay\":\"\",\"active\":\"true\",\"notes\":\"בדיקה בלבד\",\"created\":\"2026-10-31\",\"treatmentType\":\"פרטני CBT\",\"frequencyPerWeek\":\"\"},\"payment\":{\"id\":\"pay::journal-client::chg-extra-fixture-charge::once\",\"clientId\":\"journal-client\",\"clientName\":\"בדיקת חידוש\",\"billingType\":\"extra\",\"dueDate\":\"2026-10-31\",\"amountDue\":\"500\",\"amountPaid\":\"500\",\"status\":\"paid\",\"paymentDate\":\"2026-10-31\",\"method\":\"\",\"notes\":\"\",\"bundleSize\":\"0\",\"sessionsUsed\":\"0\",\"coverageStart\":\"2026-10-31\",\"coverageEnd\":\"2026-11-29\",\"balanceDueDate\":\"\"}}","acknowledged","{\"headers\":[\"id\",\"name\",\"serviceType\",\"location\",\"sessionsPerWeek\",\"pricePerSession\",\"startDate\",\"status\",\"exitDate\",\"fromLead\",\"source\",\"notes\",\"billingType\",\"billingDay\",\"bundleSize\",\"bundlePrice\",\"sessionsUsed\",\"bundlePaid\",\"house_of_origin\",\"responsiblePerson\",\"serviceScope\",\"treatmentContactPhone\",\"payerName\",\"payerPhone\",\"paymentLink\",\"phone\",\"paymentStatus\",\"paymentDate\",\"nextBillingDate\",\"creditsOwed\",\"clinicalTreatmentType\",\"packageChangeDate\",\"assignedTo\",\"paymentAmountOverrides\",\"updatedAt\",\"updatedBy\",\"plannedExitDate\",\"preferredHouse\",\"billingMode\",\"complementaryType\",\"privateTherapists\",\"patientTypeOverride\"],\"values\":[\"journal-client\",\"בדיקת חידוש\",\"פרטני\",\"\",\"{\\\"פרטני\\\":1}\",\"500\",\"2026-01-31\",\"פעיל\",\"\",\"\",\"\",\"\",\"\",\"31\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"0500000001\",\"\",\"2026-01-31\",\"2026-02-28\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"]}","{\"headers\":[\"id\",\"name\",\"serviceType\",\"location\",\"sessionsPerWeek\",\"pricePerSession\",\"startDate\",\"status\",\"exitDate\",\"fromLead\",\"source\",\"notes\",\"billingType\",\"billingDay\",\"bundleSize\",\"bundlePrice\",\"sessionsUsed\",\"bundlePaid\",\"house_of_origin\",\"responsiblePerson\",\"serviceScope\",\"treatmentContactPhone\",\"payerName\",\"payerPhone\",\"paymentLink\",\"phone\",\"paymentStatus\",\"paymentDate\",\"nextBillingDate\",\"creditsOwed\",\"clinicalTreatmentType\",\"packageChangeDate\",\"assignedTo\",\"paymentAmountOverrides\",\"updatedAt\",\"updatedBy\",\"plannedExitDate\",\"preferredHouse\",\"billingMode\",\"complementaryType\",\"privateTherapists\",\"patientTypeOverride\"],\"values\":[\"journal-client\",\"בדיקת חידוש\",\"פרטני\",\"\",\"{\\\"פרטני\\\":1}\",\"500\",\"2026-01-31\",\"פעיל\",\"\",\"\",\"\",\"\",\"\",\"31\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"0500000001\",\"\",\"2026-01-31\",\"2026-02-28\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"]}","2026-10-20T10:00:00.000Z","2026-10-20T10:00:00.000Z","fixture-editor","completion_seen"]],"Payments":[["id","clientId","clientName","billingType","dueDate","amountDue","amountPaid","status","paymentDate","method","notes","bundleSize","sessionsUsed","coverageStart","coverageEnd","balanceDueDate"],["pay::journal-client::base::2026-02-28","journal-client","בדיקת חידוש","monthly","2026-02-28",600,600,"paid","2026-02-25","","תשלום לבדיקה","","","2026-02-28","2026-03-27",""],["pay::journal-client::chg-extra-fixture-charge::once","journal-client","בדיקת חידוש","extra","2026-10-31",500,500,"paid","2026-10-31","","",0,0,"2026-10-31","2026-11-29",""]],"ClientCharges":[["id","clientId","description","amount","billingType","chargeDate","billingDay","active","notes","created","treatmentType","frequencyPerWeek"],["extra-fixture-charge","journal-client","טיפול לבדיקה",500,"one_time","2026-09-01","","true","בדיקה בלבד","2026-10-31","פרטני CBT",""]],"Settings":[["key","value"],["drill","synthetic-only"]],"TherapistRates":[["name","flatRate","intakeRate","followupRate"],["מעיין דלומי",777,"",""]],"SessionLog":[["sessionId","phone","patientName","clientId","therapist","clinicalTreatmentType","billingType","date","outcome","therapistPay","clientSessionValue","sessionStatus","matchStatus","recordedAt","creditStatus","forwardedToPayroll","payModel","oneTimeSessionId","reportRevision","treatmentId"],["drill-cancelled-session","0500000099","בדיקת שחזור סינתטית","drill-session-client","מעיין דלומי","פרטני CBT","פרטני CBT","2026-10-19","therapist_cancelled",0,500,"credited","matched","2026-10-20T10:00:00.000Z","credit_added","","","","",""],["drill-forwarded-session","0500000099","בדיקת שחזור סינתטית","drill-session-client","מעיין דלומי","פרטני CBT","פרטני CBT","2026-10-19","happened",777,500,"consumed","matched","2026-10-20T10:00:00.000Z","within_quota","2026-10","","","",""]],"PackageCatalog":[["id","key","version","epoch","family","tier","unit","sessions","sessionMinutes","allowedMonths","pricePerSessionAgorot","priceTotalAgorot","monthlyPriceAgorot","priceMinAgorot","priceMaxAgorot","vatBasis","vatRateBp","active","sortOrder","sourceRef","validFromIso","createdAtIso","createdBy"],["day_track_basic@v1","day_track_basic",1,1,"day_track","basic","per_month",0,0,"1","","",1500000,"","","inclusive",1800,1,10,"PDF p3: מסלול בסיסי, 3 days/week, 15,000 ₪ per month","2026-10-20T10:00:00.000Z","2026-10-20T10:00:00.000Z","ורד"],["day_track_extended@v1","day_track_extended",1,1,"day_track","extended","per_month",0,0,"1","","",1800000,"","","inclusive",1800,1,20,"PDF p3: מסלול מורחב, 5 days/week, 18,000 ₪ per month","2026-10-20T10:00:00.000Z","2026-10-20T10:00:00.000Z","ורד"],["emdr_core@v1","emdr_core",1,1,"emdr","core","per_session_pack",4,60,"",85000,"","","","","inclusive",1800,1,30,"PDF p5: EMDR Core, 4 sessions, 3,400 ₪ total, 850 ₪ per session","2026-10-20T10:00:00.000Z","2026-10-20T10:00:00.000Z","ורד"],["emdr_standard@v1","emdr_standard",1,1,"emdr","standard","per_session_pack",8,60,"",85000,"","","","","inclusive",1800,1,40,"PDF p5: EMDR Standard, 8 sessions, 6,800 ₪ total","2026-10-20T10:00:00.000Z","2026-10-20T10:00:00.000Z","ורד"],["emdr_complex@v1","emdr_complex",1,1,"emdr","complex","per_session_pack",16,60,"",85000,"","","","","inclusive",1800,1,50,"PDF p5: EMDR Complex, 16 sessions, 13,600 ₪ total","2026-10-20T10:00:00.000Z","2026-10-20T10:00:00.000Z","ורד"],["emdr_single@v1","emdr_single",1,1,"emdr","single","per_session_pack",1,60,"",85000,"","","","","inclusive",1800,1,60,"PDF p5: single EMDR session 850 ₪ (30-day conversion credit NOT modelled)","2026-10-20T10:00:00.000Z","2026-10-20T10:00:00.000Z","ורד"],["cbt_core@v1","cbt_core",1,1,"cbt","core","per_session_pack",6,50,"",50000,"","","","","inclusive",1800,1,70,"PDF p6: CBT Core, 6 sessions, 3,000 ₪ total, 500 ₪ per session","2026-10-20T10:00:00.000Z","2026-10-20T10:00:00.000Z","ורד"],["cbt_standard@v1","cbt_standard",1,1,"cbt","standard","per_session_pack",12,50,"",50000,"","","","","inclusive",1800,1,80,"PDF p6: CBT Standard, 12 sessions, 6,000 ₪ total","2026-10-20T10:00:00.000Z","2026-10-20T10:00:00.000Z","ורד"],["cbt_complex@v1","cbt_complex",1,1,"cbt","complex","per_session_pack",20,50,"",50000,"","","","","inclusive",1800,1,90,"PDF p6: CBT Complex, 20 sessions, 10,000 ₪ total","2026-10-20T10:00:00.000Z","2026-10-20T10:00:00.000Z","ורד"],["cbt_single@v1","cbt_single",1,1,"cbt","single","per_session_pack",1,50,"",50000,"","","","","inclusive",1800,1,100,"PDF p6: single CBT session 500 ₪ (30-day conversion credit NOT modelled)","2026-10-20T10:00:00.000Z","2026-10-20T10:00:00.000Z","ורד"],["emdr_cbt_combined@v1","emdr_cbt_combined",1,1,"emdr_cbt","combined","flat",12,0,"","",850000,"","","","inclusive",1800,1,110,"PDF p6: combined EMDR+CBT, 12 sessions, flat 8,500 ₪ (not 12 x a per-session rate)","2026-10-20T10:00:00.000Z","2026-10-20T10:00:00.000Z","ורד"],["continuation_monthly@v1","continuation_monthly",1,1,"continuation","monthly","per_month",4,50,"1","","",200000,"","","inclusive",1800,1,120,"PDF p7: טיפולי המשך, 4 sessions per month, 2,000 ₪ per month, month-to-month","2026-10-20T10:00:00.000Z","2026-10-20T10:00:00.000Z","ורד"],["psychiatric_consult@v1","psychiatric_consult",1,1,"psychiatric","consult","per_session_pack",1,0,"",90000,"","","","","inclusive",1800,1,130,"PDF p7: ייעוץ פסיכיאטרי 900 ₪ per meeting (distinct from the 1,100 ₪ מעקב פסיכיאטרי billing price)","2026-10-20T10:00:00.000Z","2026-10-20T10:00:00.000Z","ורד"],["psychiatric_diagnosis@v1","psychiatric_diagnosis",1,1,"psychiatric","diagnosis","flat",1,0,"","",250000,"","","","inclusive",1800,1,140,"PDF p7: אבחון פסיכיאטרי, one-time 2,500 ₪ incl. written report (distinct from the 2,300 ₪ אינטייק billing price)","2026-10-20T10:00:00.000Z","2026-10-20T10:00:00.000Z","ורד"],["solo_housing@v1","solo_housing",1,1,"solo_housing","range","per_month_range",0,0,"3","","","",800000,1000000,"inclusive",1800,1,150,"PDF p8: Solo, 8,000–10,000 ₪ per month, 3 months (extension by clinical judgment). Vered must select the monthly price","2026-10-20T10:00:00.000Z","2026-10-20T10:00:00.000Z","ורד"],["psychiatric_followup@v1","psychiatric_followup",1,1,"psychiatric","followup","per_session_pack",1,0,"",110000,"","","","","inclusive",1800,1,160,"Owner decision 2026-11-16: מעקב פסיכיאטרי 1,100 ₪ per meeting (the billing price; not in the PDF)","2026-10-20T10:00:00.000Z","2026-10-20T10:00:00.000Z","ורד"],["psychiatric_intake@v1","psychiatric_intake",1,1,"psychiatric","intake","flat",1,0,"","",230000,"","","","inclusive",1800,1,170,"Owner decision 2026-11-16: אינטייק פסיכיאטרי, one-time 2,300 ₪ (the billing price; not in the PDF)","2026-10-20T10:00:00.000Z","2026-10-20T10:00:00.000Z","ורד"]],"PackageRequests":[["id","payloadHash","status","revision","requesterKey","patientName","patientPhone","packageKey","months","catalogRowId","catalogEpoch","selectedMonthlyAgorot","quoteSnapshot","adjustedTotalAgorot","adjustReason","adjustLog","approvedTotalAgorot","approvedSnapshot","approvedAtIso","approvedBy","attachedType","attachedId","attachedAtIso","attachedBy","opLog","createdAtIso","updatedAt","updatedBy","items","validUntil","assignee","notes","followUpDate","sentAtIso","sentTo","decisionAtIso","createdFrom","linkedRequests"],["11111111-2222-4333-8444-555555555555","8b679c3660133133c7070c6a24a55f5bcc699d64a3668dcbeca61b25c46de388","priced",1,"oren","בדיקת שחזור סינתטית","0500000099","emdr_core",0,"emdr_core@v1",1,"","{\"rowId\":\"emdr_core@v1\",\"key\":\"emdr_core\",\"version\":1,\"epoch\":1,\"family\":\"emdr\",\"tier\":\"core\",\"unit\":\"per_session_pack\",\"sessions\":4,\"months\":0,\"monthlyAgorot\":null,\"commitmentMonths\":null,\"grossAgorot\":340000,\"netAgorot\":288136,\"vatAgorot\":51864,\"vatBasis\":\"inclusive\",\"vatRateBp\":1800,\"needsSelection\":false,\"computedAtIso\":\"2026-10-20T10:00:00.000Z\"}","","","[]",340000,"{\"rowId\":\"emdr_core@v1\",\"key\":\"emdr_core\",\"version\":1,\"epoch\":1,\"family\":\"emdr\",\"tier\":\"core\",\"unit\":\"per_session_pack\",\"sessions\":4,\"months\":0,\"monthlyAgorot\":null,\"commitmentMonths\":null,\"grossAgorot\":340000,\"netAgorot\":288136,\"vatAgorot\":51864,\"vatBasis\":\"inclusive\",\"vatRateBp\":1800,\"needsSelection\":false,\"computedAtIso\":\"2026-10-20T10:00:00.000Z\",\"adjusted\":false,\"pricedBy\":\"catalog\",\"finalGrossAgorot\":340000,\"finalNetAgorot\":288136,\"finalVatAgorot\":51864,\"approvedAtIso\":\"2026-10-20T10:00:00.000Z\"}","2026-10-20T10:00:00.000Z","catalog","","","","","[]","2026-10-20T10:00:00.000Z","2026-10-20T10:00:00.000Z","oren","","","","","","","","","manager",""]],"Tasks":[["id","kind","leadId","clientId","title","reason","assignee","dueDate","dueTime","status","source","createdAt","createdBy","updatedAt","updatedBy","doneAt","doneBy","outcome","deferredFrom","contactEventId","submissionId","money"],["task-drill-contact-next","call","","drill-session-client","שיחה חוזרת","לא היה מענה","דנה","2026-10-25","","open","contact","2026-10-20T10:00:00.000Z","ורד","2026-10-20T10:00:00.000Z","ורד","","","","","","drill-contact-next",""]],"Activity":[["eventId","occurredAt","recordedAt","kind","source","actorName","leadId","clientId","summary","detailsJson","nextAction","nextDate"],["contact:drill-contact","2026-10-20T10:00:00.000Z","2026-10-20T10:00:00.000Z","contact_logged","manual","ורד","","drill-session-client","לא היה מענה · Synthetic recovery contact","{\"direction\":\"note\",\"reason\":\"\",\"channel\":\"phone\",\"withWhom\":\"\",\"outcome\":\"no_answer\",\"summary\":\"Synthetic recovery contact\",\"taskId\":\"\",\"nextTaskId\":\"task-drill-contact-next\",\"noNext\":\"\",\"money\":false}","שיחה חוזרת","2026-10-25"]],"AuditLog":[["timestamp","action","fn","rowKey","name","details","literal","leadingZero","flag","amount","instant"],["2026-10-20","drill","fixture","synthetic","synthetic","not production","=1+1","000123",true,777.25,{"drillDate":"2026-10-20T10:11:12.000Z"}]]},"event":{"sessionId":"drill-cancelled-session","phone":"0500000099","patientName":"בדיקת שחזור סינתטית","therapist":"מעיין דלומי","clinicalTreatmentType":"פרטני CBT","date":"2026-10-19","outcome":"therapist_cancelled","secret":"synthetic-drill-session-secret-not-a-credential"},"paidEvent":{"sessionId":"drill-forwarded-session","phone":"0500000099","patientName":"בדיקת שחזור סינתטית","therapist":"מעיין דלומי","clinicalTreatmentType":"פרטני CBT","date":"2026-10-19","outcome":"happened","secret":"synthetic-drill-session-secret-not-a-credential"},"preferredHouse":"רמות השבים","renewalId":"renewal-fixture-0001","extraId":"extra-fixture-operation","crmContact":{"action":"logContact","user":"ורד","moneyScope":"full","submissionId":"drill-contact","contact":{"clientId":"drill-session-client","outcome":"no_answer","summary":"Synthetic recovery contact"},"next":{"dueDate":"2026-10-25","assignee":"דנה"}},"expectedSources":["Clients","Leads","לידים שהוסרו","Clients-removed","Payments","ClientCharges","Credits","FinancialOps","SessionLog","SessionOutcomeOps","OneTimeSessions","TherapistRates","Settings","StopFlags","ExtraSessionRequests","מסלול המשך","התראות עצירת טיפול","AuditLog","RepairPlan","PackageCatalog","PackageRequests","Tasks","Activity","__RecoveryMetadata"]};
   var phaseStartedAt = Date.now();
   var nativeSheets = SpreadsheetApp, nativeProps = PropertiesService.getScriptProperties();
@@ -136,9 +136,15 @@ var CONTINUATION_SHEET = "מסלול המשך";
 
 var COVERAGE_MAX_DAYS = 366;
 
-var CREDIT_COLUMNS = ["id","clientId","clientName","creditType","allocationMonth","calculatedAmount","amount","overrideReason","reason","approvedBy","decidedDate","payoutDate","status","paidDate","method","notes","basis","createdAt","createdBy","updatedAt","updatedBy"];
+var CREDITS_SHEET = "Credits";
+
+var CREDIT_COLUMNS = ["id","clientId","clientName","creditType","allocationMonth","calculatedAmount","amount","overrideReason","reason","approvedBy","decidedDate","payoutDate","status","paidDate","method","notes","basis","createdAt","createdBy","updatedAt","updatedBy","settlement","appliedPaymentId"];
 
 var CREDIT_GRANTING_OUTCOMES = {"therapist_cancelled":true,"patient_cancelled_notice":true};
+
+var CREDIT_OFFSET_METHOD = "קיזוז מתשלום";
+
+var CREDIT_TEXT_COLUMNS = ["allocationMonth","decidedDate","payoutDate","paidDate","createdAt","updatedAt"];
 
 var CRM_ID_RE = /^[A-Za-z0-9_:-]{1,120}$/;
 
@@ -153,6 +159,8 @@ var EXTRA_SESSION_HEADERS = ["id","phone","patientName","treatmentType","therapi
 var FINANCIAL_OP_HEADERS = ["id","clientId","cycleDate","paymentId","intent","state","before","after","createdAt","updatedAt","updatedBy","resolution"];
 
 var FINANCIAL_OP_STATES = ["prepared","client_writing","client_done","payment_writing","done","acknowledged","cancelled","review","reviewed","charge_writing","charge_done"];
+
+var FIN_STORED_PAYMENT_MIN_COLS = 15;
 
 var GLOBAL_RATE_WORD = "גלובלי";
 
@@ -361,7 +369,7 @@ function _applyRenewal(payload) {
       var paymentValues = PAYMENTS_HEADERS.map(function (h, i) {
         if (numericPayment.indexOf(h) >= 0) return p[h] === '' ? '' : Number(p[h]);
         sh.getRange(row, i + 1).setNumberFormat('@');
-        return p[h];
+        return p[h] == null ? '' : p[h];  // a stored intent may predate an appended column
       });
       sh.getRange(row, 1, 1, PAYMENTS_HEADERS.length).setValues([paymentValues]);
       payments = _finPayments(op.paymentId, op.clientId, op.cycleDate, !!storedIntent.coverageIntent);
@@ -369,6 +377,8 @@ function _applyRenewal(payload) {
     if (payments.length !== 1 || JSON.stringify(_finRow(payments[0], PAYMENTS_HEADERS)) !== JSON.stringify(_finRow(p, PAYMENTS_HEADERS))) {
       return review('payment_write_uncertain_or_changed');
     }
+    // the deduct credit this renewal took (2026-12-03): closed in the same locked step; idempotent on replay
+    if (storedIntent.creditOffset && _finApplyCreditOffset(storedIntent, p, user)) return review('credit_offset_changed');
     if (op.state !== 'done') _finWrite(journal, op, 'done', user);
     return { ok: true, operation: _finSummary(op) };
   } finally { lock.releaseLock(); }
@@ -514,6 +524,18 @@ function _crmText(v, max) { return _sanitizeLeadText(v, max); }
 function _crmTime(v) { var t = String(v == null ? '' : v).trim(); return t === '' || /^\d{2}:\d{2}$/.test(t) ? t : null; }
 
 function _crmToday() { return Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Asia/Jerusalem', 'yyyy-MM-dd'); }
+
+function _ensureCreditsSheet() {
+  var sh = _ensureSheet(CREDITS_SHEET, CREDIT_COLUMNS);
+  var maxRows = sh.getMaxRows();
+  if (maxRows >= 2) {
+    for (var i = 0; i < CREDIT_TEXT_COLUMNS.length; i++) {
+      var c = CREDIT_COLUMNS.indexOf(CREDIT_TEXT_COLUMNS[i]);
+      if (c >= 0) sh.getRange(2, c + 1, maxRows - 1, 1).setNumberFormat('@');
+    }
+  }
+  return sh;
+}
 
 function _ensurePaymentsSheet() {
   var sh = _ensureSheet('Payments', PAYMENTS_HEADERS);
@@ -665,6 +687,42 @@ function _finAddMonth(date) {
   return _clampDayIso(y, m, p[2]);
 }
 
+function _finApplyCreditOffset(intent, p, user) {
+  var co = intent.creditOffset;
+  if (!co) return '';
+  var bad = _finCreditOffsetCheck(intent, p.id);
+  if (bad) return bad;
+  var sh = _ensureCreditsSheet(), last = sh.getLastRow();
+  var vals = last > 1 ? sh.getRange(2, 1, last - 1, CREDIT_COLUMNS.length).getValues() : [];
+  var idIdx = CREDIT_COLUMNS.indexOf('id'), row = 0;
+  for (var i = 0; i < vals.length; i++) if (String(vals[i][idIdx]) === co.id) { row = i + 2; break; }
+  if (!row) return 'renewal_credit_changed';
+  var rec = {};
+  CREDIT_COLUMNS.forEach(function (h, k) { rec[h] = vals[row - 2][k]; });
+  if (String(rec.appliedPaymentId || '') === p.id) return '';
+  var note = 'קוזז מתשלום ' + p.paymentDate + ' (' + p.id + ')';
+  rec.status = 'paid'; rec.paidDate = p.paymentDate; rec.method = CREDIT_OFFSET_METHOD; rec.appliedPaymentId = p.id;
+  rec.notes = (String(rec.notes || '') ? String(rec.notes) + ' · ' : '') + note;
+  rec.notes = rec.notes.slice(0, 500);
+  rec.updatedAt = new Date().toISOString(); rec.updatedBy = String(user == null ? '' : user);
+  for (var t = 0; t < CREDIT_TEXT_COLUMNS.length; t++) {
+    var tc = CREDIT_COLUMNS.indexOf(CREDIT_TEXT_COLUMNS[t]);
+    if (tc >= 0) sh.getRange(row, tc + 1, 1, 1).setNumberFormat('@');
+  }
+  sh.getRange(row, 1, 1, CREDIT_COLUMNS.length).setValues([CREDIT_COLUMNS.map(function (h) { return rec[h] == null ? '' : rec[h]; })]);
+  logAudit_('credit_offset_applied', '_applyRenewal', intent.clientId, String(rec.clientName || ''),
+    { id: co.id, amount: Number(co.amount), paymentId: p.id, updatedBy: rec.updatedBy });
+  return '';
+}
+
+function _finCashDue(intent) {
+  var price = Number(intent.patch.pricePerSession);
+  if (!intent.creditOffset) return intent.patch.pricePerSession;
+  var off = Number(intent.creditOffset.amount);
+  if (!isFinite(off) || off <= 0 || String(off) !== intent.creditOffset.amount || !intent.creditOffset.id || off > price) return '__invalid__';
+  return String(Math.round((price - off) * 100) / 100);
+}
+
 function _finClient(id) {
   var sh = _ss().getSheetByName('Clients');
   if (!sh) throw new Error('client_not_found');
@@ -678,6 +736,21 @@ function _finClient(id) {
   });
   if (hits.length !== 1) throw new Error(hits.length ? 'duplicate_client' : 'client_not_found');
   return hits[0];
+}
+
+function _finCreditOffsetCheck(intent, paymentId) {
+  var co = intent.creditOffset;
+  if (!co) return '';
+  var sh = _ss().getSheetByName(CREDITS_SHEET);
+  var rows = sh ? _readAll(sh, CREDIT_COLUMNS) : [];
+  var hit = rows.filter(function (r) { return String(r.id) === co.id; });
+  if (hit.length !== 1) return 'renewal_credit_changed';
+  var r = hit[0];
+  if (String(r.clientId) !== intent.clientId || (String(r.settlement || '') || 'payout') !== 'deduct' ||
+      Number(r.amount) !== Number(co.amount)) return 'renewal_credit_changed';
+  var applied = String(r.appliedPaymentId == null ? '' : r.appliedPaymentId);
+  if (applied) return applied === paymentId ? '' : 'renewal_credit_changed';
+  return String(r.status || 'pending') === 'pending' ? '' : 'renewal_credit_changed';
 }
 
 function _finCyclePaymentId(clientId, cycle) { return 'pay::' + clientId + '::base::' + cycle; }
@@ -718,12 +791,13 @@ function _finGuardRewrite(sh, headers, rows) {
   });
 }
 
-function _finIntent(payload) {
+function _finIntent(payload, stored) {
   var p = payload.payment || {}, patch = payload.patch || {}, out = {};
   var fields = ['pricePerSession', 'paymentDate', 'nextBillingDate', 'sessionsPerWeek', 'packageChangeDate'];
   fields.forEach(function (k) { if (_hasOwn(patch, k)) out[k] = String(patch[k] == null ? '' : patch[k]); });
   if (Object.keys(patch).some(function (k) { return fields.indexOf(k) < 0; })) throw new Error('invalid_renewal_patch');
-  var payment = {}; PAYMENTS_HEADERS.forEach(function (h) { payment[h] = String(p[h] == null ? '' : p[h]); });
+  var paymentHeaders = _finPaymentHeaders(p, stored);
+  var payment = {}; paymentHeaders.forEach(function (h) { payment[h] = String(p[h] == null ? '' : p[h]); });
   var intent = { opId: String(payload.opId || ''), clientId: String(payload.clientId || ''),
     snapshot: String(payload.snapshot || ''), cycleDate: String(payload.cycleDate || ''), patch: out, payment: payment };
   if (_hasOwn(payload, 'coverageIntent')) {
@@ -737,6 +811,13 @@ function _finIntent(payload) {
     if (payload.advanceConfirmed !== true) throw new Error('invalid_renewal_advance_confirmation');
     intent.advanceConfirmed = true;
   }
+  // A deduct credit taken off THIS renewal (2026-12-03, CHANGELOG-active-patient-credit.md): the patient
+  // pays the monthly sum minus the credit. Absent on every other renewal (and on every stored intent).
+  if (_hasOwn(payload, 'creditOffset')) {
+    var co = payload.creditOffset;
+    if (!co || typeof co !== 'object' || Array.isArray(co)) throw new Error('invalid_renewal_credit');
+    intent.creditOffset = { id: String(co.id == null ? '' : co.id).slice(0, 200), amount: String(co.amount == null ? '' : co.amount) };
+  }
   // OP-BILL-01 B2: settling an EXISTING unpaid/partial row of the same cycle.
   // The browser states what it saw (id / status / amountPaid); the source
   // verifies that against the sheet at reserve, pins the full observed row into
@@ -749,7 +830,7 @@ function _finIntent(payload) {
   }
   // The pinned row survives re-canonicalization of a STORED intent only; a
   // fresh reserve drops it and pins from the sheet (_reserveRenewal).
-  if (Array.isArray(payload.prior) && payload.prior.length === PAYMENTS_HEADERS.length &&
+  if (Array.isArray(payload.prior) && payload.prior.length === paymentHeaders.length &&
       payload.prior.every(function (v) { return typeof v === 'string'; })) intent.prior = payload.prior.slice();
   if (!/^[A-Za-z0-9_-]{12,120}$/.test(intent.opId) || !intent.clientId ||
       !intent.snapshot || JSON.stringify(intent).length > 40000) throw new Error('invalid_renewal_intent');
@@ -791,7 +872,7 @@ function _finIntentError(intent, c, stored) {
       Number(patch.pricePerSession) <= 0 || String(Number(patch.pricePerSession)) !== patch.pricePerSession ||
       p.id !== (intent.coverageIntent ? (intent.priorExpected ? intent.priorExpected.id : _finCyclePaymentId(intent.clientId, intent.cycleDate)) : 'pay::' + intent.clientId + '::base::' + intent.cycleDate.slice(0, 7)) ||
       p.clientId !== intent.clientId || p.dueDate !== intent.cycleDate || p.status !== 'paid' ||
-      p.billingType !== 'monthly' || p.amountDue !== patch.pricePerSession || p.amountPaid !== patch.pricePerSession ||
+      p.billingType !== 'monthly' || p.amountDue !== patch.pricePerSession || p.amountPaid !== _finCashDue(intent) ||
       (p.bundleSize !== '' && p.bundleSize !== '0') || (p.sessionsUsed !== '' && p.sessionsUsed !== '0') ||
       // a renewal is a FULL receipt: it never carries an agreed balance date (2026-12-02)
       String(p.balanceDueDate == null ? '' : p.balanceDueDate).trim() !== '' ||
@@ -861,7 +942,10 @@ function _finJournal() {
           (_finActive(op) && _extraIntentV1Error(intent, original))) throw new Error('financial_journal_corrupt');
     } else {
     if (intent.kind || ['charge_writing', 'charge_done'].indexOf(op.state) >= 0) throw new Error('financial_journal_corrupt');
-    if (intent.snapshot !== op.before || JSON.stringify(_finIntent(intent)) !== op.intent ||
+    var canonical;
+    try { canonical = JSON.stringify(_finIntent(intent, true)); }
+    catch (_) { throw new Error('financial_journal_corrupt'); }  // a stored intent that no longer parses is corruption
+    if (intent.snapshot !== op.before || canonical !== op.intent ||
         (_finActive(op) && _finIntentError(intent, original, true)) || before.values.some(function (v) { return typeof v !== 'string'; }) ||
         after.values.some(function (v, c) {
           var h = before.headers[c];
@@ -902,6 +986,16 @@ function _finPaidDateCoverage(paymentDate, cycleDate) {
   var end = prior.getFullYear() + '-' + ('0' + (prior.getMonth() + 1)).slice(-2) +
     '-' + ('0' + prior.getDate()).slice(-2);
   return { start: start, end: end, next: next };
+}
+
+function _finPaymentHeaders(p, stored) {
+  if (!stored) return PAYMENTS_HEADERS.slice();
+  var keys = (p && typeof p === 'object' && !Array.isArray(p)) ? Object.keys(p) : [];
+  if (keys.length < FIN_STORED_PAYMENT_MIN_COLS || keys.length > PAYMENTS_HEADERS.length ||
+      JSON.stringify(keys) !== JSON.stringify(PAYMENTS_HEADERS.slice(0, keys.length))) {
+    throw new Error('invalid_renewal_intent');
+  }
+  return keys;
 }
 
 function _finPaymentOwner(id) {
@@ -945,7 +1039,10 @@ function _finPriorMismatch(intent, payments) {
   if (!intent.prior) return payments.length ? 'payment_exists' : '';
   if (payments.length !== 1) return 'prior_payment_changed';
   var seen = JSON.stringify(_finRow(payments[0], PAYMENTS_HEADERS));
-  return seen === JSON.stringify(intent.prior) ? '' : 'prior_payment_changed';
+  // A prior pinned before a column was appended is compared with that column empty.
+  var pinned = intent.prior.slice();
+  while (pinned.length < PAYMENTS_HEADERS.length) pinned.push('');
+  return seen === JSON.stringify(pinned) ? '' : 'prior_payment_changed';
 }
 
 function _finRow(row, headers) {
@@ -2253,6 +2350,8 @@ function _reserveRenewal(payload) {
     if (invalid) return { ok: false, error: invalid };
     var priorError = _finPinPrior(intent, _finPayments(p.id, intent.clientId, intent.cycleDate, !!intent.coverageIntent));
     if (priorError) return { ok: false, error: priorError };
+    var creditError = _finCreditOffsetCheck(intent, p.id);
+    if (creditError) return { ok: false, error: creditError };
     canonical = JSON.stringify(intent);
     var after = Object.assign({}, c, patch);
     _stampRow(after, user);
@@ -2790,6 +2889,24 @@ function finishOutpatientRecovery(backupId, day, configVerified, manualPolicy) {
     props.deleteProperty('OUTPATIENT_RECOVERY_HOLD');
     return { ok: true, state: 'verified' };
   } finally { lock.releaseLock(); }
+}
+
+function logAudit_(action, fn, rowKey, name, details) {
+  try {
+    var sh = _ensureSheet(AUDIT_LOG_SHEET, AUDIT_LOG_HEADERS);
+    try { if (!sh.isSheetHidden()) sh.hideSheet(); } catch (_) { /* no-op */ }
+    var row = [
+      new Date().toISOString(),
+      String(action == null ? '' : action),
+      String(fn == null ? '' : fn),
+      String(rowKey == null ? '' : rowKey),
+      String(name == null ? '' : name),
+      typeof details === 'string' ? details : JSON.stringify(details || {})
+    ];
+    sh.getRange(sh.getLastRow() + 1, 1, 1, AUDIT_LOG_HEADERS.length).setValues([row]);
+  } catch (err) {
+    try { Logger.log('audit log skipped: ' + err); } catch (_) { /* no-op */ }
+  }
 }
       function check(ok, reason) { if (!ok) throw new Error(reason); }
       function rejected(fn, pattern) {

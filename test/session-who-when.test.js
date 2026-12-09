@@ -237,9 +237,9 @@ test('B: /api/me round-trips the cookie user; legacy cookie -> ""; no cookie -> 
   assert.equal((await request('GET', '/api/me')).status, 401);
   const named = await request('GET', '/api/me', null, { Cookie: cookieOf(await login('אורן')) });
   assert.equal(named.status, 200);
-  assert.deepEqual(named.json, { ok: true, user: 'אורן', moneyScope: 'full', collectionsOwner: 'אורן' });
+  assert.deepEqual(named.json, { ok: true, user: 'אורן', moneyScope: 'full', collectionsOwner: 'אורן', collectionsOwners: ['אורן', 'ורד'] });
   const legacy = await request('GET', '/api/me', null, { Cookie: cookieOf(await login()) });
-  assert.deepEqual(legacy.json, { ok: true, user: '', moneyScope: 'ops', collectionsOwner: '' });
+  assert.deepEqual(legacy.json, { ok: true, user: '', moneyScope: 'ops', collectionsOwner: '', collectionsOwners: [] });
 });
 
 test('B: /api/sheets GET + POST, /api/continuation-roster and /api/debug/* are 401 without a cookie (and with a bad one); 200 with', async () => {

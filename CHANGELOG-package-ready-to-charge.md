@@ -60,7 +60,7 @@ months**:
   expired → allowed.
 
 Header: `PACKAGE_REQUEST_HEADERS` + `linkedRequests` (APPENDED, text). Nothing
-reordered. SW v53.
+reordered. SW v56 (v55 reserved for #211; live v54 on 2026-12-09).
 
 ## Therapists app — change needed (not made here)
 

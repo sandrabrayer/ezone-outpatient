@@ -138,9 +138,19 @@
 // v51 (2026-12-02, partial payment with an agreed balance date): app.js, my-day.js, index.html and style.css
 //   (CHANGELOG-partial-payment-balance.md). Bumped from v50, which production serves (read from the live
 //   /sw.js on 2026-12-02, commit e052a9a).
-// v53 (2026-12-03, packages ready to charge + one source of truth): package-pricing.js changed (catalog-priced
-//   chip + adjust, duplicate_open_offer message). v52 is taken by the late-payment renewal PR. LIVE v51 verified.
-var CACHE = 'ezone-outpatient-v53';
+// v52 (2026-12-03, collections held by אורן and ורד): app.js (CHANGELOG-collections-both-owners.md).
+//   Bumped from v51, which production serves (read from the live /sw.js on 2026-12-03, commit 8955cc4).
+// v53 (2026-12-04, «מעקב פסיכיאטרי לפי צורך»): app.js — the one-click per-session choice for
+//   psychiatric-follow-up-only patients (CHANGELOG-psychiatric-as-needed.md). Bumped from v52, which
+//   production serves (read from the live /sw.js on 2026-12-04, commit 88be913).
+// v54 (2026-12-04, money credits for active patients + hospitalization credits from the Dashboard):
+//   app.js, credits-ledger.js, index.html, style.css (CHANGELOG-active-patient-credit.md). Bumped from v53,
+//   which production serves (read from the live /sw.js on 2026-12-04, commit be05c04).
+// v55 is reserved for the late-payment renewal PR (#211), which merges first.
+// v56 (2026-12-09, packages ready to charge + one source of truth): package-pricing.js (catalog-priced chip +
+//   adjust, duplicate_open_offer message; CHANGELOG-package-ready-to-charge.md). Live v54 verified on
+//   2026-12-09 (commit 8bc5bfd); bump again from LIVE if the release order changes.
+var CACHE = 'ezone-outpatient-v56';
 var SHELL = [
   './',
   './index.html',

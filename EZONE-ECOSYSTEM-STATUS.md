@@ -5,7 +5,7 @@ catalog on arrival (`priced`, `approvedBy = 'catalog'`, not paid; Solo range sta
 feeds add price fields (additive — deployed therapists allowlist ignores them). Open offer for the same patient +
 single package/months is joined (`PackageRequests.linkedRequests`, APPENDED) or, from OUT, refused
 `duplicate_open_offer`. Therapists app needs a follow-up to SHOW prices / follow linked ids (described in
-`CHANGELOG-package-ready-to-charge.md`, not changed). SW v53. Release: Node, then Apps Script.
+`CHANGELOG-package-ready-to-charge.md`, not changed). SW v56. Release: Node, then Apps Script.
 
 # Outpatient — OP-03 #124 nightly backup incident: RESOLVED and verified, 2026-11-26
 
@@ -43,6 +43,18 @@ draft helper, v3 manual-policy tests and #195 `SessionOutcomeOps` integration te
 and restore of the real backup not yet proven). **Production NO-GO** until native Gate 0
 on the combined #195 candidate, a read-only production Executions/triggers/properties
 check and Sandra's approvals. See docs/OP03-RELEASE-READINESS-20261123.md.
+
+# Outpatient — money credits for ACTIVE patients, 2026-12-03
+
+`Credits` gains two APPENDED columns: `settlement` (`payout` | `deduct`; '' reads as payout) and
+`appliedPaymentId`. New `creditType`s: `hospitalization_overpaid`, `sessions_not_held`, `discount`
+(entered by ורד / אורן from the card's «זיכוי»; `hospitalization_overpaid` ONLY via the Dashboard transfer
+— POST `receiveHospitalizationCredit`, secret `HOSPITAL_CREDIT_SECRET`, Sandra-approved amount, matched by
+phone to one active client, idempotent on the Dashboard `creditUid`). A `deduct` credit is taken off the next renewal through
+the financial journal (`reserveRenewal.creditOffset`): payment `amountDue` = the monthly sum, `amountPaid`
+= sum − credit, and the credit is closed in the same locked apply step (idempotent; a credit changed
+in between sends the operation to review). Deduct credits never appear in «זיכויים לתשלום».
+`CHANGELOG-active-patient-credit.md`.
 
 # Outpatient — partial payment with an agreed balance date, 2026-12-02
 
@@ -381,6 +393,9 @@ subscriptions, check-ins or unapproved production release.
 
 Sandra, 01/12/2026: אורן owns outpatient collections for now; אורטל / שלומית
 (accounting) only confirm that the money arrived. `CHANGELOG-collections-roles-verification.md`.
+**03/12/2026:** the role is held by BOTH אורן and ורד (`COLLECTIONS_OWNERS`; `/api/me` adds
+`collectionsOwners`). A flagged payment's task still goes to the first holder (אורן — Code.gs unchanged).
+`CHANGELOG-collections-both-owners.md`.
 
 - **Role, not a name:** `lib/users.js` `COLLECTIONS_OWNER` + Code.gs `COLLECTIONS_OWNER`
   (parity-tested). The browser reads it from `GET /api/me` (`collectionsOwner`).
@@ -1057,3 +1072,13 @@ coverage intent and four workflow integrity fixes are under acceptance; no
 production mutation. [Evidence, cross-app gaps, release and rollback](docs/OUT-PAYMENT-WORKFLOW-ACCEPTANCE-20261120.md).
 Therapists task 4 remains separately owned. Native Google and live paired
 acceptance must not be inferred from source/HTTP/browser fixture tests.
+
+## Outpatient hotfix — journal vs appended payment columns (2026-12-06)
+
+- Appending `balanceDueDate` to `PAYMENTS_HEADERS` (2026-12-02) made every older
+  `FinancialOps` renewal row fail re-canonicalization → `financial_journal_corrupt`
+  blocked every save. Fixed: stored renewal intents canonicalize with their own
+  payment columns (in-order prefix, journal-era minimum). **Rule:** any append to a
+  `*_HEADERS` list embedded in a stored journal intent must keep older intents valid
+  (store the headers, or validate against the stored prefix). See
+  CHANGELOG-journal-legacy-payment-schema.md.
