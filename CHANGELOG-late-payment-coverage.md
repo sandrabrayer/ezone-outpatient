@@ -62,7 +62,7 @@ A blank payment date is no longer silently replaced by today.
 - `test/op-bill01-explicit-intent.test.js` — the test that pinned the old rule now
   uses an end-before-start period; two new cases (late accepted, overlap refused).
 
-SW v52.
+SW v55 (bumped from live v54 on 2026-12-09).
 
 ## Release
 

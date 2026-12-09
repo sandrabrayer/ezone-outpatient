@@ -8,7 +8,19 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 ### «חידוש ותשלום» accepts a late payment for an explicit period — DRAFT (2026-12-03)
 - Reported 03/12/2026: paid 03/12 for «תקופת כיסוי מפורשת» 25/11–25/12 → «תאריך תשלום לא תקין», nothing saved. Browser and source both refused any explicit period that started before the payment date.
 - Now a payment date before, inside or after the period is valid. Refused only — each with a message saying what to fix: missing / impossible / future payment date, missing or invalid period, a change to the period the cycle's row already records, and (new) an overlap with an already-paid monthly period (`renewal_coverage_overlap`).
-- One rule `CL.renewalCoverageCheck`, mirrored in `Code.gs` (parity-tested). No header change. SW v52. See CHANGELOG-late-payment-coverage.md.
+- One rule `CL.renewalCoverageCheck`, mirrored in `Code.gs` (parity-tested). No header change. SW v55. See CHANGELOG-late-payment-coverage.md.
+
+### FIX: «financial_journal_corrupt» blocked every save — HOTFIX (2026-12-06)
+- Production (06/12/2026, אורן): «שלב הבא: שיחת היכרות» on a lead failed with «שגיאה: Error: financial_journal_corrupt». Root cause: `PAYMENTS_HEADERS` gained `balanceDueDate` on 2026-12-02; every renewal row in `FinancialOps` written before that stores a payment without it, so re-canonicalizing the stored intent no longer matched and the whole journal read as corrupt — which blocks `saveAll` and every money write. A stored renewal intent is now canonicalized with the payment columns it was written with (an in-order prefix of today's append-only list, never shorter than the journal-era schema); a pinned prior row compares with appended columns empty; an apply of an older open op writes the appended column as `''`. Tampered rows still fail closed. No data repair, no frontend change. See CHANGELOG-journal-legacy-payment-schema.md.
+
+### Money credits for ACTIVE patients — DRAFT (2026-12-03)
+- Sandra: a credit comes from money overpaid for a hospitalization the patient left early, from sessions that did not take place, or from a discount; each credit is either taken off the next payment or paid back on the 15th; ורד and אורן record them. New card button «זיכוי»; the renewal offers «לקזז זיכוי …» and records the payment at the sum minus the credit, closing the credit in the same locked journal step. `Credits.settlement` + `appliedPaymentId` appended. A hospitalization credit arrives only from the Dashboard (ורד starts it, Sandra approves the exact amount): POST `receiveHospitalizationCredit` with its own `HOSPITAL_CREDIT_SECRET`; hand-made ones are refused. See CHANGELOG-active-patient-credit.md.
+
+### «מעקב פסיכיאטרי לפי צורך» — DRAFT (2026-12-02)
+- Oren (01/12/2026, point 2): as-needed psychiatric patients always showed «עצור טיפול». A client whose ONLY service is מעקב פסיכיאטרי is now offered one click — on the card and in the «עצור טיפול» list — to switch to the existing «תשלום לפי טיפול» mode (no monthly cycle, no stop); the card then reads «מעקב פסיכיאטרי לפי צורך». Never automatic; mixed-service packages are never offered it. No data or source change. SW v52. See CHANGELOG-psychiatric-as-needed.md.
+
+### Collections are held by אורן AND ורד — DRAFT (2026-12-03)
+- Sandra: «כרגע גבייה תהיה גם של אורן וגם של ורד». `lib/users.js` `COLLECTIONS_OWNERS = ['אורן','ורד']`; `/api/me` adds `collectionsOwners`. «היום» shows every derived collection row as «אורן / ורד»; a collection task either of them opens defaults to herself (anyone else's → אורן). A flagged payment's task still goes to אורן (Code.gs unchanged; Vered sees it on the team page). No Apps Script change. SW v52. See CHANGELOG-collections-both-owners.md.
 
 ### Partial payment with an agreed balance date — DRAFT (2026-12-02)
 - Record part of a month from the card («חידוש ותשלום» → «תשלום חלקי») or «גבייה» («שולם חלקית»), with the date the balance will be paid (required). Parts add up; all fields editable; «חידוש ותשלום» later settles the same row in full.

@@ -1719,5 +1719,11 @@ body.controller-scope #globalSearch, body.controller-scope .gs-wrap { display: n
 .card-banner-balance { overflow-wrap: anywhere; }
 .billing-balance-due-wrap .billing-partial-hint { display: block; font-size: 0.85em; margin-top: 2px; }
 
+/* Credits of an active patient (2026-12-03, CHANGELOG-active-patient-credit.md) */
+.active-credit-list { margin: 0 0 12px; }
+.active-credit-row { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.25); overflow-wrap: anywhere; }
+.active-credit-settlement { border: 0; padding: 0; margin: 0; }
+.active-credit-settlement label { display: block; margin: 4px 0; }
+.renew-credit { background: #eef8f1; border: 1px solid #5aa874; color: #1f4d2c; border-radius: 8px; padding: 8px 10px; overflow-wrap: anywhere; }
 /* «חידוש ותשלום»: the coverage line names what to fix when the payment date / period is refused (2026-12-03) */
 #renewCoveragePreview.renew-coverage-error { color: var(--red); font-weight: 600; }

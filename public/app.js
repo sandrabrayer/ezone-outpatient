@@ -135,8 +135,18 @@
   // as a package, with no package evidence — no monthly amount AND no paid monthly
   // base payment row at all. A client with a monthly amount is never suggested
   // (Vered flips those by hand in עריכה if they really pay per visit).
+  /* «מעקב פסיכיאטרי לפי צורך» (Oren, 01/12/2026, point 2; CHANGELOG-psychiatric-as-needed.md): a patient
+   * whose ONLY service is מעקב פסיכיאטרי comes when needed and pays per visit — billed as a monthly
+   * package they show «עצור טיפול» forever. Such a client is suggested the per-session mode too, WHATEVER
+   * the price (a psychiatric visit has a price of its own) and whatever was paid before. Still one click,
+   * never automatic. */
+  function isPsychiatricOnly(c) {
+    var services = c ? parseServices(c.serviceType) : [];
+    return services.length === 1 && services[0] === 'מעקב פסיכיאטרי';
+  }
   function suggestPerSession(c) {
     if (!c || isPerSession(c) || c.status === 'סיים טיפול' || c.status === 'לא פעיל') return false;
+    if (isPsychiatricOnly(c)) return true;
     var services = parseServices(c.serviceType);
     if (services.length !== 1 || services[0] !== 'פרטני') return false;
     if (toNum(c.pricePerSession) > 0) return false;
@@ -254,6 +264,7 @@
     // «אימות תשלומים». UI-only as well: the server refuses every other call for such a session (controllerGate).
     controller: false,
     collectionsOwner: '', // the collections owner ROLE holder's name, from GET /api/me — no copy lives in the browser
+    collectionsOwners: [], // every holder of that role (2026-12-03: אורן and ורד), from GET /api/me
     verifications: null,  // getPaymentVerifications items; null = not loaded / unavailable (never read as «nothing waits»)
     // 2026-12-02 (CHANGELOG-names-without-pin.md): the names that are switched ON right now (GET /api/users — a
     // personal-PIN name whose Railway variable was removed is not in it). null = unknown → every name is offered.
@@ -788,6 +799,9 @@
     state.moneyScope = data.moneyScope === 'full' ? 'full' : 'ops';
     state.controller = data.moneyScope === 'controller';
     state.collectionsOwner = typeof data.collectionsOwner === 'string' ? data.collectionsOwner : '';
+    state.collectionsOwners = Array.isArray(data.collectionsOwners)
+      ? data.collectionsOwners.filter(function (n) { return typeof n === 'string' && n; })
+      : (state.collectionsOwner ? [state.collectionsOwner] : []);
     applyMoneyScopeUI();
     applyControllerUI();
     // the «אחראי» pickers offer only names that can sign in; soft — a failed read keeps every name offered
@@ -2075,7 +2089,8 @@
       leads: state.leads, clients: state.clients, stopFlags: state.stopFlags, extraRequests: state.extraRequests,
       continuation: state.continuationRows, continuationNames: contNames, offers: state.offers, tasks: state.tasks, activity: state.activity,
       today: today(), user: state.user, renewalInfo: renewalInfo, oneTimeRows: otsMyDayRows(),
-      collectionsOwner: state.collectionsOwner
+      // «אחראי» of every derived collection row: all holders of the role («אורן / ורד»)
+      collectionsOwner: state.collectionsOwners.length ? state.collectionsOwners.join(' / ') : state.collectionsOwner
     });
     var dayName = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'][new Date(today() + 'T12:00:00').getDay()];
     var card = function (k) {
@@ -2968,6 +2983,10 @@
       '<div class="renewal-actions">' +
         (kind === 'stop'
           ? '<button class="btn btn-wa" data-action="wa-payer-overdue">💬 בקשת תשלום למשלם</button>' +
+            // psychiatric follow-up only: most likely «לפי צורך», not an unpaid package (point 2)
+            (state.role === 'editor' && !isOpsScope() && suggestPerSession(c) && isPsychiatricOnly(c)
+              ? '<button class="btn btn-ghost" data-action="suggest-per-session" title="מעקב פסיכיאטרי בלבד — אם מגיע/ה לפי צורך: תשלום לפי טיפול, בלי חבילה חודשית ובלי «עצור טיפול»">מעקב לפי צורך — תשלום לפי טיפול</button>'
+              : '') +
             renderStopAlertControl(c)
           : '<button class="btn btn-wa" data-action="wa-payer-renewal">💬 בקשת חידוש למשלם</button>'
         ) +
@@ -2994,6 +3013,9 @@
       openWhatsApp(c.payerPhone, buildPayerOverdueMsg(c));
     } else if (action === 'stop-alert') {
       sendStopAlert(c);
+    } else if (action === 'suggest-per-session') {
+      if (state.role !== 'editor') return;
+      busyRun(btn, function () { return setBillingMode(c, 'per_session'); });
     } else if (action === 'resume-treatment') {
       resumeTreatment(c);
     }
@@ -4606,6 +4628,96 @@
     return loadCredits();
   }
 
+  /* «זיכוי» for an ACTIVE patient (2026-12-03, CHANGELOG-active-patient-credit.md). Sandra: a credit comes
+   * from money overpaid for a hospitalization the patient left early, from sessions that did not take
+   * place, or from a discount; each credit is either taken off the next payment or paid back on the 15th.
+   * Recorded by a full-money session (ורד, אורן — the server's money gate decides). Writes through the
+   * existing saveCredit; the source validates everything again. */
+  var activeCreditCtx = null;
+  function openActiveCreditModal(client) {
+    if (state.role !== 'editor' || isOpsScope() || !CL || !client) return;
+    activeCreditCtx = { client: client };
+    var form = $('#activeCreditForm');
+    form.reset();
+    $('#activeCreditError').hidden = true;
+    $('#activeCreditClient').textContent = client.name || '';
+    busyEnd($('#activeCreditSave'));
+    $('#activeCreditModal').hidden = false;
+    renderActiveCreditList();
+    return loadCredits().then(function () { if (activeCreditCtx && activeCreditCtx.client === client) renderActiveCreditList(); });
+  }
+  function closeActiveCreditModal() {
+    var m = $('#activeCreditModal');
+    if (m) m.hidden = true;
+    activeCreditCtx = null;
+  }
+  function renderActiveCreditList() {
+    var host = $('#activeCreditList'), warn = $('#activeCreditLoadWarning');
+    if (!host || !activeCreditCtx) return;
+    warn.hidden = !state.creditsError;
+    warn.textContent = state.creditsError ? 'טעינת פנקס הזיכויים נכשלה (' + state.creditsError + ') — ייתכן שזיכויים קיימים אינם מוצגים.' : '';
+    host.innerHTML = '';
+    if (state.credits === 'loading' || !Array.isArray(state.credits)) { host.textContent = 'טוען זיכויים…'; return; }
+    var list = CL.creditsForClient(creditRows(), activeCreditCtx.client.id).map(CL.normalizeCredit);
+    if (!list.length) { host.textContent = 'אין זיכויים למטופל/ת.'; return; }
+    list.forEach(function (cr) {
+      var row = document.createElement('div');
+      row.className = 'active-credit-row';
+      var txt = document.createElement('span');
+      txt.textContent = creditTypeLabel(cr.creditType) + ' · ' + money(cr.amount) + ' · ' + CL.CREDIT_SETTLEMENT_LABELS[cr.settlement] +
+        ' · ' + ((CL.CREDIT_STATUS_LABELS && CL.CREDIT_STATUS_LABELS[cr.status]) || cr.status) +
+        (cr.appliedPaymentId ? ' (קוזז ב-' + displayDate(cr.paidDate) + ')' : cr.status === 'paid' && cr.paidDate ? ' (' + displayDate(cr.paidDate) + ')' : '') +
+        (cr.reason ? ' — ' + cr.reason : '');
+      row.appendChild(txt);
+      if (cr.status === 'pending' && state.role === 'editor') {
+        var cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'btn btn-ghost';
+        cancel.textContent = 'ביטול הזיכוי';
+        cancel.onclick = function () { busyRun(cancel, function () { return cancelActiveCredit(cr); }); };
+        row.appendChild(cancel);
+      }
+      host.appendChild(row);
+    });
+  }
+  function cancelActiveCredit(cr) {
+    if (!confirm('לבטל את הזיכוי ' + money(cr.amount) + ' (' + creditTypeLabel(cr.creditType) + ')?')) return Promise.resolve();
+    return apiSaveCredit({ id: cr.id, updatedAt: cr.updatedAt, status: 'cancelled' })
+      .then(function () { toast('הזיכוי בוטל'); return reloadCredits(); })
+      .then(function () { renderActiveCreditList(); render(); })
+      .catch(function (err) { toast('הביטול לא נשמר: ' + creditErrorText(err), true); });
+  }
+  function creditErrorText(err) {
+    var m = String((err && err.message) || '');
+    if (m === 'conflict') return 'הזיכוי השתנה בינתיים — יש לפתוח מחדש';
+    if (m === 'deduct_credit_closes_at_renewal') return 'זיכוי לקיזוז נסגר רק בחידוש התשלום';
+    if (m === 'credit_applied_to_payment' || m === 'settlement_locked') return 'הזיכוי כבר נסגר ולא ניתן לשנות אותו';
+    if (m === 'reason_required') return 'יש לכתוב את סיבת הזיכוי';
+    if (/forbidden|money/.test(m)) return 'אין הרשאה לרישום זיכויים';
+    return m || 'שגיאה';
+  }
+  function submitActiveCredit(ev) {
+    ev.preventDefault();
+    var btn = $('#activeCreditSave'), errEl = $('#activeCreditError');
+    if (!activeCreditCtx || busyIs(btn) || state.role !== 'editor') return;
+    var fd = new FormData($('#activeCreditForm'));
+    var f = { creditType: fd.get('creditType'), amount: fd.get('amount'), settlement: fd.get('settlement'), reason: fd.get('reason') };
+    var why = CL.activeCreditProblem(f);
+    if (why) { errEl.textContent = why; errEl.hidden = false; return; }
+    errEl.hidden = true;
+    var client = activeCreditCtx.client;
+    busyStart(btn);
+    apiSaveCredit(CL.buildActiveCredit(client, f, today()))
+      .then(function () {
+        toast('נרשם זיכוי ' + money(Number(f.amount)) + ' — ' + CL.CREDIT_SETTLEMENT_LABELS[f.settlement]);
+        $('#activeCreditForm').reset();
+        return reloadCredits();
+      })
+      .then(function () { renderActiveCreditList(); render(); })
+      .catch(function (err) { errEl.textContent = 'הזיכוי לא נשמר: ' + creditErrorText(err); errEl.hidden = false; })
+      .then(function () { busyEnd(btn); });
+  }
+
   /* Open the credits modal for one client. `exitDateOverride` is passed by the
    * discharge hook (the date just saved); otherwise the client's stored
    * exitDate is used. No exit date -> nothing to compute, so we say so rather
@@ -4977,6 +5089,8 @@
           editBtn.onclick = function () {
             var cl = state.clients.find(function (x) { return String(x.id) === c.clientId; });
             if (!cl) { toast('המטופל לא נמצא ברשימה', true); return; }
+            // an active patient has no exit date: its credits live in the «זיכוי» window
+            if (!fmtDate(cl.exitDate)) { openActiveCreditModal(cl); return; }
             openCreditsForClient(cl);
           };
           right.appendChild(editBtn);
@@ -6524,7 +6638,10 @@
     // a collection task belongs to the collections owner (role) unless the user picks someone else
     var kindSel = $('#taskKind'), asgSel = $('#taskAssignee');
     if (kindSel && asgSel) kindSel.onchange = function () {
-      var want = kindSel.value === 'collection' && state.collectionsOwner ? state.collectionsOwner : state.user;
+      // a holder of the role keeps her own collection task; anyone else's defaults to the first holder
+    var want = kindSel.value === 'collection' && state.collectionsOwner
+      ? (state.collectionsOwners.indexOf(state.user) >= 0 ? state.user : state.collectionsOwner)
+      : state.user;
       if (want && Array.prototype.some.call(asgSel.options, function (o) { return o.value === want; })) asgSel.value = want;
     };
     f.elements.dueDate.value = today(); f.elements.dueDate.min = today();
@@ -7190,7 +7307,9 @@
       moneyPanel =
         '<div class="cc-panel cc-money cc-money-per-session">' +
           '<div class="cc-panel-title">כספים</div>' +
-          '<div class="cc-chips"><span class="chip chip-per-session" title="משלם/ת לפני כל טיפול — ללא מחזור חידוש, ללא גבייה חודשית">משלם/ת לפי טיפול</span></div>' +
+          '<div class="cc-chips"><span class="chip chip-per-session" title="משלם/ת לפני כל טיפול — ללא מחזור חידוש, ללא גבייה חודשית">משלם/ת לפי טיפול</span>' +
+            (isPsychiatricOnly(c) ? '<span class="chip chip-psy-as-needed" title="מגיע/ה לפי צורך — כל ביקור נרשם ומשולם בנפרד (טיפול חד פעמי)">מעקב פסיכיאטרי לפי צורך</span>' : '') +
+          '</div>' +
           (toNum(c.pricePerSession) > 0 ? '<div class="cc-amount">' + money(c.pricePerSession) + '<span class="cc-amount-sub">מחיר לטיפול</span></div>' : '') +
           startRow +
           chargesHtml +
@@ -7199,7 +7318,9 @@
       // One-click SUGGESTION only (never automatic): a פרטני-only client with no paid
       // package cycle may really be paying per visit — Vered decides.
       var suggestChip = state.role === 'editor' && !isOpsScope() && suggestPerSession(c)
-        ? '<button type="button" class="chip chip-suggest-per-session" data-action="suggest-per-session" title="מטופל/ת פרטני ללא חבילה ששולמה — לסמן כתשלום לפי טיפול?">סמן כתשלום לפי טיפול?</button>'
+        ? (isPsychiatricOnly(c)
+          ? '<button type="button" class="chip chip-suggest-per-session chip-suggest-psy" data-action="suggest-per-session" title="מעקב פסיכיאטרי בלבד — אם המטופל/ת מגיע/ה לפי צורך ומשלם/ת על כל ביקור, אין חבילה חודשית ואין «עצור טיפול»">מעקב פסיכיאטרי לפי צורך? לסמן כתשלום לפי טיפול</button>'
+          : '<button type="button" class="chip chip-suggest-per-session" data-action="suggest-per-session" title="מטופל/ת פרטני ללא חבילה ששולמה — לסמן כתשלום לפי טיפול?">סמן כתשלום לפי טיפול?</button>')
         : '';
       moneyPanel =
         '<div class="cc-panel cc-money">' +
@@ -7280,6 +7401,16 @@
       renewBtn.title = 'רשום תשלום מראש לחודש הבא, עדכן את הסכום החודשי ואת החבילה';
       renewBtn.onclick = function () { busyRun(renewBtn, function () { return openRenewModal(c); }); };
       actions.appendChild(renewBtn);
+
+      // «זיכוי» (2026-12-03): credits of an active patient — full money scope only (the server's gate decides)
+      if (!isOpsScope() && CL && c.status !== 'סיים טיפול' && c.status !== 'לא פעיל') {
+        var creditBtn = document.createElement('button');
+        creditBtn.className = 'btn btn-ghost edit-only cc-credit-btn';
+        creditBtn.textContent = 'זיכוי';
+        creditBtn.title = 'זיכוי למטופל/ת — תשלום יתר באשפוז, מפגשים שלא התקיימו או הנחה; קיזוז מהתשלום הבא או החזר כספי';
+        creditBtn.onclick = function () { busyRun(creditBtn, function () { return openActiveCreditModal(c); }); };
+        actions.appendChild(creditBtn);
+      }
 
       var addChargeBtn = document.createElement('button');
       addChargeBtn.className = 'btn btn-ghost edit-only';
@@ -8650,6 +8781,7 @@
     if (message.indexOf('renewal_payment_exists') >= 0) return 'כבר קיימת רשומת תשלום לחודש הזה. יש לבדוק אותה בגבייה לפני חידוש.';
     if (message.indexOf('renewal_advance_confirmation_required') >= 0) return 'כבר דווח תשלום באותו תאריך. כדי לרשום מקדמה נוספת לחודש הבא יש לפתוח מחדש ולאשר במפורש שזה תשלום נפרד.';
     if (message.indexOf('renewal_snapshot_changed') >= 0 || message.indexOf('renewal_period_changed') >= 0) return 'פרטי המטופל השתנו. יש לפתוח את החידוש מחדש ולבדוק את החודש והסכום.';
+    if (message.indexOf('renewal_credit_changed') >= 0) return 'הזיכוי לקיזוז השתנה בינתיים (בוטל, נוצל או שונה). יש לפתוח את החידוש מחדש.';
     if (message.indexOf('invalid_balance_due_date') >= 0) return 'מועד היתרה לא תקין — לא לפני תאריך התשלום, ועד 180 יום מהיום.';
     if (message.indexOf('duplicate_monthly_cycle') >= 0) return 'כבר קיימת יותר מרשומת תשלום אחת לחודש הזה. יש לבדוק בגבייה.';
     if (message.indexOf('cycle_not_settled') >= 0) return 'מועד הגבייה כבר עודכן או שהתשלום השתנה. יש לפתוח את החלון מחדש.';
@@ -8730,6 +8862,26 @@
     } else partialLine.hidden = true;
     $('#renewPartial').hidden = true;
     $('#renewPartialOpen').hidden = false;
+    // An open credit to deduct (2026-12-03) — never on a month that is already partly paid.
+    renewCreditCtx = null;
+    $('#renewCredit').hidden = true;
+    if (!(prior && normalizePaymentStatus(prior.status) === 'partial') && CL) {
+      var credToken = token;
+      loadCredits().then(function () { if (credToken === renewLoadToken && renewSourceState && !renewSourceState.operation) renderRenewCredit(); });
+    }
+  }
+  /* The renewal's credit line: the OLDEST pending deduct credit not above the monthly sum. Ticked by
+   * default; the patient then pays the sum minus the credit, and the credit closes in the same save. */
+  var renewCreditCtx = null;
+  function renderRenewCredit() {
+    var form = $('#renewForm'), box = $('#renewCredit');
+    var amount = toNum(form.renewAmount.value);
+    var cr = renewClientId ? CL.openDeductCredit(creditRows(), renewClientId, amount) : null;
+    renewCreditCtx = cr ? CL.normalizeCredit(cr) : null;
+    if (!renewCreditCtx) { box.hidden = true; return; }
+    $('#renewCreditText').textContent = 'לקזז זיכוי ' + money(renewCreditCtx.amount) + ' (' + creditTypeLabel(renewCreditCtx.creditType) + ')' +
+      ' — לגבות ' + money(Math.max(0, amount - renewCreditCtx.amount)) + ' במקום ' + money(amount);
+    box.hidden = false;
   }
   /* «תשלום חלקי» (2026-12-02, CHANGELOG-partial-payment-balance.md): records part of THIS month's payment
    * on the month's own row (the same id the renewal would settle), with the agreed balance date. The
@@ -8940,6 +9092,11 @@
     }
     var renewRow = basePaymentPaidOn(c, renewSourceState.cycleDate, amount, paidDate, notes);
     renewRow.id = renewSourceState.paymentId;
+    // a ticked deduct credit (2026-12-03): the patient pays the sum minus the credit; the source closes the
+    // credit in the same locked step and refuses if it changed meanwhile
+    var creditOffset = renewCreditCtx && !$('#renewCredit').hidden && $('#renewCreditUse').checked &&
+      renewCreditCtx.amount > 0 && renewCreditCtx.amount <= toNum(amount) ? renewCreditCtx : null;
+    if (creditOffset) renewRow.amountPaid = Math.round((toNum(amount) - creditOffset.amount) * 100) / 100;
     renewRow.coverageStart = paidCoverage.start; renewRow.coverageEnd = paidCoverage.end;
     // B2: an existing unpaid/partial row of this cycle is SETTLED in place by
     // the source (guarded against the row it pins at reserve), never duplicated.
@@ -8965,6 +9122,7 @@
       payment: paymentForSheet(renewRow) };
     if (priorRow) request.priorPayment = { id: priorRow.id, status: priorRow.status, amountPaid: priorRow.amountPaid };
     if (advanceConfirmed) request.advanceConfirmed = true;
+    if (creditOffset) request.creditOffset = { id: creditOffset.id, amount: String(creditOffset.amount) };
     busyStart(submit);
     $('#renewMarkPaid').disabled = true;
     form.querySelectorAll('input, textarea, select').forEach(function (el) { el.disabled = true; });
@@ -8974,6 +9132,7 @@
       var result = await apiPostAction('applyRenewal', { opId: reserved.operation.id });
       if (!result || result.ok !== true || !result.operation) throw new Error('renewal_not_confirmed');
       if (token === renewLoadToken) showRenewalOperation(result.operation);
+      if (creditOffset) { try { await reloadCredits(); } catch (_) { /* the ledger is fail-soft */ } }
       await loadAll();
     } catch (err) {
       toast(renewalErrorMessage(err), true);
@@ -9600,7 +9759,7 @@
 
     $$('[data-close]').forEach(function (b) {
       b.addEventListener('click', function () {
-        closeLeadModal(); closeAgreementModal(); closeActivateModal(); closeExitModal(); closeDirectClientModal(); closeEditClientModal(); closeSettingsModal(); closeNotRelevantReasonModal(); closeRemoveLeadModal(); closeDuplicateLeadModal(); closeAddChargeModal(); closeEditChargeModal(); closeEditAmountModal(); closeRenewModal(); closeMergeClientsModal(); closeSessionModal(); closeContinuationToOutpatientModal(); closeStopAlertModal(); closeResumeTreatmentModal(); closeRestoreClientModal(); closeCreditsModal(); closeMarkCreditPaidModal(); closeContactModal(); closeTaskModal(); closeDeferModal(); closeTaskDoneModal(); closeTaskMoreModal(); closeVoidContactModal(); closeOtsModal(); closeOtsCancelModal(); closeClientSessionsModal();
+        closeLeadModal(); closeAgreementModal(); closeActivateModal(); closeExitModal(); closeDirectClientModal(); closeEditClientModal(); closeSettingsModal(); closeNotRelevantReasonModal(); closeRemoveLeadModal(); closeDuplicateLeadModal(); closeAddChargeModal(); closeEditChargeModal(); closeEditAmountModal(); closeRenewModal(); closeMergeClientsModal(); closeSessionModal(); closeContinuationToOutpatientModal(); closeStopAlertModal(); closeResumeTreatmentModal(); closeRestoreClientModal(); closeCreditsModal(); closeActiveCreditModal(); closeMarkCreditPaidModal(); closeContactModal(); closeTaskModal(); closeDeferModal(); closeTaskDoneModal(); closeTaskMoreModal(); closeVoidContactModal(); closeOtsModal(); closeOtsCancelModal(); closeClientSessionsModal();
       });
     });
 
@@ -9724,6 +9883,8 @@
     var settledBtn = $('#renewSettledAdvance');
     if (settledBtn) settledBtn.addEventListener('click', advanceSettledCycle);
     $('#renewPartialOpen').addEventListener('click', openRenewPartial);
+    $('#activeCreditForm').addEventListener('submit', submitActiveCredit);
+    $('#renewForm').renewAmount.addEventListener('input', function () { if (renewSourceState && !renewSourceState.operation && CL) renderRenewCredit(); });
     $('#renewPartialBack').addEventListener('click', closeRenewPartial);
     $('#renewPartialSave').addEventListener('click', saveRenewPartial);
     ['#renewPartialAmount', '#renewPartialBalanceDate'].forEach(function (sel) { $(sel).addEventListener('input', updateRenewPartialPreview); });

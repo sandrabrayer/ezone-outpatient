@@ -59,10 +59,19 @@
   var CREDIT_TYPE_LABELS = {
     days_unused:    'ימים שלא נוצלו',
     prepaid_return: 'החזר תשלום מראש',
-    other:          'זיכוי אחר'
+    other:          'זיכוי אחר',
+    // credits of an ACTIVE patient (2026-12-03, CHANGELOG-active-patient-credit.md) — entered, not computed
+    hospitalization_overpaid: 'תשלום יתר באשפוז (עזב/ה מוקדם)',
+    sessions_not_held:        'מפגשים שלא התקיימו',
+    discount:                 'הנחה'
   };
+  // How a credit is given (2026-12-03): money back on the payout day, or taken off the next renewal.
+  var CREDIT_SETTLEMENT_LABELS = { payout: 'החזר כספי ב-15 לחודש', deduct: 'קיזוז מהתשלום הבא' };
+  // Recorded by hand in OUT. A hospitalization credit is NOT: it arrives from the Dashboard, where the same
+  // money closes («מומש בטיפולי חוץ») — so it can never be both refunded there and deducted here.
+  var ACTIVE_CREDIT_TYPES = ['sessions_not_held', 'discount', 'other'];
   var CREDIT_STATUS_LABELS = { pending: 'ממתין', paid: 'שולם', cancelled: 'בוטל' };
-  var CREDIT_TYPES    = ['days_unused', 'prepaid_return', 'other'];
+  var CREDIT_TYPES    = ['days_unused', 'prepaid_return', 'other', 'hospitalization_overpaid', 'sessions_not_held', 'discount'];
   var CREDIT_STATUSES = ['pending', 'paid', 'cancelled'];
 
   var CREDIT_RULE_LABELS = {
@@ -819,7 +828,10 @@
       createdAt: str(r.createdAt),
       createdBy: str(r.createdBy),
       updatedAt: str(r.updatedAt),
-      updatedBy: str(r.updatedBy)
+      updatedBy: str(r.updatedBy),
+      // 2026-12-03: '' (rows written before) reads as payout
+      settlement: str(r.settlement) === 'deduct' ? 'deduct' : 'payout',
+      appliedPaymentId: str(r.appliedPaymentId)
     };
   }
 
@@ -843,6 +855,7 @@
     var byDate = {}, order = [], grand = 0;
     (Array.isArray(credits) ? credits : []).map(normalizeCredit).forEach(function (c) {
       if (c.status !== 'pending') return;
+      if (c.settlement === 'deduct') return; // taken off a renewal, never paid out (2026-12-03)
       var key = c.payoutDate || '';
       if (!byDate[key]) { byDate[key] = { payoutDate: key, credits: [], total: 0 }; order.push(key); }
       byDate[key].credits.push(c);
@@ -872,6 +885,45 @@
    * already on a saved row is DROPPED, so reopening the modal never proposes a
    * duplicate of a decision already made.
    */
+  /* ---- Credits of an ACTIVE patient (2026-12-03, CHANGELOG-active-patient-credit.md) ---- */
+  function settlementOf(c) { return str(c && c.settlement) === 'deduct' ? 'deduct' : 'payout'; }
+  /* The deduct credit a renewal of `amountDue` may take: the OLDEST pending deduct credit of the client
+   * whose amount is above 0 and not above the month's sum. null when there is none. */
+  function openDeductCredit(credits, clientId, amountDue) {
+    var due = Number(amountDue);
+    var list = (Array.isArray(credits) ? credits : []).filter(function (c) {
+      var a = Number(c && c.amount);
+      return c && str(c.clientId) === str(clientId) && (str(c.status) || 'pending') === 'pending' &&
+        settlementOf(c) === 'deduct' && !str(c.appliedPaymentId) && isFinite(a) && a > 0 && (!(due > 0) || a <= due);
+    });
+    list.sort(function (a, b) {
+      var x = str(a.decidedDate) + str(a.createdAt), y = str(b.decidedDate) + str(b.createdAt);
+      return x < y ? -1 : x > y ? 1 : 0;
+    });
+    return list[0] || null;
+  }
+  /* Why a new active-patient credit cannot be saved yet ('' = it can). The source re-checks. */
+  function activeCreditProblem(f) {
+    if (ACTIVE_CREDIT_TYPES.indexOf(str(f && f.creditType)) < 0) return 'יש לבחור סיבת זיכוי';
+    var a = Number(f.amount);
+    if (!isFinite(a) || !(a > 0)) return 'יש להזין סכום זיכוי גדול מ-0';
+    if (Math.round(a * 100) !== a * 100) return 'סכום לא תקין';
+    if (a > 1000000) return 'סכום גבוה מדי';
+    if (!CREDIT_SETTLEMENT_LABELS[str(f.settlement)]) return 'יש לבחור איך יינתן הזיכוי';
+    if (str(f.creditType) === 'other' && !str(f.reason)) return 'יש לכתוב את סיבת הזיכוי';
+    return '';
+  }
+  /* The row saveCredit receives for a new active-patient credit. */
+  function buildActiveCredit(client, f, todayIso) {
+    var a = Number(f.amount);
+    return {
+      clientId: str(client.id), clientName: str(client.name), creditType: str(f.creditType),
+      allocationMonth: str(todayIso).slice(0, 7), calculatedAmount: a, amount: a,
+      reason: str(f.reason).slice(0, 1000), decidedDate: str(todayIso), status: 'pending',
+      settlement: str(f.settlement), notes: '', basis: JSON.stringify({ source: 'active_patient', entered: true })
+    };
+  }
+
   function buildCreditLines(existing, suggestions, today) {
     var saved = (Array.isArray(existing) ? existing : []).map(normalizeCredit);
     var seen = {};
@@ -911,6 +963,12 @@
     CREDIT_TYPES: CREDIT_TYPES,
     CREDIT_STATUSES: CREDIT_STATUSES,
     CREDIT_TYPE_LABELS: CREDIT_TYPE_LABELS,
+    CREDIT_SETTLEMENT_LABELS: CREDIT_SETTLEMENT_LABELS,
+    settlementOf: settlementOf,
+    openDeductCredit: openDeductCredit,
+    activeCreditProblem: activeCreditProblem,
+    buildActiveCredit: buildActiveCredit,
+    ACTIVE_CREDIT_TYPES: ACTIVE_CREDIT_TYPES,
     CREDIT_STATUS_LABELS: CREDIT_STATUS_LABELS,
     CREDIT_RULE_LABELS: CREDIT_RULE_LABELS,
     isoDate: isoDate,
