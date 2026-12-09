@@ -73,14 +73,46 @@ test('explicit multi-month advance follows its chosen period; same operation rep
   assert.equal(sb.rows('Payments').length, 1);
 });
 
-test('new unversioned requests fail closed, and explicit invalid future coverage writes nothing', () => {
+test('new unversioned requests fail closed, and an invalid explicit period (end before start) writes nothing', () => {
   const sb = setup(), req = request(sb, '2026-10-25');
   delete req.coverageIntent;
   assert.equal(sb.post(req).error, 'renewal_coverage_intent_required');
-  req.coverageIntent = 'advance'; req.payment.coverageStart = '2026-10-01'; req.payment.coverageEnd = '2026-10-31'; req.patch.nextBillingDate = '2026-11-01';
+  req.coverageIntent = 'advance'; req.payment.coverageStart = '2026-10-31'; req.payment.coverageEnd = '2026-10-01'; req.patch.nextBillingDate = '2026-10-02';
   assert.equal(sb.post(req).error, 'renewal_period_changed');
   assert.equal(sb.rows('FinancialOps').length, 0); assert.equal(sb.rows('Payments').length, 0);
   assert.equal(sb.rows('Clients')[0].nextBillingDate, CLIENT.nextBillingDate);
+});
+
+// 2026-12-03 (CHANGELOG-late-payment-coverage.md): a payment made AFTER its explicit period began is valid.
+// Before: refused 'renewal_period_changed' (the browser: «תאריך תשלום לא תקין»). The rule changed deliberately.
+test('late payment: an explicit period that started before the payment date is recorded as chosen', () => {
+  const sb = setup(), req = request(sb, '2026-10-25');
+  req.coverageIntent = 'advance'; req.payment.coverageStart = '2026-10-01'; req.payment.coverageEnd = '2026-10-31'; req.patch.nextBillingDate = '2026-11-01';
+  complete(sb, req);
+  const p = sb.rows('Payments')[0];
+  assert.deepEqual([p.paymentDate, p.coverageStart, p.coverageEnd, p.status], ['2026-10-25', '2026-10-01', '2026-10-31', 'paid']);
+  assert.equal(sb.rows('Clients')[0].nextBillingDate, '2026-11-01');
+});
+
+test('explicit period overlapping an already-PAID monthly period is refused before any write; extras never block', () => {
+  const sb = setup();
+  sb.seed('Payments', sb.ctx.PAYMENTS_HEADERS, [
+    { id: 'pay::ordinary-fixture::base::2026-10-01', clientId: CLIENT.id, billingType: 'monthly', dueDate: '2026-10-01', status: 'paid',
+      amountDue: 600, amountPaid: 600, paymentDate: '2026-09-30', coverageStart: '2026-10-01', coverageEnd: '2026-10-31' },
+    { id: 'pay::ordinary-fixture::chg-x::2026-11', clientId: CLIENT.id, billingType: 'extra', dueDate: '2026-11-05', status: 'paid',
+      amountDue: 100, amountPaid: 100, paymentDate: '2026-11-05' },
+  ]);
+  const req = request(sb, '2026-11-03');
+  req.coverageIntent = 'advance'; req.payment.coverageStart = '2026-10-25'; req.payment.coverageEnd = '2026-11-24'; req.patch.nextBillingDate = '2026-11-25';
+  const refused = sb.post(req);
+  assert.equal(refused.error, 'renewal_coverage_overlap');
+  assert.deepEqual(refused.overlap, { id: 'pay::ordinary-fixture::base::2026-10-01', start: '2026-10-01', end: '2026-10-31' });
+  assert.equal(sb.rows('FinancialOps').length, 0); assert.equal(sb.rows('Payments').length, 2);
+  // the period right after the paid one is accepted (late: paid on 3 Nov for a period from 1 Nov)
+  req.opId = 'ordinary-operation-0002'; req.payment.coverageStart = '2026-11-01'; req.payment.coverageEnd = '2026-11-30'; req.patch.nextBillingDate = '2026-12-01';
+  complete(sb, req);
+  assert.equal(sb.rows('Payments').length, 3);
+  assert.equal(sb.rows('Clients')[0].nextBillingDate, '2026-12-01');
 });
 
 test('exact existing legacy cycle keeps its ID and recorded period; another same-month row is not selected', () => {

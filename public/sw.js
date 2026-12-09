@@ -146,10 +146,12 @@
 // v54 (2026-12-04, money credits for active patients + hospitalization credits from the Dashboard):
 //   app.js, credits-ledger.js, index.html, style.css (CHANGELOG-active-patient-credit.md). Bumped from v53,
 //   which production serves (read from the live /sw.js on 2026-12-04, commit be05c04).
-// v55 is reserved for the late-payment renewal PR (#211), which merges first.
+// v55 (2026-12-09, late payment accepted; «חידוש ותשלום» refuses only an impossible/future date, a reversed
+//   period or an overlap with a paid period): app.js, credits-ledger.js, style.css
+//   (CHANGELOG-late-payment-coverage.md). Bumped from v54, which production serves (read from the live
+//   /sw.js on 2026-12-09, commit 8bc5bfd).
 // v56 (2026-12-09, packages ready to charge + one source of truth): package-pricing.js (catalog-priced chip +
-//   adjust, duplicate_open_offer message; CHANGELOG-package-ready-to-charge.md). Live v54 verified on
-//   2026-12-09 (commit 8bc5bfd); bump again from LIVE if the release order changes.
+//   adjust, duplicate_open_offer message; CHANGELOG-package-ready-to-charge.md). Bumped from v55 (#211).
 var CACHE = 'ezone-outpatient-v56';
 var SHELL = [
   './',
