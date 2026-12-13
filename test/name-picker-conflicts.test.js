@@ -792,6 +792,7 @@ test('F: e2e — PIN -> name picker (one button per SESSION_USERS name, no input
     await page.fill('#leadForm [name="name"]', 'ליד בדיקה');
     await page.fill('#leadForm [name="phone"]', '0521112222');
     await page.check('#leadForm [data-group="serviceType"] input[type="checkbox"] >> nth=0');
+    await page.evaluate(() => { document.getElementById('leadMore').open = true; }); // optional fields are folded (quick lead)
     await page.selectOption('#leadForm [name="location"]', 'רעננה הפרדס');
     await page.selectOption('#leadForm [name="house_of_origin"]', 'raanana');
     await page.fill('#leadForm [name="created"]', '2026-09-04');

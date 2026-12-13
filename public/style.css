@@ -1727,3 +1727,22 @@ body.controller-scope #globalSearch, body.controller-scope .gs-wrap { display: n
 .renew-credit { background: #eef8f1; border: 1px solid #5aa874; color: #1f4d2c; border-radius: 8px; padding: 8px 10px; overflow-wrap: anywhere; }
 /* «חידוש ותשלום»: the coverage line names what to fix when the payment date / period is refused (2026-12-03) */
 #renewCoveragePreview.renew-coverage-error { color: var(--red); font-weight: 600; }
+
+/* Quick lead + lead meetings (2026-12-13, CHANGELOG-lead-meetings.md) */
+.quick-lead-btn { white-space: nowrap; }
+.lead-more { border: 1px dashed var(--border, #d8d8e0); border-radius: 10px; padding: 6px 10px; }
+.lead-more > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.lead-more[open] > summary { margin-bottom: 8px; }
+.lead-meeting-slot:empty { display: none; }
+.lead-meeting-slot { margin: 8px 0; padding: 8px; border-radius: 10px; background: rgba(37, 211, 102, 0.08); }
+.lead-meeting-line { font-weight: 600; margin-bottom: 6px; }
+.lead-meeting-wa { display: flex; flex-wrap: wrap; gap: 6px; }
+.lead-meeting-wa .btn { text-decoration: none; }
+.lead-meeting-actions { margin-top: 6px; gap: 6px; }
+.lead-meeting-address { margin: 0; }
+.lead-meeting-summary { font-weight: 600; }
+@media (max-width: 600px) {
+  .lead-meeting-wa .btn { flex: 1 1 100%; text-align: center; }
+  /* the extra «+ ליד» button must never push the top bar past a 360px screen */
+  .topbar-right { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; min-width: 0; }
+}

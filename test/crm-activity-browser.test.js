@@ -432,6 +432,7 @@ test('browser: a new lead with a contact person — optional, validated, shown o
   await page.fill('#leadForm [name="name"]', 'נועם ישראלי');
   await page.fill('#leadForm [name="phone"]', '0501234599');
   await page.locator('#leadForm [data-group="serviceType"] input[type="checkbox"]').first().check();
+  await page.evaluate(() => { document.getElementById('leadMore').open = true; }); // optional fields are folded (quick lead)
   await page.selectOption('#leadForm [name="location"]', { index: 1 });
   await page.selectOption('#leadForm [name="house_of_origin"]', 'external');
   await page.selectOption('#leadForm [name="assignedTo"]', 'ורד');

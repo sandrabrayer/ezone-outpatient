@@ -523,6 +523,18 @@ One candidate tree on `codex/out192-on-live-crm193-candidate-20261122`, aligned 
   per-session patient (start + 1 month) — relevant now that a one-time lead becomes one.
 - Details: `CHANGELOG-one-time-psychiatric.md`.
 
+## Outpatient: quick lead + lead meetings with WhatsApp (Dec 13, 2026 — draft PR, not released)
+
+- «+ ליד» on every tab; required only name / phone / treatment type.
+- «📅 קביעת פגישה» on a lead card → `LeadMeetings` sheet (append-only) → WhatsApp (wa.me) to the
+  therapist, the patient and the contact person, with address + Google Maps + Waze. Addresses:
+  רעננה אשר — אשר 17 · רמות השבים — התרנגול 12 · רעננה הפרדס — פרדס משותף 65.
+- **Therapists contract**: read `getLeadMeetingsFeed` (`ONE_TIME_SESSIONS_SECRET`) and mirror as
+  `olm_<id>` Schedule rows («פגישת היכרות», never reported / paid); `/feeds/out-one-time-busy`
+  also excludes `olm_<excludeOneTimeId>`; new read-only `/feeds/out-therapist-contacts`
+  (Railway `OUT_THERAPIST_CONTACTS_SECRET` = outpatient Script Property of the same name).
+  Separate PR in `ezone-therapists` — deploy it first.
+
 ## Outpatient: one-time session «+ טיפול חד פעמי» (Nov 11, 2026 — PR open, not released)
 
 - ורד schedules ONE session per patient (package patient outside the package, or a

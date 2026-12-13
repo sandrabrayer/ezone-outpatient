@@ -152,7 +152,10 @@
 //   /sw.js on 2026-12-09, commit 8bc5bfd).
 // v56 (2026-12-09, packages ready to charge + one source of truth): package-pricing.js (catalog-priced chip +
 //   adjust, duplicate_open_offer message; CHANGELOG-package-ready-to-charge.md). Bumped from v55 (#211).
-var CACHE = 'ezone-outpatient-v56';
+// v57 (2026-12-13, quick lead + lead meetings with WhatsApp): new public/lead-meeting.js + its script tag,
+//   index.html, app.js, style.css (CHANGELOG-lead-meetings.md). Bumped from v56, the latest in the
+//   deployed branch (the live /sw.js was not reachable from the build sandbox).
+var CACHE = 'ezone-outpatient-v57';
 var SHELL = [
   './',
   './index.html',

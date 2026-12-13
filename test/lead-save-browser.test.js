@@ -104,6 +104,7 @@ async function addLead(page) {
   await page.fill('#leadForm [name="name"]', B.name);
   await page.fill('#leadForm [name="phone"]', B.phone);
   await page.locator('#leadForm [data-group="serviceType"] input[type="checkbox"]').first().check();
+  await page.evaluate(() => { document.getElementById('leadMore').open = true; }); // optional fields are folded (quick lead)
   await page.selectOption('#leadForm [name="location"]', B.location);
   await page.selectOption('#leadForm [name="house_of_origin"]', B.house_of_origin);
   await page.fill('#leadForm [name="created"]', B.created);

@@ -303,6 +303,9 @@
     sessionLogError: '',
     therapistNames: [],  // names-only TherapistRates roster for the plan UI (fail-soft [])
     oneTimeSessions: null, // טיפולים חד פעמיים (getOneTimeSessions); null = not loaded — never shown as «none»
+    leadMeetings: null,    // פגישות לידים (getLeadMeetings); null = not loaded — never shown as «none»
+    leadMeetingAddresses: null, // clinic location → address (from the source; module fallback)
+    therapistPhones: {},   // therapist name → 05XXXXXXXX (from the therapists app; {} = WhatsApp asks)
     payoutMonth: '',     // 'YYYY-MM' for the payout view; defaults to current month
     payoutSearch: '',    // per-tab name search (therapist name) for the payout view
     payoutExpanded: {},  // therapist name -> expanded session detail (bool)
@@ -6827,6 +6830,217 @@
     }).finally(function () { busyEnd(btn); });
   }
 
+  // ===== Lead meetings (פגישה לליד, 2026-12-13, CHANGELOG-lead-meetings.md) =====
+  // A meeting for a LEAD with a roster therapist at a clinic address. The source
+  // (Apps Script) owns it; the therapists app mirrors it into the therapist's diary.
+  // After saving, ready WhatsApp messages (wa.me — never sent automatically) go to
+  // the therapist (number from the therapists app) and to the patient / contact person.
+  var LM_GAP_LABEL = 'פגישות לידים';
+  async function apiGetLeadMeetings() {
+    var r = await apiFetch('/api/sheets?action=getLeadMeetings', { cache: 'no-store' });
+    var data = null;
+    try { data = await r.json(); } catch (_) { data = null; }
+    if (!r.ok || !data || typeof data !== 'object' || data.ok !== true || !Array.isArray(data.meetings)) throw new Error('lead_meetings_unavailable');
+    return data;
+  }
+  function applyLeadMeetingsData(d) {
+    state.leadMeetings = d && Array.isArray(d.meetings) ? d.meetings : null;
+    state.leadMeetingAddresses = d && d.addresses && typeof d.addresses === 'object' ? d.addresses : null;
+    state.therapistPhones = d && d.therapistPhones && typeof d.therapistPhones === 'object' ? d.therapistPhones : {};
+  }
+  async function lmReload() {
+    try {
+      applyLeadMeetingsData(await apiGetLeadMeetings());
+      state.loadGaps = (state.loadGaps || []).filter(function (g) { return g !== LM_GAP_LABEL; });
+    } catch (e) { console.warn('[ezone] lead meetings reload failed:', e.message); }
+  }
+  function lmAddresses() {
+    return state.leadMeetingAddresses || (window.LeadMeeting ? window.LeadMeeting.ADDRESSES : {});
+  }
+  function lmLeadById(id) {
+    return state.leads.find(function (l) { return String(l.id) === String(id); }) || null;
+  }
+  /* WhatsApp links for one meeting (kind: invite | update | cancel). Built with
+   * DOM nodes + textContent, so no value is ever parsed as HTML. */
+  function lmWaButtons(m, lead, kind) {
+    var LM = window.LeadMeeting, box = document.createElement('div');
+    box.className = 'lead-meeting-wa';
+    if (!LM || !m) return box;
+    var opts = { kind: kind, addresses: lmAddresses() };
+    function link(label, phone, text, title) {
+      var a = document.createElement('a');
+      a.className = 'btn btn-wa';
+      a.href = LM.waUrl(phone, text);
+      a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.textContent = label;
+      if (title) a.title = title;
+      box.appendChild(a);
+    }
+    var thPhone = (state.therapistPhones || {})[m.therapist] || '';
+    link('📤 וואטסאפ ל' + m.therapist, thPhone, LM.therapistMessage(m, lead, opts),
+      thPhone ? '' : 'אין מספר במערכת — וואטסאפ ישאל למי לשלוח');
+    if (lead) {
+      link('📤 וואטסאפ למטופל/ת (' + (lead.name || '') + ')', lead.phone, LM.patientMessage(m, lead, opts));
+      if (lead.contactPhone) {
+        var cn = (lead.contactName || '').trim();
+        link('📤 וואטסאפ לאיש הקשר' + (cn ? ' (' + cn + ')' : ''), lead.contactPhone,
+          LM.patientMessage(m, lead, Object.assign({ recipient: cn || 'שלום' }, opts)));
+      }
+    }
+    return box;
+  }
+  /* The «פגישה» line on a lead card: the next scheduled meeting + its WhatsApp links. */
+  function lmCardSlot(l) {
+    var LM = window.LeadMeeting;
+    var slot = document.createElement('div');
+    slot.className = 'lead-meeting-slot';
+    if (!LM) return slot;
+    if (!Array.isArray(state.leadMeetings)) {
+      slot.innerHTML = '<div class="meta crm-na">פגישות: המידע אינו זמין</div>';
+      return slot;
+    }
+    var m = LM.nextFor(state.leadMeetings, l.id, today());
+    if (!m) return slot;
+    var line = document.createElement('div');
+    line.className = 'lead-meeting-line';
+    var wd = LM.weekday(m.date);
+    line.textContent = '📅 פגישה: ' + (wd ? 'יום ' + wd + ' ' : '') + LM.dateHe(m.date) + ' ' + m.time +
+      ' · ' + m.therapist + ' · ' + m.location;
+    slot.appendChild(line);
+    slot.appendChild(lmWaButtons(m, l, 'invite'));
+    if (state.role === 'editor') {
+      var row = document.createElement('div');
+      row.className = 'row lead-meeting-actions';
+      var ed = document.createElement('button');
+      ed.type = 'button'; ed.className = 'btn btn-ghost'; ed.textContent = 'שינוי מועד';
+      ed.onclick = function () { openLeadMeetingModal(l, m, 'edit'); };
+      var cx = document.createElement('button');
+      cx.type = 'button'; cx.className = 'btn btn-ghost'; cx.textContent = 'ביטול פגישה';
+      cx.onclick = function () { openLeadMeetingModal(l, m, 'cancel'); };
+      row.appendChild(ed); row.appendChild(cx);
+      slot.appendChild(row);
+    }
+    return slot;
+  }
+
+  var lmCtx = null; // { lead, meeting, mode: 'create' | 'edit' | 'cancel', draftId, opId }
+  function openLeadMeetingModal(lead, meeting, mode) {
+    var LM = window.LeadMeeting;
+    if (!LM || !lead) return;
+    mode = mode || (meeting ? 'edit' : 'create');
+    lmCtx = { lead: lead, meeting: meeting || null, mode: mode,
+      draftId: window.OneTimeSessions ? window.OneTimeSessions.newId() : '',
+      opId: window.OneTimeSessions ? window.OneTimeSessions.newId() : '' };
+    var f = $('#leadMeetingForm'), cf = $('#leadMeetingCancelForm');
+    f.reset(); cf.reset();
+    $('#leadMeetingMsg').textContent = '';
+    $('#leadMeetingDone').hidden = true;
+    $('#leadMeetingTitle').textContent = mode === 'cancel' ? 'ביטול פגישה' : mode === 'edit' ? 'שינוי פגישה' : 'קביעת פגישה';
+    $('#leadMeetingFor').textContent = 'ליד: ' + (lead.name || '') + (lead.phone ? ' · ' + lead.phone : '');
+    f.hidden = mode === 'cancel';
+    cf.hidden = mode !== 'cancel';
+    // Therapist menu: the roster (TherapistRates names). A stored name no longer
+    // on the roster stays selectable for an edit.
+    var sel = $('#leadMeetingTherapist');
+    sel.innerHTML = '';
+    var names = (state.therapistNames || []).slice();
+    if (meeting && meeting.therapist && names.indexOf(meeting.therapist) < 0) names.unshift(meeting.therapist);
+    var ph = document.createElement('option'); ph.value = ''; ph.textContent = names.length ? '— בחירת מטפל/ת —' : 'רשימת המטפלים לא נטענה';
+    sel.appendChild(ph);
+    names.forEach(function (n) {
+      var o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o);
+    });
+    var loc = $('#leadMeetingLocation');
+    loc.innerHTML = '';
+    var ph2 = document.createElement('option'); ph2.value = ''; ph2.textContent = '— בחירת מקום —'; loc.appendChild(ph2);
+    var addrs = lmAddresses();
+    Object.keys(addrs).forEach(function (k) {
+      var o = document.createElement('option'); o.value = k; o.textContent = k + ' — ' + addrs[k]; loc.appendChild(o);
+    });
+    if (meeting) {
+      sel.value = meeting.therapist; f.date.value = meeting.date; f.time.value = meeting.time;
+      loc.value = meeting.location; f.note.value = meeting.note || '';
+    } else {
+      f.date.value = today();
+      // the lead's own branch, when it is one of the clinic locations
+      if (lead.location && Object.prototype.hasOwnProperty.call(addrs, lead.location)) loc.value = lead.location;
+    }
+    lmShowAddress();
+    $('#leadMeetingModal').hidden = false;
+  }
+  function closeLeadMeetingModal() { var m = $('#leadMeetingModal'); if (m) m.hidden = true; lmCtx = null; }
+  function lmShowAddress() {
+    var loc = $('#leadMeetingLocation'), out = $('#leadMeetingAddress');
+    if (!loc || !out) return;
+    var a = window.LeadMeeting ? window.LeadMeeting.addressOf(loc.value, lmAddresses()) : '';
+    out.textContent = a ? '📍 ' + a : '';
+  }
+  function lmShowDone(meeting, lead, kind) {
+    var LM = window.LeadMeeting;
+    $('#leadMeetingForm').hidden = true;
+    $('#leadMeetingCancelForm').hidden = true;
+    var wd = LM.weekday(meeting.date);
+    $('#leadMeetingTitle').textContent = kind === 'cancel' ? 'הפגישה בוטלה' : kind === 'update' ? 'הפגישה עודכנה' : 'הפגישה נקבעה ✓';
+    $('#leadMeetingSummary').textContent = (wd ? 'יום ' + wd + ' ' : '') + LM.dateHe(meeting.date) + ' בשעה ' + meeting.time +
+      ' · ' + meeting.therapist + ' · ' + meeting.location + (meeting.address ? ' (' + meeting.address + ')' : '');
+    var wa = $('#leadMeetingWa');
+    wa.innerHTML = '';
+    wa.appendChild(lmWaButtons(meeting, lead, kind));
+    $('#leadMeetingDone').hidden = false;
+  }
+  async function submitLeadMeeting(form) {
+    var LM = window.LeadMeeting, ctx = lmCtx;
+    if (!LM || !ctx) return;
+    var submit = $('#leadMeetingSubmit');
+    if (busyIs(submit)) return;
+    var fd = new FormData(form);
+    var fields = {
+      therapist: String(fd.get('therapist') || '').trim(), date: String(fd.get('date') || '').trim(),
+      time: String(fd.get('time') || '').trim(), location: String(fd.get('location') || '').trim(),
+      note: String(fd.get('note') || '').trim()
+    };
+    var names = (state.therapistNames || []).slice();
+    if (ctx.meeting && ctx.meeting.therapist) names.push(ctx.meeting.therapist);
+    var bad = LM.validate(fields, names, lmAddresses());
+    if (bad) { $('#leadMeetingMsg').textContent = LM.errorText(bad); return; }
+    busyStart(submit);
+    try {
+      var res, kind;
+      if (ctx.mode === 'create') {
+        res = await apiPostAction('createLeadMeeting', { meeting: Object.assign({ id: ctx.draftId, leadId: ctx.lead.id }, fields) });
+        kind = 'invite';
+      } else {
+        var changes = {};
+        Object.keys(fields).forEach(function (k) { if (String(ctx.meeting[k] || '') !== fields[k]) changes[k] = fields[k]; });
+        if (!Object.keys(changes).length) { $('#leadMeetingMsg').textContent = LM.errorText('no_changes'); return; }
+        res = await apiPostAction('updateLeadMeeting', { id: ctx.meeting.id, expectedRevision: ctx.meeting.revision, opId: ctx.opId, changes: changes });
+        kind = 'update';
+      }
+      await lmReload();
+      render();
+      lmShowDone(res.meeting, ctx.lead, kind);
+    } catch (e) {
+      $('#leadMeetingMsg').textContent = LM.errorText(e && e.message);
+    } finally { busyEnd(submit); }
+  }
+  async function submitLeadMeetingCancel(form) {
+    var LM = window.LeadMeeting, ctx = lmCtx;
+    if (!LM || !ctx || !ctx.meeting) return;
+    var submit = $('#leadMeetingCancelSubmit');
+    if (busyIs(submit)) return;
+    var reason = String(new FormData(form).get('reason') || '').trim();
+    if (reason.length < 2 || reason.length > 200) { $('#leadMeetingMsg').textContent = LM.errorText('bad_reason'); return; }
+    busyStart(submit);
+    try {
+      var res = await apiPostAction('cancelLeadMeeting', { id: ctx.meeting.id, expectedRevision: ctx.meeting.revision, opId: ctx.opId, reason: reason });
+      await lmReload();
+      render();
+      lmShowDone(res.meeting, ctx.lead, 'cancel');
+    } catch (e) {
+      $('#leadMeetingMsg').textContent = LM.errorText(e && e.message);
+    } finally { busyEnd(submit); }
+  }
+
   function leadCard(l, stage) {
     var card = document.createElement('div');
     card.className = 'card';
@@ -6882,8 +7096,13 @@
       (l.note ? '<div class="note">' + escapeHtml(l.note) + '</div>' : '') +
       agreementFields + paymentInfoHtml +
       '<div class="intro-slot"></div>' +
+      '<div class="lead-meeting-host"></div>' +
       crmBlockHtml('lead', l) +
       '<div class="actions edit-only"></div>';
+
+    // פגישה לליד (2026-12-13): the next scheduled meeting + its WhatsApp links
+    var lmHost = $('.lead-meeting-host', card);
+    if (lmHost) lmHost.appendChild(lmCardSlot(l));
 
     if (stage.id === 'intro') {
       var slot = $('.intro-slot', card);
@@ -6940,6 +7159,15 @@
         convert.textContent = '← הפוך למטופל פעיל';
         convert.onclick = function () { openActivateModal(l); };
         actions.appendChild(convert);
+      }
+      // פגישה לליד (2026-12-13): schedule a meeting with a roster therapist (no money).
+      if (window.LeadMeeting && Array.isArray(state.leadMeetings) && !window.LeadMeeting.nextFor(state.leadMeetings, l.id, today())) {
+        var lmBtn = document.createElement('button');
+        lmBtn.className = 'btn btn-primary lead-meeting-btn';
+        lmBtn.textContent = '📅 קביעת פגישה';
+        lmBtn.title = 'פגישה עם מטפל/ת + הודעת וואטסאפ למטפל/ת ולמטופל/ת';
+        lmBtn.onclick = function () { openLeadMeetingModal(l, null, 'create'); };
+        actions.appendChild(lmBtn);
       }
       // טיפול חד פעמי לליד (2026-11-16, CHANGELOG-one-time-psychiatric.md): a person who is
       // not a patient yet books ONE session (e.g. ייעוץ פסיכיאטרי). Saving moves the lead to
@@ -7919,7 +8147,8 @@
     var wrap = formLocationWrap(form);
     if (wrap) wrap.classList.remove('field-hidden');
     var sel = $('select[name="location"]', form);
-    if (sel) sel.required = true;
+    // Quick lead (2026-12-13): סניף is optional on a lead; still required when activating a patient.
+    if (sel) sel.required = form.id !== 'leadForm';
   }
 
   // --- modals ------------------------------------------------------------
@@ -7975,15 +8204,23 @@
     } else {
       f.created.value = today();
       f.house_of_origin.value = '';
-      f.house_of_origin.required = true;
+      // Quick lead (2026-12-13): only name, phone and treatment type are required.
+      f.house_of_origin.required = false;
       if (f.assignedTo) {
         $$('option[data-legacy]', f.assignedTo).forEach(function (o) { o.remove(); });
         pruneAssigneeOptions(f.assignedTo, '');
-        f.assignedTo.value = ''; f.assignedTo.required = true;
+        // Default: the signed-in user when assignable; otherwise optional (never blocks a quick lead).
+        var me = state.user || '';
+        var assignable = me && Array.prototype.some.call(f.assignedTo.options, function (o) { return o.value === me; });
+        f.assignedTo.value = assignable ? me : '';
+        f.assignedTo.required = false;
       }
     }
+    // the optional block is folded for a new lead, open when editing an existing one
+    var more = $('#leadMore'); if (more) more.open = !!lead;
     updateLocationVisibility(f);
     m.hidden = false;
+    try { f.name.focus(); } catch (_) {}
   }
   function closeLeadModal() { $('#leadModal').hidden = true; editingLeadId = null; }
 
@@ -9524,7 +9761,9 @@
         // rates ever cross. Fail-soft: the pickers just show no roster options.
         apiGetTherapistNames().catch(function () { return { names: [] }; }),
         // One-time sessions (טיפול חד פעמי): soft — a failed read is a load gap, never «none».
-        apiGetOneTimeSessions().catch(function (ote) { noteLoadGap(gaps, OTS_GAP_LABEL, ote); return null; })
+        apiGetOneTimeSessions().catch(function (ote) { noteLoadGap(gaps, OTS_GAP_LABEL, ote); return null; }),
+        // Lead meetings (2026-12-13): soft — a failed read is a load gap, never «no meetings».
+        apiGetLeadMeetings().catch(function (lme) { noteLoadGap(gaps, LM_GAP_LABEL, lme); return null; })
       ]);
       state.loadGaps = gaps;
       state.tasks = results[7];
@@ -9532,6 +9771,7 @@
       state.offers = results[9];
       state.therapistNames = (results[10] && Array.isArray(results[10].names)) ? results[10].names : [];
       state.oneTimeSessions = Array.isArray(results[11]) ? results[11] : null;
+      applyLeadMeetingsData(results[12]);
       // The main read succeeded, so the session is valid: only now fetch the price / pay
       // constants (a signed-out page never even requests them). Render below needs them.
       await loadProtectedScripts();
@@ -9682,6 +9922,16 @@
     on('#dashPatientSearch', 'input', function (e) { state.dashSearch = e.target.value; renderDashPatientSearch(); });
     on('#leadsSearch', 'input', function (e) { state.leadSearch = e.target.value; renderLeads(); });
     on('#addLeadBtn', 'click', function () { openLeadModal(null); });
+    // Quick lead from every tab (2026-12-13)
+    on('#quickLeadBtn', 'click', function () { openLeadModal(null); });
+    var lmForm = $('#leadMeetingForm');
+    if (lmForm) lmForm.addEventListener('submit', function (e) { e.preventDefault(); submitLeadMeeting(e.target); });
+    var lmCancelForm = $('#leadMeetingCancelForm');
+    if (lmCancelForm) lmCancelForm.addEventListener('submit', function (e) { e.preventDefault(); submitLeadMeetingCancel(e.target); });
+    on('#leadMeetingLocation', 'change', lmShowAddress);
+    // A required field inside the folded «פרטים נוספים» opens it instead of failing silently.
+    var leadFormEl = $('#leadForm');
+    if (leadFormEl) leadFormEl.addEventListener('invalid', function () { var d = $('#leadMore'); if (d) d.open = true; }, true);
     on('#clientsSearch', 'input', function (e) { state.clientSearch = e.target.value; renderClients(); });
     var myDayBox = $('#myDay');
     if (myDayBox) myDayBox.addEventListener('click', function (e) {
@@ -9759,7 +10009,7 @@
 
     $$('[data-close]').forEach(function (b) {
       b.addEventListener('click', function () {
-        closeLeadModal(); closeAgreementModal(); closeActivateModal(); closeExitModal(); closeDirectClientModal(); closeEditClientModal(); closeSettingsModal(); closeNotRelevantReasonModal(); closeRemoveLeadModal(); closeDuplicateLeadModal(); closeAddChargeModal(); closeEditChargeModal(); closeEditAmountModal(); closeRenewModal(); closeMergeClientsModal(); closeSessionModal(); closeContinuationToOutpatientModal(); closeStopAlertModal(); closeResumeTreatmentModal(); closeRestoreClientModal(); closeCreditsModal(); closeActiveCreditModal(); closeMarkCreditPaidModal(); closeContactModal(); closeTaskModal(); closeDeferModal(); closeTaskDoneModal(); closeTaskMoreModal(); closeVoidContactModal(); closeOtsModal(); closeOtsCancelModal(); closeClientSessionsModal();
+        closeLeadModal(); closeAgreementModal(); closeActivateModal(); closeExitModal(); closeDirectClientModal(); closeEditClientModal(); closeSettingsModal(); closeNotRelevantReasonModal(); closeRemoveLeadModal(); closeDuplicateLeadModal(); closeAddChargeModal(); closeEditChargeModal(); closeEditAmountModal(); closeRenewModal(); closeMergeClientsModal(); closeSessionModal(); closeContinuationToOutpatientModal(); closeStopAlertModal(); closeResumeTreatmentModal(); closeRestoreClientModal(); closeCreditsModal(); closeActiveCreditModal(); closeMarkCreditPaidModal(); closeContactModal(); closeTaskModal(); closeDeferModal(); closeTaskDoneModal(); closeTaskMoreModal(); closeVoidContactModal(); closeOtsModal(); closeOtsCancelModal(); closeClientSessionsModal(); closeLeadMeetingModal();
       });
     });
 
@@ -10070,7 +10320,7 @@
         busyStart(submit);
         addLeadFromForm(form);
         persist()
-          .then(function () { toast('נשמר'); closeLeadModal(); render(); })
+          .then(function () { toast(state.view === 'leads' ? 'נשמר' : 'הליד נשמר — נמצא בטאב «לידים»'); closeLeadModal(); render(); })
           .catch(function (err) { toast('שגיאה: ' + err.message, true); })
           .finally(function () { busyEnd(submit); });
       }

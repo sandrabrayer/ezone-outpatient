@@ -22,6 +22,7 @@ test('OUT journey: inquiry/contact/meeting → admission → original referral a
   await page.fill('#leadForm [name="name"]', NAME);
   await page.fill('#leadForm [name="phone"]', PHONE);
   await page.locator('#leadForm [data-group="serviceType"] input[type="checkbox"]').first().check();
+  await page.evaluate(() => { document.getElementById('leadMore').open = true; }); // optional fields are folded (quick lead)
   await page.selectOption('#leadForm [name="location"]', 'רעננה הפרדס');
   await page.selectOption('#leadForm [name="house_of_origin"]', 'external');
   await page.selectOption('#leadForm [name="assignedTo"]', 'ורד');
