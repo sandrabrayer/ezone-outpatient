@@ -31,6 +31,18 @@
 > Use the [isolated Google drill](docs/google-operational-drill.md) for runtime
 > evidence. It is not part of deployment and must not use this repo's clasp target.
 
+## Lead meetings + therapist WhatsApp numbers — configuration (2026-12-13)
+
+New, **optional** Apps Script Script Property **`OUT_THERAPIST_CONTACTS_SECRET`** on the
+outpatient script — random, ≥ 32 characters, distinct from every other key, never in code, PR,
+chat or log. The SAME value goes into the therapists app's Railway variable
+`OUT_THERAPIST_CONTACTS_SECRET`. It unlocks only the therapists app's read-only
+`/feeds/out-therapist-contacts` (names + mobile numbers of active therapists). Unset → the
+therapist WhatsApp button opens WhatsApp without a number; nothing else changes.
+The lead-meeting mirror uses the existing `ONE_TIME_SESSIONS_SECRET`; the diary check uses the
+existing `OUT_ONE_TIME_BUSY_SECRET`. New sheet `LeadMeetings` is created by the first meeting.
+Deploy the therapists-app PR first. See `CHANGELOG-lead-meetings.md`.
+
 ## One-time sessions — configuration (2026-11-11)
 
 New Apps Script Script Property **`ONE_TIME_SESSIONS_SECRET`** on the outpatient

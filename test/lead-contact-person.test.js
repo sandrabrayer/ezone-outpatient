@@ -107,7 +107,10 @@ test('wiring: the form section, optional fields, validation, card line, call for
     assert.ok(form.includes('name="' + n + '"'), n);
     assert.equal(new RegExp('name="' + n + '"[^>]*required').test(form), false, n + ' is optional');
   }
-  assert.ok(form.indexOf('פרטי המטופל') < form.indexOf('פרטי הפונה') && form.indexOf('פרטי הפונה') < form.indexOf('פרטים נוספים'), 'the Dashboard order');
+  // Quick lead (2026-12-13, CHANGELOG-lead-meetings.md): the patient's details first, then the folded
+  // «פרטים נוספים (לא חובה)» block that holds the contact person (still optional, still in this form).
+  const more = form.indexOf('<details class="wide lead-more"');
+  assert.ok(form.indexOf('פרטי המטופל') < more && more < form.indexOf('פרטי הפונה'), 'patient first, contact person folded under «פרטים נוספים»');
   // the Dashboard CRM's relation list
   assert.match(APP, /var CONTACT_RELATIONS = \['מטופל', 'אמא', 'אבא', 'אח\/אחות', 'בן\/בת', 'בן\/בת זוג', 'סבא\/סבתא', 'קרוב משפחה', 'חבר\/חברה', 'עו"ס', 'אחר'\];/);
   // read from the sheet, always sent back (so the source can tell an old tab apart)

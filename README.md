@@ -408,6 +408,11 @@ checkout ever drifts back.
   reason:'unknown_type' }` — all three **write nothing**. Only the two fields
   change on the matched row; every other cell is preserved. See
   `CHANGELOG-set-clinical-type.md`. **Requires an Apps Script redeploy.**
+- **Lead meetings (פגישה לליד, 2026-12-13)** — `GET /exec?action=getLeadMeetingsFeed&secret=<ONE_TIME_SESSIONS_SECRET>`
+  is the therapists app's mirror feed (allowlisted, no money; the Node proxy refuses it from a browser).
+  Internal actions: `getLeadMeetings` / `createLeadMeeting` / `updateLeadMeeting` / `cancelLeadMeeting`.
+  Therapist WhatsApp numbers are read from the therapists app (`OUT_THERAPIST_CONTACTS_SECRET`, optional).
+  See `CHANGELOG-lead-meetings.md`.
 - **One-time sessions (טיפול חד פעמי, 2026-11-11)** — `GET /exec?action=getOneTimeSessionsFeed&secret=<ONE_TIME_SESSIONS_SECRET>`
   is the therapists app's **price-free** schedule feed (fail-closed, ≥ 32-char secret; the
   Node proxy refuses it from a browser). The outcome comes back through

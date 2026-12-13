@@ -5,6 +5,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Quick lead + meeting for a lead with WhatsApp — DRAFT (2026-12-13)
+- «+ ליד» in the top bar on every tab; required only name, phone and treatment type — the rest is folded under «פרטים נוספים (לא חובה)».
+- «📅 קביעת פגישה» on a lead card: therapist from the roster, one of three clinic addresses; ready WhatsApp messages to the therapist (number from the therapists app), the patient and the contact person, with address + Google Maps + Waze. Change / cancel send matching messages.
+- New `LeadMeetings` sheet + actions; mirrored to the therapists app's diary via `getLeadMeetingsFeed`. New optional Script Property `OUT_THERAPIST_CONTACTS_SECRET`. SW v57. See CHANGELOG-lead-meetings.md.
+
 ### אילנה יופה / therapist names with invisible characters — DRAFT (2026-12-03)
 - A therapist name carrying an RTL mark, NBSP, zero-width space or double space now resolves to its single `TherapistRates` row (exact match still wins; ambiguity fails closed). One-time sessions compare canonical names (alias + normalisation) instead of the raw text.
 - `setClinicalType` no longer collapses a two-therapist plan (e.g. «טיפול משפחתי, טיפול משלים») to the last pushed type; single-type plans behave as before.

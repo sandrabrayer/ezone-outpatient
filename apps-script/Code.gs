@@ -679,7 +679,8 @@ function _isTextForcedColumn(name, headers) {
   // same-named cells.
   var crm = (headers === TASKS_HEADERS || headers === ACTIVITY_HEADERS) && CRM_TEXT_COLUMNS[name];
   var ots = typeof ONE_TIME_SESSION_HEADERS !== 'undefined' && headers === ONE_TIME_SESSION_HEADERS && ONE_TIME_TEXT_COLUMNS[name];
-  return !!(PHONE_COLUMNS[name] || STAMP_COLUMNS[name] || PACKAGE_TEXT_COLUMNS[name] || crm || ots);
+  var lm = typeof LEAD_MEETING_HEADERS !== 'undefined' && headers === LEAD_MEETING_HEADERS && LEAD_MEETING_TEXT_COLUMNS[name];
+  return !!(PHONE_COLUMNS[name] || STAMP_COLUMNS[name] || PACKAGE_TEXT_COLUMNS[name] || crm || ots || lm);
 }
 
 /* Force '@' (plain text) format on any phone / stamp columns in this sheet,
@@ -9452,6 +9453,9 @@ var SOURCE_GET_AUTH = {
   getOneTimeSessions: 'OUTPATIENT_PROXY_SECRET',
   getOneTimeServices: 'OUTPATIENT_PROXY_SECRET',
   getOneTimeSessionsFeed: 'ONE_TIME_SESSIONS_SECRET',
+  // Lead meetings (2026-12-13): internal list + the therapists app's mirror feed (same secret as the OTS mirror).
+  getLeadMeetings: 'OUTPATIENT_PROXY_SECRET',
+  getLeadMeetingsFeed: 'ONE_TIME_SESSIONS_SECRET',
   // Package catalog (managers): price-free reads, their own scoped secret.
   getPackageCatalogPublic: 'PACKAGE_CATALOG_SECRET',
   getPackageRequestStatus: 'PACKAGE_CATALOG_SECRET'
@@ -9545,6 +9549,10 @@ var SOURCE_POST_AUTH = {
   updateOneTimeSession: 'OUTPATIENT_PROXY_SECRET',
   cancelOneTimeSession: 'OUTPATIENT_PROXY_SECRET',
   markOneTimeSession: 'OUTPATIENT_PROXY_SECRET',
+  // Lead meetings (2026-12-13): internal writes through the Node proxy only. No money.
+  createLeadMeeting: 'OUTPATIENT_PROXY_SECRET',
+  updateLeadMeeting: 'OUTPATIENT_PROXY_SECRET',
+  cancelLeadMeeting: 'OUTPATIENT_PROXY_SECRET',
   // Package catalog: managers submit with their own secret; every admin
   // action ALSO needs the CATALOG_ADMIN assertion (see _sourceAuthOk).
   createPackageRequest: 'PACKAGE_REQUEST_SECRET',
@@ -9672,6 +9680,8 @@ function doGet(e) {
     if (action === 'getOneTimeSessions') return _json(_otsList());
     if (action === 'getOneTimeServices') return _json(_otsServices());
     if (action === 'getOneTimeSessionsFeed') return _json(_otsFeed());
+    if (action === 'getLeadMeetings') return _json(_lmList());
+    if (action === 'getLeadMeetingsFeed') return _json(_lmFeed());
     // Package catalog (managers): price-free explicit views only.
     if (action === 'getPackageCatalogPublic') return _json(_pkgPublicCatalog());
     if (action === 'getPackageRequestStatus') return _json(_pkgManagerStatus(e && e.parameter));
@@ -9978,6 +9988,9 @@ function doPost(e) {
     if (action === 'updateOneTimeSession') return _json(_otsUpdate(payload));
     if (action === 'cancelOneTimeSession') return _json(_otsCancel(payload));
     if (action === 'markOneTimeSession') return _json(_otsRecordOutcome(payload, 'outpatient'));
+    if (action === 'createLeadMeeting') return _json(_lmCreate(payload));
+    if (action === 'updateLeadMeeting') return _json(_lmUpdate(payload));
+    if (action === 'cancelLeadMeeting') return _json(_lmCancel(payload));
     // Package catalog. Managers: createPackageRequest (own secret, safe view).
     // Vered-only admin actions already passed the CATALOG_ADMIN assertion in
     // _sourceAuthOk above; each handler returns fixed error codes only.
@@ -10070,7 +10083,7 @@ var INTEGRITY_SNAPSHOT_PREFIX = 'outpatient-';
 var INTEGRITY_SNAPSHOT_RE = /^outpatient-(\d{4})-(\d{2})-(\d{2})$/;
 // Clients keep their existing names for sentinel lookup and old backups.
 // Only these exact daily families are eligible for this job's retention.
-var INTEGRITY_DATA_SNAPSHOT_RE = /^outpatient-(?:(?:leads|leads-removed|clients-removed|payments|charges|credits|financial-ops|session-log|session-outcome-ops|one-time-sessions|therapist-rates|settings|stop-flags|extra-sessions|continuation|stop-alerts|audit-log|repair-plan|package-catalog|package-requests|tasks|activity|recovery-meta|other-[a-f0-9]{64}|pending-manifest|verified|manifest)-)?(\d{4})-(\d{2})-(\d{2})$/;
+var INTEGRITY_DATA_SNAPSHOT_RE = /^outpatient-(?:(?:leads|leads-removed|clients-removed|payments|charges|credits|financial-ops|session-log|session-outcome-ops|one-time-sessions|lead-meetings|therapist-rates|settings|stop-flags|extra-sessions|continuation|stop-alerts|audit-log|repair-plan|package-catalog|package-requests|tasks|activity|recovery-meta|other-[a-f0-9]{64}|pending-manifest|verified|manifest)-)?(\d{4})-(\d{2})-(\d{2})$/;
 
 /* ---- pure helpers (no GAS services — exercised directly by node --test) ---- */
 
@@ -10186,6 +10199,347 @@ function _integrityLookupNames(snapshotSheet, ids) {
  * record that explicitly instead of creating/relabeling a live sheet. */
 // Single registry for capture and restore. Append-only schemas stay owned by
 // their business modules. Package schemas are picked up when #122 is integrated.
+/* ===== Lead meetings (פגישה לליד, 2026-12-13, CHANGELOG-lead-meetings.md) =====
+ * Vered schedules a meeting for a LEAD with a therapist from the roster
+ * (TherapistRates names), at one of the clinic addresses below. This app is the
+ * SOURCE OF TRUTH; the therapists app mirrors each meeting into the therapist's
+ * diary through getLeadMeetingsFeed (same ONE_TIME_SESSIONS_SECRET channel as the
+ * one-time-session mirror). NO money: no price, no charge, no pay, no SessionLog.
+ *
+ *   - the lead's name / phone are read from the Leads sheet (never the browser);
+ *   - create is idempotent by the browser UUID (same id + same payload → the
+ *     stored row; same id + a different payload → id_conflict);
+ *   - update / cancel carry opId + expectedRevision (replay-safe, no lost update);
+ *   - a therapist is busy for OTS_SLOT_DURATION_MIN around another scheduled lead
+ *     meeting OR one-time session (both are this app's own, authoritative rows), and
+ *     a new slot / a move is also checked against the therapist's REAL diary in the
+ *     therapists app (_otsExternalBusy — fail closed, never under the OUT lock);
+ *   - therapist WhatsApp numbers come read-only from the therapists app
+ *     (THERAPIST_CONTACTS_URL + Script Property OUT_THERAPIST_CONTACTS_SECRET),
+ *     cached 10 min. Unset / unreachable → {} and WhatsApp asks whom to send to. */
+var LEAD_MEETINGS_SHEET = 'LeadMeetings';
+var LEAD_MEETING_HEADERS = [
+  'id', 'leadId', 'leadName', 'phone',
+  'therapist', 'date', 'time', 'location', 'note',
+  'status', 'statusReason', 'payloadHash', 'revision', 'opLog',
+  'createdAt', 'createdBy', 'updatedAt', 'updatedBy'
+];
+var LEAD_MEETING_TEXT_COLUMNS = { date: true, time: true, createdAt: true, payloadHash: true };
+/* Clinic location label (same labels as the lead «סניף» list and the therapists
+ * app's OTS_LOCATION_BY_HE) → street address. Sandra, 2026-12-13. Append only. */
+var LEAD_MEETING_ADDRESSES = {
+  'רעננה אשר': 'אשר 17, רעננה',
+  'רמות השבים': 'התרנגול 12, רמות השבים',
+  'רעננה הפרדס': 'פרדס משותף 65, רעננה'
+};
+var LEAD_MEETING_STATUSES = ['scheduled', 'cancelled'];
+var LEAD_MEETING_MAX_OPLOG = 40;
+var LEAD_MEETING_FEED_PAST_DAYS = 60;
+var THERAPIST_CONTACTS_URL = 'https://ezone-therapists.up.railway.app/feeds/out-therapist-contacts';
+var THERAPIST_CONTACTS_CACHE_KEY = 'therapistContactsV1';
+var THERAPIST_CONTACTS_CACHE_SECONDS = 600;
+
+function _lmRows() {
+  var sh = _ss().getSheetByName(LEAD_MEETINGS_SHEET);
+  return sh ? _readAll(sh, LEAD_MEETING_HEADERS) : [];
+}
+function _lmView(r) {
+  var loc = String(r.location || '');
+  return {
+    id: String(r.id), leadId: String(r.leadId || ''), leadName: String(r.leadName || ''),
+    therapist: String(r.therapist || ''), date: String(r.date || ''), time: String(r.time || ''),
+    location: loc, address: _hasOwn(LEAD_MEETING_ADDRESSES, loc) ? LEAD_MEETING_ADDRESSES[loc] : '',
+    note: String(r.note || ''),
+    status: String(r.status || ''), statusReason: String(r.statusReason || ''),
+    revision: _pkgInt(r.revision) || 1,
+    createdAt: String(r.createdAt || ''), createdBy: String(r.createdBy || ''),
+    updatedAt: String(r.updatedAt || ''), updatedBy: String(r.updatedBy || '')
+  };
+}
+/* The lead as the sheet holds it (name + phone), or null. A removed lead is not here. */
+function _lmLead(leadId) {
+  var id = String(leadId == null ? '' : leadId).trim();
+  if (!id || id.length > 120) return null;
+  var sh = _ss().getSheetByName('Leads');
+  if (!sh) return null;
+  var found = null;
+  _readAll(sh, LEADS_HEADERS).forEach(function (l) { if (!found && String(l.id) === id) found = l; });
+  if (!found) return null;
+  return { id: id, name: String(found.name || '').trim().slice(0, 120), phone: _recoverPhone(found.phone) };
+}
+function _lmFields(s, needAll) {
+  var f = {};
+  if (needAll || s.therapist !== undefined) {
+    f.therapist = _therapistNameOrNull(s.therapist);
+    if (!f.therapist || _getTherapistNames().names.indexOf(f.therapist) < 0) return { error: 'unknown_therapist' };
+  }
+  if (needAll || s.date !== undefined) { f.date = _otsIsoDateOrNull(s.date); if (!f.date) return { error: 'bad_date' }; }
+  if (needAll || s.time !== undefined) { f.time = _otsTimeOrNull(s.time); if (!f.time) return { error: 'bad_time' }; }
+  if (needAll || s.location !== undefined) {
+    f.location = String(s.location == null ? '' : s.location).trim();
+    if (!_hasOwn(LEAD_MEETING_ADDRESSES, f.location)) return { error: 'bad_location' };
+  }
+  if (needAll || s.note !== undefined) {
+    if (String(s.note == null ? '' : s.note).length > 300) return { error: 'note_too_long' };
+    f.note = _pkgText(s.note, 300);
+  }
+  return f;
+}
+/* Another SCHEDULED row that collides within the protective slot: the same lead
+ * (duplicate_meeting) or the same therapist (therapist_busy) — across lead
+ * meetings AND one-time sessions. */
+function _lmConflict(meetings, otsRows, cand, exceptId) {
+  var candStart = _otsClockMinutes(cand.time);
+  if (candStart < 0) return 'bad_time';
+  function overlaps(r) {
+    if (String(r.status) !== 'scheduled' || String(r.date) !== cand.date) return null;
+    var s = _otsClockMinutes(r.time);
+    if (s < 0) return 'calendar_unavailable';
+    return (candStart < s + OTS_SLOT_DURATION_MIN && s < candStart + OTS_SLOT_DURATION_MIN) ? 'yes' : null;
+  }
+  for (var i = 0; i < meetings.length; i++) {
+    var m = meetings[i];
+    if (String(m.id) === String(exceptId || '')) continue;
+    var o = overlaps(m);
+    if (o === 'calendar_unavailable') return o;
+    if (!o) continue;
+    if (String(m.leadId) === cand.leadId) return 'duplicate_meeting';
+    if (String(m.therapist) === cand.therapist) return 'therapist_busy';
+  }
+  for (var j = 0; j < otsRows.length; j++) {
+    var t = otsRows[j];
+    if (String(t.therapist) !== cand.therapist) continue;
+    var o2 = overlaps(t);
+    if (o2 === 'calendar_unavailable') return o2;
+    if (o2) return 'therapist_busy';
+  }
+  return '';
+}
+function _lmPushOp(row, entry) {
+  var log = [];
+  try { log = JSON.parse(String(row.opLog || '[]')); if (!Array.isArray(log)) log = []; } catch (_) { log = []; }
+  log.push(entry);
+  if (log.length > LEAD_MEETING_MAX_OPLOG) log = log.slice(log.length - LEAD_MEETING_MAX_OPLOG);
+  row.opLog = JSON.stringify(log);
+}
+function _lmHasOp(row, opId) {
+  if (!opId) return false;
+  try {
+    var log = JSON.parse(String(row.opLog || '[]'));
+    return Array.isArray(log) && log.some(function (e) { return e && e.opId === opId; });
+  } catch (_) { return false; }
+}
+function _lmFindIndex(sh, id) {
+  var lastRow = sh.getLastRow();
+  if (lastRow < 2) return -1;
+  var ids = sh.getRange(2, 1, lastRow - 1, 1).getValues();
+  for (var i = 0; i < ids.length; i++) if (String(ids[i][0]) === String(id)) return i + 2;
+  return -1;
+}
+
+/* POST createLeadMeeting (proxy). */
+function _lmCreate(payload) {
+  var m = (payload && payload.meeting) || {};
+  var id = String(m.id == null ? '' : m.id).trim();
+  if (!PACKAGE_UUID_RE.test(id)) return { ok: false, error: 'bad_id' };
+  var leadId = String(m.leadId == null ? '' : m.leadId).trim();
+  if (!leadId || leadId.length > 120) return { ok: false, error: 'lead_not_found' };
+  var f = _lmFields(m, true);
+  if (f.error) return { ok: false, error: f.error };
+  var canonical = { leadId: leadId, therapist: f.therapist, date: f.date, time: f.time, location: f.location, note: f.note };
+  var hash = _pkgSha256Hex(_pkgCanonicalJson(canonical));
+  var user = _requestUser(payload);
+  // Idempotent replay first (read-only fast path; repeated under lock).
+  var known = _lmRows();
+  for (var k = 0; k < known.length; k++) {
+    if (String(known[k].id) !== id) continue;
+    if (String(known[k].payloadHash) !== hash) return { ok: false, error: 'id_conflict' };
+    return { ok: true, duplicate: true, meeting: _lmView(known[k]) };
+  }
+  var preLead = _lmLead(leadId);
+  if (!preLead) return { ok: false, error: 'lead_not_found' };
+  var preLocal = _lmConflict(known, _otsRows(), { leadId: leadId, therapist: f.therapist, date: f.date, time: f.time }, '');
+  if (preLocal) return { ok: false, error: preLocal };
+  // The therapist's REAL diary (therapists app: fixed patients + bookings + house rounds),
+  // checked BEFORE the lock — never hold the OUT lock over a cross-app request. Fail closed.
+  var preBusy = _otsExternalBusy(f.therapist, f.date, f.time, '', preLead.phone);
+  if (preBusy) return { ok: false, error: preBusy };
+  var lock = _pkgLock(10000);
+  if (!lock) return { ok: false, error: 'busy' };
+  try {
+    var sh = _ensureSheet(LEAD_MEETINGS_SHEET, LEAD_MEETING_HEADERS);
+    var rows = _readAll(sh, LEAD_MEETING_HEADERS);
+    for (var i = 0; i < rows.length; i++) {
+      if (String(rows[i].id) !== id) continue;
+      if (String(rows[i].payloadHash) !== hash) return { ok: false, error: 'id_conflict' };
+      return { ok: true, duplicate: true, meeting: _lmView(rows[i]) };
+    }
+    var lead = _lmLead(leadId);
+    if (!lead) return { ok: false, error: 'lead_not_found' };
+    if (lead.phone !== preLead.phone) return { ok: false, error: 'source_changed' };
+    var conflict = _lmConflict(rows, _otsRows(), { leadId: leadId, therapist: f.therapist, date: f.date, time: f.time }, '');
+    if (conflict) return { ok: false, error: conflict };
+    var now = new Date().toISOString();
+    var row = {
+      id: id, leadId: leadId, leadName: lead.name, phone: lead.phone,
+      therapist: f.therapist, date: f.date, time: f.time, location: f.location, note: f.note,
+      status: 'scheduled', statusReason: '', payloadHash: hash, revision: 1, opLog: '',
+      createdAt: now, createdBy: user, updatedAt: now, updatedBy: user
+    };
+    _lmPushOp(row, { op: 'create', at: now, by: user });
+    sh.appendRow(_pkgRowToCells(LEAD_MEETING_HEADERS, row));
+    return { ok: true, created: true, meeting: _lmView(row) };
+  } finally { _pkgUnlock(lock); }
+}
+
+/* Locked read-modify-write of ONE meeting with op-id replay + expectedRevision. */
+function _lmMutate(payload, mutate) {
+  var id = String(payload && payload.id || '').trim();
+  if (!PACKAGE_UUID_RE.test(id)) return { ok: false, error: 'bad_id' };
+  var opId = String(payload && payload.opId || '').trim();
+  if (!PACKAGE_UUID_RE.test(opId)) return { ok: false, error: 'bad_op_id' };
+  var user = _requestUser(payload);
+  var lock = _pkgLock(10000);
+  if (!lock) return { ok: false, error: 'busy' };
+  try {
+    var sh = _ss().getSheetByName(LEAD_MEETINGS_SHEET);
+    if (!sh) return { ok: false, error: 'not_found' };
+    var rows = _readAll(sh, LEAD_MEETING_HEADERS);
+    var row = null;
+    rows.forEach(function (r) { if (String(r.id) === id) row = r; });
+    if (!row) return { ok: false, error: 'not_found' };
+    if (_lmHasOp(row, opId)) return { ok: true, replayed: true, meeting: _lmView(row) };
+    var expected = payload.expectedRevision;
+    if (expected === undefined || expected === null || _pkgInt(expected) !== (_pkgInt(row.revision) || 1)) {
+      return { ok: false, error: 'revision_conflict', meeting: _lmView(row) };
+    }
+    var err = mutate(row, rows);
+    if (err) return { ok: false, error: err };
+    var now = new Date().toISOString();
+    row.revision = (_pkgInt(row.revision) || 1) + 1;
+    row.updatedAt = now; row.updatedBy = user;
+    _lmPushOp(row, { op: String(payload.action || ''), opId: opId, at: now, by: user, status: String(row.status) });
+    var rowNum = _lmFindIndex(sh, id);
+    if (rowNum < 0) return { ok: false, error: 'not_found' };
+    sh.getRange(rowNum, 1, 1, LEAD_MEETING_HEADERS.length).setValues([_pkgRowToCells(LEAD_MEETING_HEADERS, row)]);
+    return { ok: true, meeting: _lmView(row) };
+  } finally { _pkgUnlock(lock); }
+}
+
+/* POST updateLeadMeeting: move / change therapist, location, note — scheduled only. */
+function _lmUpdate(payload) {
+  var f = _lmFields((payload && payload.changes) || {}, false);
+  if (f.error) return { ok: false, error: f.error };
+  if (!Object.keys(f).length) return { ok: false, error: 'no_changes' };
+  // A MOVE (therapist / date / time) is checked against the therapist's real diary
+  // before the lock; the therapists app excludes this meeting's own mirrored row.
+  var checkedKey = '';
+  var preId = String(payload && payload.id || '').trim();
+  if (PACKAGE_UUID_RE.test(preId) && (f.therapist || f.date || f.time)) {
+    var original = null;
+    _lmRows().forEach(function (r) { if (String(r.id) === preId) original = r; });
+    if (original && String(original.status) === 'scheduled') {
+      var target = { therapist: f.therapist || String(original.therapist), date: f.date || String(original.date), time: f.time || String(original.time) };
+      if (target.therapist !== String(original.therapist) || target.date !== String(original.date) || target.time !== String(original.time)) {
+        var lead = _lmLead(original.leadId);
+        var phone = lead ? lead.phone : _recoverPhone(original.phone);
+        var busyErr = _otsExternalBusy(target.therapist, target.date, target.time, preId, phone);
+        if (busyErr) return { ok: false, error: busyErr };
+        checkedKey = [target.therapist, target.date, target.time].join('|');
+      }
+    }
+  }
+  return _lmMutate(payload, function (row, rows) {
+    if (String(row.status) !== 'scheduled') return 'not_scheduled';
+    var cand = { leadId: String(row.leadId), therapist: f.therapist || String(row.therapist), date: f.date || String(row.date), time: f.time || String(row.time) };
+    var conflict = _lmConflict(rows, _otsRows(), cand, row.id);
+    if (conflict) return conflict;
+    var moved = cand.therapist !== String(row.therapist) || cand.date !== String(row.date) || cand.time !== String(row.time);
+    if (moved && checkedKey !== [cand.therapist, cand.date, cand.time].join('|')) return 'source_changed';
+    Object.keys(f).forEach(function (k) { row[k] = f[k]; });
+    return '';
+  });
+}
+
+/* POST cancelLeadMeeting: a scheduled meeting is closed with a required reason. */
+function _lmCancel(payload) {
+  var raw = String(payload && payload.reason || '');
+  var reason = _pkgText(raw, 200);
+  if (reason.length < 2 || raw.length > 200) return { ok: false, error: 'bad_reason' };
+  return _lmMutate(payload, function (row) {
+    if (String(row.status) !== 'scheduled') return 'not_cancellable';
+    row.status = 'cancelled'; row.statusReason = reason;
+    return '';
+  });
+}
+
+/* Therapist WhatsApp numbers ({name: '05XXXXXXXX'}) from the therapists app.
+ * Read-only, names + phones only. Fail-soft: {} with a reason. */
+function _lmTherapistPhones() {
+  var cache = null;
+  try { cache = CacheService.getScriptCache(); } catch (_) { cache = null; }
+  if (cache) {
+    try { var hit = cache.get(THERAPIST_CONTACTS_CACHE_KEY); if (hit) return { source: 'ok', phones: JSON.parse(hit) }; } catch (_) {}
+  }
+  var key = String(PropertiesService.getScriptProperties().getProperty('OUT_THERAPIST_CONTACTS_SECRET') || '');
+  if (key.length < 32) return { source: 'unconfigured', phones: {} };
+  var phones = {};
+  try {
+    var resp = UrlFetchApp.fetch(THERAPIST_CONTACTS_URL, {
+      method: 'get', headers: { 'X-Therapist-Contacts-Secret': key },
+      muteHttpExceptions: true, followRedirects: true
+    });
+    if (resp.getResponseCode() !== 200) return { source: 'unavailable', phones: {} };
+    var data = JSON.parse(resp.getContentText());
+    if (!data || data.ok !== true || !Array.isArray(data.therapists)) return { source: 'unavailable', phones: {} };
+    data.therapists.forEach(function (t) {
+      var name = String(t && t.name || '').trim().slice(0, 120);
+      var phone = String(t && t.phone || '').trim();
+      if (name && /^05\d{8}$/.test(phone) && !_hasOwn(phones, name)) phones[name] = phone;
+    });
+  } catch (_) { return { source: 'unavailable', phones: {} }; }
+  try { if (cache) cache.put(THERAPIST_CONTACTS_CACHE_KEY, JSON.stringify(phones), THERAPIST_CONTACTS_CACHE_SECONDS); } catch (_) {}
+  return { source: 'ok', phones: phones };
+}
+
+/* GET getLeadMeetings (proxy): every meeting (newest first) + the clinic
+ * addresses + therapist WhatsApp numbers. */
+function _lmList() {
+  var rows = _lmRows().map(_lmView);
+  rows.sort(function (a, b) { return (b.date + b.time) < (a.date + a.time) ? -1 : (b.date + b.time) > (a.date + a.time) ? 1 : 0; });
+  var contacts = _lmTherapistPhones();
+  var addresses = {};
+  Object.keys(LEAD_MEETING_ADDRESSES).forEach(function (k) { addresses[k] = LEAD_MEETING_ADDRESSES[k]; });
+  return { ok: true, meetings: rows, addresses: addresses, therapistPhones: contacts.phones, phonesSource: contacts.source };
+}
+
+/* GET getLeadMeetingsFeed (ONE_TIME_SESSIONS_SECRET): the therapists app's mirror
+ * source. Allowlisted fields only; the current lead name/phone win over the
+ * snapshot. Window: LEAD_MEETING_FEED_PAST_DAYS ago onward. */
+var LEAD_MEETING_FEED_KEYS = ['id', 'patientName', 'phone', 'therapist', 'date', 'time', 'location', 'status'];
+function _lmFeed() {
+  var leadsSh = _ss().getSheetByName('Leads');
+  var byId = {};
+  if (leadsSh) _readAll(leadsSh, LEADS_HEADERS).forEach(function (l) { byId[String(l.id)] = l; });
+  var from = new Date(_todayISODate() + 'T00:00:00Z');
+  from.setUTCDate(from.getUTCDate() - LEAD_MEETING_FEED_PAST_DAYS);
+  var fromIso = from.toISOString().slice(0, 10);
+  var out = [];
+  _lmRows().forEach(function (r) {
+    if (String(r.date || '') < fromIso) return;
+    var l = byId[String(r.leadId)];
+    out.push({
+      id: String(r.id),
+      patientName: String(l && l.name ? l.name : r.leadName || '').trim(),
+      phone: _recoverPhone(l && l.phone ? l.phone : r.phone),
+      therapist: String(r.therapist || ''), date: String(r.date || ''), time: String(r.time || ''),
+      location: String(r.location || ''), status: String(r.status || '')
+    });
+  });
+  out.sort(function (a, b) { return (a.date + a.time) < (b.date + b.time) ? -1 : (a.date + a.time) > (b.date + b.time) ? 1 : 0; });
+  return { ok: true, meetings: out };
+}
+
 function _integritySourceSpecs() {
   var specs = [
     { source: 'Clients', prefix: '', key: 'id', headers: CLIENTS_HEADERS, required: true },
@@ -10205,6 +10559,8 @@ function _integritySourceSpecs() {
     // Optional until the first OTS booking creates the sheet; then tracked like
     // every other named operational source (not an anonymous legacy fallback).
     { source: ONE_TIME_SESSIONS_SHEET, prefix: 'one-time-sessions-', key: 'id', headers: ONE_TIME_SESSION_HEADERS },
+    // Lead meetings (2026-12-13): optional until the first meeting creates the sheet.
+    { source: LEAD_MEETINGS_SHEET, prefix: 'lead-meetings-', key: 'id', headers: LEAD_MEETING_HEADERS },
     { source: 'TherapistRates', prefix: 'therapist-rates-', key: 'name', headers: THERAPIST_RATES_HEADERS },
     { source: 'Settings', prefix: 'settings-', key: 'key', headers: SETTINGS_HEADERS },
     { source: 'StopFlags', prefix: 'stop-flags-', key: 'id', headers: STOP_FLAGS_HEADERS },
