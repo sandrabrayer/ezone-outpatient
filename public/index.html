@@ -471,6 +471,13 @@
         <div class="modal-title" id="leadMeetingTitle">קביעת פגישה</div>
         <p class="crm-na" id="leadMeetingFor"></p>
         <form id="leadMeetingForm" class="form-grid">
+          <!-- Meeting type (2026-12-13, CHANGELOG-today-tabs.md): «אינטייק פסיכיאטרי» continues into the billed
+               «טיפול חד פעמי» form, prefilled; then the same WhatsApp panel. -->
+          <label class="wide" id="leadMeetingTypeWrap">סוג פגישה<select name="meetingType" id="leadMeetingType">
+            <option value="intro">פגישת היכרות (ללא חיוב)</option>
+            <option value="psych_intake">אינטייק פסיכיאטרי — טיפול חד פעמי לגבייה</option>
+          </select></label>
+          <p class="wide crm-na lead-meeting-type-note" id="leadMeetingTypeNote" hidden>אינטייק פסיכיאטרי נקבע כ«טיפול חד פעמי» לגבייה: הליד עובר למטופלים כ«תשלום לפי טיפול», נוצר חיוב לפי הקטלוג והפגישה נכנסת ליומן של הפסיכיאטר/ית. «המשך» פותח את טופס הטיפול החד פעמי עם הפרטים שמילאתם; אחרי השמירה — הודעות הוואטסאפ.</p>
           <label class="wide">מטפל/ת<select name="therapist" id="leadMeetingTherapist" required></select></label>
           <label>תאריך<input name="date" type="date" required /></label>
           <label>שעה<input name="time" type="time" step="900" required /></label>

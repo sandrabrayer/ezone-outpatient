@@ -112,12 +112,14 @@
     var leadName = s(lead && lead.name), recipient = s(o.recipient) || leadName;
     var forWhom = recipient !== leadName && leadName ? ' עבור ' + leadName : '';
     var hello = 'שלום' + (recipient ? ' ' + recipient : '') + ',';
+    // «פגישת אינטייק פסיכיאטרי» when opts.meetingLabel is given (2026-12-13); plain «פגישה» otherwise.
+    var what = s(o.meetingLabel) ? 'פגישת ' + s(o.meetingLabel) : 'פגישה';
     if (kind === 'cancel') {
-      return [hello, 'הפגישה' + forWhom + ' עם ' + s(m.therapist) + ' בוטלה:', whenLine(m), 'נשמח לתאם מועד חדש. E-ZONE'].join('\n');
+      return [hello, 'ה' + what + forWhom + ' עם ' + s(m.therapist) + ' בוטלה:', whenLine(m), 'נשמח לתאם מועד חדש. E-ZONE'].join('\n');
     }
     var head = kind === 'update'
-      ? 'הפגישה' + forWhom + ' עם ' + s(m.therapist) + ' עודכנה — המועד החדש:'
-      : 'נקבעה פגישה' + forWhom + ' ב-E-ZONE עם ' + s(m.therapist) + ':';
+      ? 'ה' + what + forWhom + ' עם ' + s(m.therapist) + ' עודכנה — המועד החדש:'
+      : 'נקבעה ' + what + forWhom + ' ב-E-ZONE עם ' + s(m.therapist) + ':';
     return [hello, head, whenLine(m)].concat(placeLines(m, o.addresses), ['לשינוי או ביטול נא לעדכן אותנו. נתראה!']).join('\n');
   }
 
@@ -131,7 +133,9 @@
     }
     var head = kind === 'update'
       ? 'הפגישה עם ' + who + ' (טיפולי חוץ) עודכנה — המועד החדש:'
-      : 'נקבעה לך פגישה עם ' + who + ' (ליד חדש — טיפולי חוץ):';
+      : s(o.meetingLabel)
+        ? 'נקבעה לך פגישת ' + s(o.meetingLabel) + ' עם ' + who + ' (טיפולי חוץ):'
+        : 'נקבעה לך פגישה עם ' + who + ' (ליד חדש — טיפולי חוץ):';
     return [hello, head, whenLine(m)].concat(placeLines(m, o.addresses), ['הפגישה מופיעה גם ביומן שלך באפליקציית המטפלים.']).join('\n');
   }
 

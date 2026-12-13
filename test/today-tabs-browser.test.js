@@ -1,7 +1,7 @@
 'use strict';
 // «היום» tasks drill-down (CHANGELOG-today-tabs.md) — real browser (Chromium), server.js + Code.gs sandbox,
 // 1280px and 360px: «＋ ליד חדש» sits at the top of the menu; the «משימות לביצוע» card opens sub-tabs by
-// task type and «באיחור» / «להיום» / «בימים הקרובים» apart (newest first); a task more than 3 days ahead is
+// task type and «באיחור» / «להיום» / «בימים הקרובים» apart (newest first); a task more than 7 days ahead is
 // counted, not listed; the lead form offers «אינטייק פסיכיאטרי».
 process.env.OUTPATIENT_PROXY_SECRET = 'fixture-proxy-key-with-at-least-32-characters';
 const test = require('node:test');
@@ -126,8 +126,8 @@ for (const vp of [{ name: 'desktop 1280px', width: 1280, height: 900 }, { name: 
     assert.equal(late.length, 2);
     assert.match(late[0], /פגישה באיחור/, 'newest first'); assert.match(late[1], /שיחה ישנה באיחור/);
     assert.match(await sec.locator('.md-group-soon').textContent(), /שיחה בעוד יומיים/);
-    assert.doesNotMatch(await sec.textContent(), /שיחה בעוד עשרה ימים/, 'more than 3 days ahead is not listed');
-    assert.match(await sec.locator('.md-future').textContent(), /ועוד 1 משימות עתידיות — יופיעו כאן 3 ימים לפני המועד שלהן/);
+    assert.doesNotMatch(await sec.textContent(), /שיחה בעוד עשרה ימים/, 'more than 7 days ahead is not listed');
+    assert.match(await sec.locator('.md-future').textContent(), /ועוד 1 משימות עתידיות — יופיעו כאן שבוע לפני המועד שלהן/);
 
     // the «פגישות» tab shows only the meeting
     await sec.locator('.md-tab[data-md-tab="meetings"]').click();
@@ -139,7 +139,9 @@ for (const vp of [{ name: 'desktop 1280px', width: 1280, height: 900 }, { name: 
     // the lead form offers «אינטייק פסיכיאטרי»
     await page.click('#quickLeadBtn');
     await page.waitForSelector('#leadModal:not([hidden])');
-    assert.equal(await page.locator('#leadForm [data-group="serviceType"] input[value="אינטייק פסיכיאטרי"]').count(), 1);
+    const intake = page.locator('#leadForm [data-group="serviceType"] label', { has: page.locator('input[value="אינטייק"]') });
+    assert.equal(await intake.count(), 1, 'stored under the priced key «אינטייק»');
+    assert.equal((await intake.textContent()).trim(), 'אינטייק פסיכיאטרי', 'shown as «אינטייק פסיכיאטרי»');
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
     assert.equal(overflow, false, 'no horizontal scroll');

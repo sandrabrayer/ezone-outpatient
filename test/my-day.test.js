@@ -307,7 +307,7 @@ test('17. «תשלומים באיחור» holds ONLY overdue payment/collection 
   assert.ok(!/באיחור ומחויבויות עם מועד/.test(fs.readFileSync(path.join(PUB, 'my-day.js'), 'utf8')), 'the old title is gone');
 });
 
-/* 2026-12-13 (Sandra, CHANGELOG-today-tabs.md): a dated task is listed only TASK_LOOKAHEAD_DAYS before
+/* 2026-12-13 (Sandra, CHANGELOG-today-tabs.md): a dated task is listed only TASK_LOOKAHEAD_DAYS (7) before
  * its date; the drill-down has sub-tabs by task type and keeps «באיחור» / «להיום» / «בימים הקרובים» apart,
  * newest first inside each group. */
 test('18. lookahead, task tabs and time groups', () => {
@@ -320,12 +320,15 @@ test('18. lookahead, task tabs and time groups', () => {
       task('today', 'collection', T, '2026-12-12T08:00:00Z'),
       task('nodate', 'other', '', '2026-12-13T07:00:00Z'),
       task('soon', 'plan', '2026-12-16', '2026-12-11T08:00:00Z'),
-      task('far', 'call', '2026-12-17', '2026-12-13T09:00:00Z'),
+      task('far', 'call', '2026-12-21', '2026-12-13T09:00:00Z'),
       task('cont', 'continuity', '2026-12-14', '2026-12-13T06:00:00Z', { leadId: '', clientId: 'cont:phone:0501234567' })
     ] });
-  assert.equal(MyDay.TASK_LOOKAHEAD_DAYS, 3);
+  assert.equal(MyDay.TASK_LOOKAHEAD_DAYS, 7, 'a week (Sandra 13/12: «צריך שבוע»)');
   const ids = out.rowsBy.tasks.map((r) => r.taskId).sort();
-  assert.deepEqual(ids, ['cont', 'late-new', 'late-old', 'nodate', 'soon', 'today'], '4 days ahead is not listed; 3 days ahead is');
+  assert.deepEqual(ids, ['cont', 'late-new', 'late-old', 'nodate', 'soon', 'today'], '8 days ahead is not listed; 3 days ahead is');
+  const seven = MyDay.build({ today: T, user: 'ורד', renewalInfo: () => ({ status: 'unknown' }), leads: [{ id: 'L1', name: 'ליד', stage: 'new' }], clients: [], stopFlags: [], extraRequests: [], continuation: [], activity: [],
+    tasks: [task('d7', 'call', '2026-12-20', '2026-12-13T09:00:00Z'), task('d8', 'call', '2026-12-21', '2026-12-13T09:00:00Z')] });
+  assert.deepEqual(seven.rowsBy.tasks.map((r) => r.taskId), ['d7'], 'exactly 7 days ahead is listed, 8 is not');
   assert.equal(out.futureTasks, 1);
   assert.match(out.cards[0].hint, /7 פתוחות/, 'the open count includes the future task');
   assert.equal(out.sections.some((s) => s.rows.some((r) => r.taskId === 'far')), false);

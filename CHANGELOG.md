@@ -5,9 +5,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-### «היום» task tabs + 3-day lookahead, «＋ ליד חדש» on top, «אינטייק פסיכיאטרי» — DRAFT (2026-12-13)
-- «משימות לביצוע» drill-down: sub-tabs by task type; «באיחור» / «להיום» / «בימים הקרובים» apart, newest first; a dated task is listed 3 days before its date (further out: counted only).
-- «＋ ליד חדש» at the top of the menu; the מסלול המשך banner in plain words (amber); «אינטייק פסיכיאטרי» treatment type (not a charge type). SW v58. See CHANGELOG-today-tabs.md.
+### «היום» task tabs + 7-day lookahead, «＋ ליד חדש» on top, «אינטייק פסיכיאטרי» meeting + billing — DRAFT (2026-12-13)
+- «משימות לביצוע» drill-down: sub-tabs by task type; «באיחור» / «להיום» / «בימים הקרובים» apart, newest first; a dated task is listed a week before its date (further out: counted only).
+- «＋ ליד חדש» at the top of the menu; the מסלול המשך banner in plain words (amber).
+- «אינטייק פסיכיאטרי»: lead / plan / charge type under the priced key «אינטייק» (2,300 ₪); and a «סוג פגישה» in «קביעת פגישה» that books + charges it through «טיפול חד פעמי», then opens WhatsApp. SW v58. See CHANGELOG-today-tabs.md.
 
 ### Quick lead + meeting for a lead with WhatsApp — DRAFT (2026-12-13)
 - «+ ליד» in the top bar on every tab; required only name, phone and treatment type — the rest is folded under «פרטים נוספים (לא חובה)».

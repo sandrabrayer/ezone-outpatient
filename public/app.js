@@ -38,8 +38,11 @@
   // 2026-11-09: it has NO price, NO clinical/billing mapping and NO therapist rate — sessions cannot
   // be recorded under it until those are decided (CHANGELOG-dual-diagnosis-plan-type.md).
   var DUAL_DIAGNOSIS_LABEL = 'טיפול תחלואה כפולה';
-  // אינטייק פסיכיאטרי (2026-12-13, Sandra, CHANGELOG-today-tabs.md): a treatment type for leads / plans —
-  // a psychiatrist's first evaluation. Psychiatric for the patient-type tabs; no plan price, not a charge.
+  // אינטייק פסיכיאטרי (2026-12-13, Sandra, CHANGELOG-today-tabs.md): a treatment type for leads, plans AND
+  // charges. Stored under the EXISTING priced billing key «אינטייק» (its price lives in the protected price
+  // table; psychiatrist pay via CLINICAL_TO_BILLING / intakeRate; psychiatric in patient-type.js) — stable key, Hebrew label at render
+  // time (serviceLabel / servicesText). Never stored as the label.
+  var PSYCH_INTAKE_KEY = 'אינטייק';
   var PSYCH_INTAKE_LABEL = 'אינטייק פסיכיאטרי';
   var COMPLEMENTARY_TYPES = ['yoga', 'acupuncture', 'reflexology', 'art', 'somatic'];
   var COMPLEMENTARY_HE = { yoga: 'יוגה', acupuncture: 'דיקור', reflexology: 'רפלקסולוגיה', art: 'אמנות', somatic: 'טיפול סומטי' };
@@ -77,13 +80,12 @@
     'מעקב פסיכיאטרי',
     COMPLEMENTARY_LABEL,
     DUAL_DIAGNOSIS_LABEL,
-    PSYCH_INTAKE_LABEL
+    PSYCH_INTAKE_KEY
   ];
   // The treatment types a CHARGE («+ הוסף טיפול») may carry: the plan list without the plan-only
   // «טיפול תחלואה כפולה», which has no price yet — the source refuses a charge under an unknown type.
-  // «אינטייק פסיכיאטרי» is not a charge type either: a single psychiatric intake is booked and charged through
-  // «+ טיפול חד פעמי» (catalog price), never as a plan charge.
-  function chargeServiceTypes() { return SERVICE_TYPES.filter(function (s) { return s !== DUAL_DIAGNOSIS_LABEL && s !== PSYCH_INTAKE_LABEL; }); }
+  // «אינטייק פסיכיאטרי» IS a charge type (Sandra 13/12: «צריך … כטיפול לגבייה») — under its priced key «אינטייק».
+  function chargeServiceTypes() { return SERVICE_TYPES.filter(function (s) { return s !== DUAL_DIAGNOSIS_LABEL; }); }
   var LOCATIONS = ['רעננה הפרדס', 'רעננה אשר', 'רמות השבים', 'קיסריה גמילה', 'קיסריה עפרוני'];
   // איש קשר של ליד (2026-11-21, CHANGELOG-lead-contact-person.md): who called for the patient.
   // The relation list is the Dashboard CRM's (CONTACT_RELATIONS there); «אחר» opens a free text.
@@ -218,7 +220,9 @@
   }
   // Display-only: map a legacy day-center service string to DAY_CENTER_LABEL.
   // Does NOT change stored values or compares; other types pass through.
-  function serviceLabel(s) { return hasDayCenter([s]) ? DAY_CENTER_LABEL : s; }
+  function serviceLabel(s) { return hasDayCenter([s]) ? DAY_CENTER_LABEL : (s === PSYCH_INTAKE_KEY ? PSYCH_INTAKE_LABEL : s); }
+  // Display text of a stored service list (never written back: formatServices is the storage form).
+  function servicesText(v) { return parseServices(v).map(serviceLabel).join(', '); }
   function wholeSessions(v) { var n = Math.round(toNum(v)); return n < 0 ? 0 : n; }
 
   function parseSessionsBreakdown(v, services) {
@@ -2157,7 +2161,7 @@
           (groups.length ? groups.map(function (g) {
             return '<div class="md-group md-group-' + escapeHtml(g.id) + '"><h3 class="md-group-title">' + escapeHtml(g.label) + ' <span class="md-n">' + g.rows.length + '</span></h3>' + block(g.rows, 0) + '</div>';
           }).join('') : block([], 0)) +
-          (d.id === 'tasks' && m.futureTasks ? '<p class="md-empty md-future">ועוד ' + m.futureTasks + ' משימות עתידיות — יופיעו כאן ' + MD.TASK_LOOKAHEAD_DAYS + ' ימים לפני המועד שלהן.</p>' : '') + '</section>';
+          (d.id === 'tasks' && m.futureTasks ? '<p class="md-empty md-future">ועוד ' + m.futureTasks + ' משימות עתידיות — יופיעו כאן ' + (MD.TASK_LOOKAHEAD_DAYS === 7 ? 'שבוע' : MD.TASK_LOOKAHEAD_DAYS + ' ימים') + ' לפני המועד שלהן.</p>' : '') + '</section>';
       });
     }
     if (!m.total) html += '<p class="md-empty">אין משימות פתוחות היום 🎉</p>';
@@ -4566,7 +4570,7 @@
           '</div>';
         var body = retRow('טלפון', l.phone ? escapeHtml(String(l.phone)) : '') +
           retRow('איש קשר', escapeHtml(leadContactText(l))) +
-          retRow('סוג טיפול', l.serviceType ? escapeHtml(formatServices(parseServices(l.serviceType))) : '') +
+          retRow('סוג טיפול', l.serviceType ? escapeHtml(servicesText(l.serviceType)) : '') +
           retRow('סניף', l.location ? escapeHtml(l.location) : '') +
           retRow('בית מוצא', escapeHtml(houseOfOriginLabel(l.house_of_origin))) +
           retRow('תאריך יצירה', l.created ? displayDate(l.created) : '') +
@@ -5207,7 +5211,7 @@
           badgeHtml +
           '</div>';
         var body = retRow('טלפון', c.phone ? escapeHtml(String(c.phone)) : '') +
-          retRow('סוג טיפול', c.serviceType ? escapeHtml(formatServices(parseServices(c.serviceType))) : '') +
+          retRow('סוג טיפול', c.serviceType ? escapeHtml(servicesText(c.serviceType)) : '') +
           retRow('סניף', c.location ? escapeHtml(c.location) : '') +
           retRow('בית מוצא', escapeHtml(houseOfOriginLabel(c.house_of_origin))) +
           retRow('תחילת טיפול', c.startDate ? displayDate(c.startDate) : '') +
@@ -5262,7 +5266,7 @@
           '<span style="font-size:0.72rem;padding:2px 10px;border-radius:20px;background:#e2d6f8;color:#4a2a80;font-weight:600;">נמחק</span>' +
           '</div>';
         var body = retRow('טלפון', t.phone ? escapeHtml(String(t.phone)) : '') +
-          retRow('סוג טיפול', t.serviceType ? escapeHtml(formatServices(parseServices(t.serviceType))) : '') +
+          retRow('סוג טיפול', t.serviceType ? escapeHtml(servicesText(t.serviceType)) : '') +
           retRow('סניף', t.location ? escapeHtml(t.location) : '') +
           retRow('סטטוס בעת המחיקה', t.status ? escapeHtml(t.status) : '') +
           retRow('נמחק ב', t.removedAt ? displayDate(t.removedAt) : '') +
@@ -6891,11 +6895,11 @@
   }
   /* WhatsApp links for one meeting (kind: invite | update | cancel). Built with
    * DOM nodes + textContent, so no value is ever parsed as HTML. */
-  function lmWaButtons(m, lead, kind) {
+  function lmWaButtons(m, lead, kind, meetingLabel) {
     var LM = window.LeadMeeting, box = document.createElement('div');
     box.className = 'lead-meeting-wa';
     if (!LM || !m) return box;
-    var opts = { kind: kind, addresses: lmAddresses() };
+    var opts = { kind: kind, addresses: lmAddresses(), meetingLabel: meetingLabel || '' };
     function link(label, phone, text, title) {
       var a = document.createElement('a');
       a.className = 'btn btn-wa';
@@ -6968,6 +6972,12 @@
     $('#leadMeetingFor').textContent = 'ליד: ' + (lead.name || '') + (lead.phone ? ' · ' + lead.phone : '');
     f.hidden = mode === 'cancel';
     cf.hidden = mode !== 'cancel';
+    // Meeting type (2026-12-13): «פגישת היכרות» (no charge) or «אינטייק פסיכיאטרי» — a billed one-time
+    // session (money action: hidden for an operational session). Only when creating.
+    var typeWrap = $('#leadMeetingTypeWrap');
+    if (typeWrap) typeWrap.hidden = mode !== 'create' || isOpsScope() || !window.OneTimeSessions;
+    if (f.meetingType) f.meetingType.value = 'intro';
+    lmShowType();
     // Therapist menu: the roster (TherapistRates names). A stored name no longer
     // on the roster stays selectable for an edit.
     var sel = $('#leadMeetingTherapist');
@@ -6998,24 +7008,46 @@
     $('#leadMeetingModal').hidden = false;
   }
   function closeLeadMeetingModal() { var m = $('#leadMeetingModal'); if (m) m.hidden = true; lmCtx = null; }
+  function lmIsIntake() {
+    var f = $('#leadMeetingForm'), wrap = $('#leadMeetingTypeWrap');
+    return !!(f && f.meetingType && wrap && !wrap.hidden && f.meetingType.value === 'psych_intake');
+  }
+  function lmShowType() {
+    var intake = lmIsIntake(), note = $('#leadMeetingTypeNote'), btn = $('#leadMeetingSubmit');
+    if (note) note.hidden = !intake;
+    if (btn && lmCtx) btn.textContent = intake ? 'המשך לקביעה וחיוב' : (lmCtx.mode === 'edit' ? 'שמירת שינוי' : 'קביעת פגישה');
+  }
   function lmShowAddress() {
     var loc = $('#leadMeetingLocation'), out = $('#leadMeetingAddress');
     if (!loc || !out) return;
     var a = window.LeadMeeting ? window.LeadMeeting.addressOf(loc.value, lmAddresses()) : '';
     out.textContent = a ? '📍 ' + a : '';
   }
-  function lmShowDone(meeting, lead, kind) {
+  function lmShowDone(meeting, lead, kind, meetingLabel) {
     var LM = window.LeadMeeting;
     $('#leadMeetingForm').hidden = true;
     $('#leadMeetingCancelForm').hidden = true;
     var wd = LM.weekday(meeting.date);
-    $('#leadMeetingTitle').textContent = kind === 'cancel' ? 'הפגישה בוטלה' : kind === 'update' ? 'הפגישה עודכנה' : 'הפגישה נקבעה ✓';
+    $('#leadMeetingTitle').textContent = kind === 'cancel' ? 'הפגישה בוטלה' : kind === 'update' ? 'הפגישה עודכנה' : (meetingLabel ? meetingLabel + ' נקבע ✓' : 'הפגישה נקבעה ✓');
     $('#leadMeetingSummary').textContent = (wd ? 'יום ' + wd + ' ' : '') + LM.dateHe(meeting.date) + ' בשעה ' + meeting.time +
       ' · ' + meeting.therapist + ' · ' + meeting.location + (meeting.address ? ' (' + meeting.address + ')' : '');
     var wa = $('#leadMeetingWa');
     wa.innerHTML = '';
-    wa.appendChild(lmWaButtons(meeting, lead, kind));
+    wa.appendChild(lmWaButtons(meeting, lead, kind, meetingLabel));
     $('#leadMeetingDone').hidden = false;
+  }
+  /* After «אינטייק פסיכיאטרי» was booked + charged through «טיפול חד פעמי»: the same WhatsApp panel. */
+  function lmShowIntakeDone(lead, fields) {
+    if (!window.LeadMeeting || !lead) return;
+    var m = $('#leadMeetingModal');
+    if (!m) return;
+    lmCtx = { lead: lead, meeting: null, mode: 'done' };
+    $('#leadMeetingMsg').textContent = '';
+    $('#leadMeetingFor').textContent = (lead.name || '') + (lead.phone ? ' · ' + lead.phone : '');
+    var meeting = { therapist: fields.therapist, date: fields.date, time: fields.time, location: fields.location,
+      address: window.LeadMeeting.addressOf(fields.location, lmAddresses()), leadName: lead.name };
+    m.hidden = false;
+    lmShowDone(meeting, lead, 'invite', PSYCH_INTAKE_LABEL);
   }
   async function submitLeadMeeting(form) {
     var LM = window.LeadMeeting, ctx = lmCtx;
@@ -7032,6 +7064,16 @@
     if (ctx.meeting && ctx.meeting.therapist) names.push(ctx.meeting.therapist);
     var bad = LM.validate(fields, names, lmAddresses());
     if (bad) { $('#leadMeetingMsg').textContent = LM.errorText(bad); return; }
+    // «אינטייק פסיכיאטרי» (2026-12-13, Sandra: «צריך את זה כפגישה וגם כטיפול לגבייה»): booked and charged
+    // through the audited «טיפול חד פעמי» path (lead → «תשלום לפי טיפול» patient, catalog charge, psychiatrist
+    // pay, therapists-app diary), prefilled with what was typed here; the WhatsApp panel follows the booking.
+    if (ctx.mode === 'create' && lmIsIntake()) {
+      var lead = ctx.lead;
+      closeLeadMeetingModal();
+      // the catalog option is picked by its display name (no catalog key or price ships in this file)
+      await openOtsModal(null, null, lead, { fields: fields, serviceName: PSYCH_INTAKE_LABEL, waLead: lead });
+      return;
+    }
     busyStart(submit);
     try {
       var res, kind;
@@ -8155,7 +8197,7 @@
       cb.checked = (s === DAY_CENTER_LABEL) ? hasDayCenter(picked) : picked.indexOf(s) !== -1;
       cb.addEventListener('change', function () { updateLocationVisibility(group.closest('form')); });
       var span = document.createElement('span');
-      span.textContent = s;
+      span.textContent = serviceLabel(s);
       lab.appendChild(cb); lab.appendChild(span);
       group.appendChild(lab);
     });
@@ -8620,7 +8662,7 @@
   var otsCtx = null;
   /* `lead` (create only, no client yet): the modal books for a LEAD. Nothing is written
    * when it opens — the lead becomes a per-session patient only on «שמירה» (otsConvertLead). */
-  async function openOtsModal(client, session, lead) {
+  async function openOtsModal(client, session, lead, preset) {
     var form = $('#otsForm');
     if (!form || !window.OneTimeSessions) return;
     var forLead = !client && !!lead;
@@ -8628,7 +8670,8 @@
     var subject = client || lead;
     form.reset();
     otsCtx = { clientId: client ? client.id : '', lead: forLead ? lead : null, convertedFromLead: false,
-      session: session || null, draftId: session ? null : window.OneTimeSessions.newId() };
+      session: session || null, draftId: session ? null : window.OneTimeSessions.newId(),
+      preset: !session && preset ? preset : null }; // from «קביעת פגישה» → אינטייק פסיכיאטרי (2026-12-13)
     var token = otsCtx;
     $('#otsTitle').textContent = session ? 'שינוי מועד — טיפול חד פעמי' : (forLead ? 'טיפול חד פעמי — ליד' : 'טיפול חד פעמי');
     $('#otsClientName').textContent = subject.name || '';
@@ -8649,6 +8692,13 @@
     } else {
       form.date.value = today();
       if (LOCATIONS.indexOf(subject.location) >= 0) form.location.value = subject.location;
+      if (otsCtx.preset && otsCtx.preset.fields) {
+        var pf = otsCtx.preset.fields;
+        if (names.indexOf(pf.therapist) >= 0) form.therapist.value = pf.therapist;
+        form.date.value = pf.date; form.time.value = pf.time;
+        if (LOCATIONS.indexOf(pf.location) >= 0) form.location.value = pf.location;
+        form.note.value = pf.note || '';
+      }
       form.catalogKey.innerHTML = '<option value="">טוען את הקטלוג…</option>';
     }
     $('#otsSubmit').disabled = !session;
@@ -8665,6 +8715,10 @@
       form.catalogKey.innerHTML = '<option value="">בחירת שירות…</option>' + services.map(function (sv) {
         return '<option value="' + escapeHtml(sv.key) + '">' + escapeHtml(window.OneTimeSessions.serviceLabel(sv.key, sv.clinicalTreatmentType) + ' — ' + money(sv.amount)) + '</option>';
       }).join('');
+      var presetSv = otsCtx.preset && otsCtx.preset.serviceName ? services.filter(function (sv) {
+        return window.OneTimeSessions.serviceLabel(sv.key, sv.clinicalTreatmentType) === otsCtx.preset.serviceName;
+      }) : [];
+      if (presetSv.length === 1) form.catalogKey.value = presetSv[0].key; // exactly one match, else the user picks
       $('#otsSubmit').disabled = false;
     } catch (e) {
       if (otsCtx !== token) return;
@@ -8725,6 +8779,7 @@
       }
       closeOtsModal();
       await loadAll();
+      if (ctx.preset && ctx.preset.waLead) lmShowIntakeDone(ctx.preset.waLead, fields);
     } catch (e) {
       // nothing scheduled (or the same id is safely replayable): the form stays as typed
       $('#otsMsg').textContent = ctx.convertedFromLead
@@ -9958,6 +10013,7 @@
     var lmCancelForm = $('#leadMeetingCancelForm');
     if (lmCancelForm) lmCancelForm.addEventListener('submit', function (e) { e.preventDefault(); submitLeadMeetingCancel(e.target); });
     on('#leadMeetingLocation', 'change', lmShowAddress);
+    on('#leadMeetingType', 'change', lmShowType);
     // A required field inside the folded «פרטים נוספים» opens it instead of failing silently.
     var leadFormEl = $('#leadForm');
     if (leadFormEl) leadFormEl.addEventListener('invalid', function () { var d = $('#leadMore'); if (d) d.open = true; }, true);
