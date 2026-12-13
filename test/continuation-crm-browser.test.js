@@ -162,17 +162,15 @@ test('מסלול המשך CRM: one server sync, milestones from the entry date, 
   assert.match(await page.locator('.cont-card', { hasText: 'נועה לוי' }).textContent(), /מגע אחרון/);
   assert.match(await page.locator('.cont-card', { hasText: 'נועה לוי' }).textContent(), /ממתינים להחלטה/);
 
-  // «היום שלי»: the milestone tasks are rows with the PATIENT'S NAME (resolved from the roster, never from the id),
-  // Noa's open month 2 shows her last contact; the other patient's month 1 (contact in 25 days) waits in «בהמשך»
+  // «היום»: every remaining milestone task (Noa's months 2–3, the other patient's months 1–3) is dated more
+  // than MyDay.TASK_LOOKAHEAD_DAYS ahead — counted, not listed, until 3 days before its date
+  // (2026-12-13, CHANGELOG-today-tabs.md; the row content is pinned in test/my-day.test.js).
   await page.click('.tab[data-view="dashboard"]');
-  const noaRow = page.locator('#myDay .md-row', { hasText: 'הצעת המשך טיפול — לפני חודש 2' }).first();
-  await noaRow.waitFor();
-  assert.match(await noaRow.textContent(), /נועה לוי/);
-  assert.match(await noaRow.textContent(), /מסלול המשך/);
-  assert.match(await noaRow.locator('.md-last').textContent(), /ממתינים להחלטה/, 'last contact + outcome on the row');
-  const laterSec = page.locator('#myDay .md-sec-later');
-  assert.match(await laterSec.textContent(), /מטופל קיים/);
-  assert.match(await laterSec.textContent(), /לפני חודש 1/);
+  await page.locator('#myDay .md-card[data-md-domain="tasks"]').first().click();
+  const fut = page.locator('#myDay section.acc-tasks .md-future');
+  await fut.waitFor();
+  assert.match(await fut.textContent(), /ועוד 5 משימות עתידיות/);
+  assert.equal(await page.locator('#myDay .md-row', { hasText: 'הצעת המשך טיפול' }).count(), 0);
 
   // a terminal status closes the open milestone tasks (server sync on demand)
   await page.click('.tab[data-view="continuation"]');

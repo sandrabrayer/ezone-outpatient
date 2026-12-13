@@ -19,7 +19,8 @@ const LABEL = 'טיפול תחלואה כפולה';
 
 test('the type is appended to the plan menu, after «טיפול משלים», under one constant', () => {
   assert.match(APP, /var DUAL_DIAGNOSIS_LABEL = 'טיפול תחלואה כפולה';/);
-  assert.match(APP, /'מעקב פסיכיאטרי',\s*\n\s*COMPLEMENTARY_LABEL,\s*\n\s*DUAL_DIAGNOSIS_LABEL\s*\n\s*\];/);
+  // «אינטייק פסיכיאטרי» (stable key «אינטייק») was appended after it on 2026-12-13 (CHANGELOG-today-tabs.md)
+  assert.match(APP, /'מעקב פסיכיאטרי',\s*\n\s*COMPLEMENTARY_LABEL,\s*\n\s*DUAL_DIAGNOSIS_LABEL,\s*\n\s*PSYCH_INTAKE_KEY\s*\n\s*\];/);
   assert.equal(APP.split("'" + LABEL + "'").length - 1, 1, 'the label is written once (the constant)');
   // every plan picker is built from SERVICE_TYPES (lead, agreement, activation, direct intake, עריכה)
   assert.match(APP, /function populateServiceGroup\(group, selected\) \{[\s\S]{0,200}SERVICE_TYPES\.forEach/);

@@ -109,3 +109,12 @@ test('server proxy: the browser never reaches the therapists-app feed', () => {
   const src = read('server.js');
   assert.ok(src.includes("if (action === 'getLeadMeetingsFeed') return res.status(403).json({ ok: false, error: 'forbidden_action' });"));
 });
+
+test('messages for «אינטייק פסיכיאטרי» name the meeting type (2026-12-13)', () => {
+  const o = { meetingLabel: 'אינטייק פסיכיאטרי' };
+  assert.match(LM.patientMessage(M, LEAD, o), /נקבעה פגישת אינטייק פסיכיאטרי ב-E-ZONE עם הילה תבור:/);
+  assert.match(LM.patientMessage(M, LEAD, Object.assign({ recipient: 'רינה' }, o)), /נקבעה פגישת אינטייק פסיכיאטרי עבור יוסי לוי/);
+  assert.match(LM.therapistMessage(M, LEAD, o), /נקבעה לך פגישת אינטייק פסיכיאטרי עם יוסי לוי \(טיפולי חוץ\):/);
+  assert.ok(LM.therapistMessage(M, LEAD, o).includes('אשר 17, רעננה'));
+  assert.match(LM.patientMessage(M, LEAD), /נקבעה פגישה ב-E-ZONE/, 'plain «פגישה» without a label');
+});

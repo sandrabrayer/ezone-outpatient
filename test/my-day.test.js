@@ -208,7 +208,7 @@ function tasked() {
   f.tasks = [
     { id: 't-late', kind: 'call', leadId: 'L1', title: 'לחזור לפנייה', dueDate: '2026-10-27', dueTime: '', status: 'open', assignee: 'דנה' },
     { id: 't-today', kind: 'call', clientId: 'C5', title: 'שיחת מעקב', dueDate: TODAY, dueTime: '10:00', status: 'deferred', assignee: 'ורד', deferredFrom: '2026-10-27' },
-    { id: 't-later', kind: 'meeting', clientId: 'C5', title: 'פגישה', dueDate: '2026-11-05', status: 'open', assignee: 'ורד' },
+    { id: 't-later', kind: 'meeting', clientId: 'C5', title: 'פגישה', dueDate: '2026-10-31', status: 'open', assignee: 'ורד' }, // within TASK_LOOKAHEAD_DAYS (2026-12-13)
     { id: 't-money', kind: 'collection', clientId: 'C1', title: 'גבייה', dueDate: TODAY, status: 'open', assignee: 'ורד' },
     { id: 't-done', kind: 'call', leadId: 'L3', title: 'בוצע', dueDate: TODAY, status: 'done', assignee: 'ורד' },
     { id: 't-cont', kind: 'continuity', leadId: 'L7', title: 'להשלים תוכנית', dueDate: '', status: 'open', assignee: 'ורד' }
@@ -305,4 +305,44 @@ test('17. «תשלומים באיחור» holds ONLY overdue payment/collection 
   assert.match(appRaw, /sec\.id === 'overdue_payments' \|\| sec\.id === 'dated' \? ' md-urgent'/);
   assert.match(cssRaw, /\.md-sec-dated\.md-urgent/);
   assert.ok(!/באיחור ומחויבויות עם מועד/.test(fs.readFileSync(path.join(PUB, 'my-day.js'), 'utf8')), 'the old title is gone');
+});
+
+/* 2026-12-13 (Sandra, CHANGELOG-today-tabs.md): a dated task is listed only TASK_LOOKAHEAD_DAYS (7) before
+ * its date; the drill-down has sub-tabs by task type and keeps «באיחור» / «להיום» / «בימים הקרובים» apart,
+ * newest first inside each group. */
+test('18. lookahead, task tabs and time groups', () => {
+  const T = '2026-12-13';
+  const task = (id, kind, due, created, extra) => Object.assign({ id, kind, leadId: 'L1', title: 't-' + id, dueDate: due, status: 'open', assignee: 'ורד', createdAt: created }, extra || {});
+  const out = MyDay.build({ today: T, user: 'ורד', renewalInfo: () => ({ status: 'unknown' }), leads: [{ id: 'L1', name: 'ליד', stage: 'new' }], clients: [], stopFlags: [], extraRequests: [], continuation: [], activity: [],
+    tasks: [
+      task('late-old', 'call', '2026-12-01', '2026-11-20T08:00:00Z'),
+      task('late-new', 'meeting', '2026-12-10', '2026-12-09T08:00:00Z'),
+      task('today', 'collection', T, '2026-12-12T08:00:00Z'),
+      task('nodate', 'other', '', '2026-12-13T07:00:00Z'),
+      task('soon', 'plan', '2026-12-16', '2026-12-11T08:00:00Z'),
+      task('far', 'call', '2026-12-21', '2026-12-13T09:00:00Z'),
+      task('cont', 'continuity', '2026-12-14', '2026-12-13T06:00:00Z', { leadId: '', clientId: 'cont:phone:0501234567' })
+    ] });
+  assert.equal(MyDay.TASK_LOOKAHEAD_DAYS, 7, 'a week (Sandra 13/12: «צריך שבוע»)');
+  const ids = out.rowsBy.tasks.map((r) => r.taskId).sort();
+  assert.deepEqual(ids, ['cont', 'late-new', 'late-old', 'nodate', 'soon', 'today'], '8 days ahead is not listed; 3 days ahead is');
+  const seven = MyDay.build({ today: T, user: 'ורד', renewalInfo: () => ({ status: 'unknown' }), leads: [{ id: 'L1', name: 'ליד', stage: 'new' }], clients: [], stopFlags: [], extraRequests: [], continuation: [], activity: [],
+    tasks: [task('d7', 'call', '2026-12-20', '2026-12-13T09:00:00Z'), task('d8', 'call', '2026-12-21', '2026-12-13T09:00:00Z')] });
+  assert.deepEqual(seven.rowsBy.tasks.map((r) => r.taskId), ['d7'], 'exactly 7 days ahead is listed, 8 is not');
+  assert.equal(out.futureTasks, 1);
+  assert.match(out.cards[0].hint, /7 פתוחות/, 'the open count includes the future task');
+  assert.equal(out.sections.some((s) => s.rows.some((r) => r.taskId === 'far')), false);
+  // tabs
+  const tabs = MyDay.taskTabs(out.rowsBy.tasks);
+  assert.deepEqual(tabs.map((t) => t.id + ':' + t.count), ['all:6', 'calls:1', 'meetings:1', 'continuation:1', 'collection:1', 'plans:1', 'other:1']);
+  assert.equal(MyDay.taskTab({ kind: 'one_time_today' }), 'one_time');
+  assert.equal(MyDay.taskTab({ kind: 'task', taskKind: 'intro' }), 'calls');
+  assert.equal(MyDay.taskTab({ kind: 'task', taskKind: 'call', subjectKind: 'continuation' }), 'continuation');
+  // time groups: late / today (incl. no date) / soon, newest first
+  const g = MyDay.timeGroups(out.rowsBy.tasks);
+  assert.deepEqual(g.map((x) => x.id), ['late', 'today', 'soon']);
+  assert.deepEqual(g[0].rows.map((r) => r.taskId), ['late-new', 'late-old'], 'newest first, never mixed with not-yet-due');
+  assert.deepEqual(g[1].rows.map((r) => r.taskId), ['nodate', 'today']);
+  assert.deepEqual(g[2].rows.map((r) => r.taskId), ['cont', 'soon']);
+  assert.deepEqual(MyDay.timeGroups([]), []);
 });

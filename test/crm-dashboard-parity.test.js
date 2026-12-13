@@ -292,7 +292,8 @@ test('a task with no hour, or with no date at all, is saved by the real source a
   const noDate = post(sb, { action: 'createTask', submissionId: 'nd1', task: { kind: 'meeting', clientId: 'C1', title: 'לברר שעה מול המרפאה', assignee: 'ורד', dueDate: '', dueTime: '' } });
   assert.equal(noDate.ok, true, JSON.stringify(noDate));
   assert.equal(noDate.task.dueDate, ''); assert.equal(noDate.task.status, 'open');
-  const tasks = sb.rows('Tasks').concat([{ id: 't-next', clientId: 'C1', status: 'open', kind: 'meeting', title: 'שבוע הבא', dueDate: '2026-11-29', dueTime: '', assignee: 'ורד' }]);
+  // within MyDay.TASK_LOOKAHEAD_DAYS (a task further out is counted, not listed — 2026-12-13, CHANGELOG-today-tabs.md)
+  const tasks = sb.rows('Tasks').concat([{ id: 't-next', clientId: 'C1', status: 'open', kind: 'meeting', title: 'שבוע הבא', dueDate: '2026-11-23', dueTime: '', assignee: 'ורד' }]);
   const m = MyDay.build({ leads: [], clients: [{ id: 'C1', name: 'מטופל', status: 'פעיל' }], stopFlags: [], extraRequests: [], continuation: [], activity: [], tasks, today: TODAY, user: 'ורד', renewalInfo: () => ({ status: 'ok' }) });
   const by = Object.fromEntries(m.sections.map((x) => [x.id, x.rows.map((r) => r.action)]));
   assert.deepEqual(by.dated, ['לתאם פגישה עם ד״ר נטליה ביום שני', 'לברר שעה מול המרפאה'], 'both sit with today\'s work, the dated one first');
