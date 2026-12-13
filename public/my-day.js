@@ -28,6 +28,26 @@
   var NO_MONEY_USERS = ['דנה'];
   var PRIORITY = { binding: 0, exception: 1, late: 2, today: 3, wait: 4, undated: 5 };
   var TASK_KIND_HE = { call: 'שיחה', meeting: 'פגישה', intro: 'שיחת היכרות', plan: 'תוכנית טיפול', activation: 'הפעלת טיפול', continuity: 'המשך טיפול', collection: 'גבייה', review: 'בירור', other: 'משימה' };
+  /* A dated task shows up this many days before its date (Sandra 13/12/2026: «מספר ימים לפני שמגיע
+   * הזמן המשימה צריכה להופיע»). Further out it is counted («עתידיות») but listed nowhere. */
+  var TASK_LOOKAHEAD_DAYS = 3;
+  /* Sub-tabs of «משימות ושיחות לביצוע», by what the task is (Sandra 13/12/2026). Stable ids. */
+  var TASK_TABS = [
+    { id: 'all', label: 'הכל' },
+    { id: 'calls', label: 'שיחות' },
+    { id: 'meetings', label: 'פגישות' },
+    { id: 'continuation', label: 'מסלול המשך' },
+    { id: 'collection', label: 'גבייה' },
+    { id: 'plans', label: 'תוכניות והפעלה' },
+    { id: 'one_time', label: 'טיפול חד פעמי' },
+    { id: 'other', label: 'אחר' }
+  ];
+  /* Time groups of a drill-down list: what is late is never mixed with what is not due yet. */
+  var TIME_GROUPS = [
+    { id: 'late', label: 'באיחור' },
+    { id: 'today', label: 'להיום' },
+    { id: 'soon', label: 'בימים הקרובים' }
+  ];
   var DOMAINS = [
     { id: 'tasks', label: 'משימות ושיחות לביצוע' },
     { id: 'leads', label: 'פניות ושיחות היכרות' },
@@ -131,16 +151,19 @@
     // first contact: a lead with a logged contact is «ממתין» rather than «ללא קשר ראשון»
     var contacted = {};
     (activity || []).forEach(function (e) { if (e && e.kind === 'contact_logged' && s(e.leadId) && !voidedContacts[s(e.eventId)]) contacted[s(e.leadId)] = true; });
+    var futureTasks = []; // dated more than TASK_LOOKAHEAD_DAYS ahead: counted, not listed (yet)
     openTasks.forEach(function (t) {
       var d = isoDay(t.dueDate), tm = s(t.dueTime);
       var st = !d ? 'undated' : d < today ? 'late' : d === today ? 'today' : 'wait';
+      if (st === 'wait' && daysBetween(today, d) > TASK_LOOKAHEAD_DAYS) { futureTasks.push({ id: s(t.id), when: d }); return; }
       var subjectKind = s(t.clientId) ? 'client' : 'lead';
       var subjectId = s(t.clientId) || s(t.leadId);
       var isCont = subjectKind === 'client' && subjectId.indexOf('cont:') === 0; // a continuation (roster) patient
       rowsBy.tasks.push({ id: 'task:' + s(t.id), kind: 'task', taskId: s(t.id), taskKind: s(t.kind), subjectKind: isCont ? 'continuation' : subjectKind, subjectId: subjectId,
         leadId: s(t.leadId), clientId: s(t.clientId), name: nameOf[subjectKind + ':' + subjectId] || s(t.subjectName) || '—', sub: (isCont ? 'מסלול המשך · ' : '') + (TASK_KIND_HE[s(t.kind)] || s(t.kind)),
         owner: s(t.assignee), action: s(t.title), why: s(t.reason) || (t.status === 'deferred' ? 'נדחתה מ-' + fmtDate(t.deferredFrom) : ''),
-        when: d, time: tm, state: st, priority: st === 'late' ? 'late' : (st === 'today' && tm ? 'binding' : st === 'undated' ? 'today' : st), open: isCont ? 'continuation' : subjectKind, money: isMoneyTask(t) });
+        when: d, time: tm, state: st, priority: st === 'late' ? 'late' : (st === 'today' && tm ? 'binding' : st === 'undated' ? 'today' : st), open: isCont ? 'continuation' : subjectKind, money: isMoneyTask(t),
+        createdAt: s(t.createdAt) });
     });
 
     (leads || []).forEach(function (l) {
@@ -246,7 +269,7 @@
     // an overdue PAYMENT row: an unpaid renewal cycle, or a collection task whose date passed
     var isOverduePayment = function (r) { return r.kind === 'renewal_overdue' || (r.kind === 'task' && r.taskKind === 'collection' && r.state === 'late'); };
     var cards = [
-      { id: 'tasks', label: 'משימות לביצוע', value: tasks ? count(rowsBy.tasks, dueNow) : null, hint: tasks ? count(rowsBy.tasks, function (r) { return r.state === 'late'; }) + ' באיחור · ' + rowsBy.tasks.length + ' פתוחות' : 'המידע אינו זמין' },
+      { id: 'tasks', label: 'משימות לביצוע', value: tasks ? count(rowsBy.tasks, dueNow) : null, hint: tasks ? count(rowsBy.tasks, function (r) { return r.state === 'late'; }) + ' באיחור · ' + (rowsBy.tasks.length + futureTasks.length) + ' פתוחות' : 'המידע אינו זמין' },
       { id: 'calls', label: 'שיחות להיום', value: tasks ? count(rowsBy.tasks, function (r) { return isCall(r) && dueNow(r); }) : null, hint: tasks ? count(rowsBy.tasks, function (r) { return isCall(r) && r.state === 'late'; }) + ' שיחות באיחור' : 'המידע אינו זמין', domain: 'tasks' },
       { id: 'leads', label: 'לידים שטרם שובצו', value: leads ? count(rowsBy.leads, function (r) { return r.kind === 'lead_new' || r.kind === 'intro_unscheduled'; }) : null, hint: leads ? count(rowsBy.leads, function (r) { return r.kind === 'intro_passed'; }) + ' היכרויות ללא החלטה' : 'המידע אינו זמין' },
       { id: 'intros', label: 'שיחות היכרות היום', value: leads ? count(rowsBy.leads, function (r) { return r.kind === 'intro_scheduled' && r.state === 'today'; }) : null, second: leads ? { label: 'מתוכננות', value: count(rowsBy.leads, function (r) { return r.kind === 'intro_scheduled' && r.state === 'wait'; }) } : null, domain: 'leads' },
@@ -277,7 +300,8 @@
     if (money) sections.push({ id: 'money', label: 'חידושים וגבייה', rows: take(function (r) { return !!r.money || r.kind === 'renewal_overdue' || r.kind === 'renewal_due'; }) });
     sections.push({ id: 'later', label: 'בהמשך השבוע', rows: take(function () { return true; }) });
     sections = sections.filter(function (x) { return x.rows.length; });
-    return { today: today, money: money, cards: cards, rowsBy: rowsBy, urgent: urgent, sections: sections, overduePayments: overduePayments, domains: DOMAINS.filter(function (d) { return !d.money || money; }), total: all.length };
+    return { today: today, money: money, cards: cards, rowsBy: rowsBy, urgent: urgent, sections: sections, overduePayments: overduePayments, domains: DOMAINS.filter(function (d) { return !d.money || money; }), total: all.length,
+      futureTasks: futureTasks.length };
   }
 
   var CONTACT_OUTCOME_HE = { spoke_no_follow_up: 'שיחה — לא נדרש המשך', spoke_follow_up: 'שיחה — נדרש המשך', no_answer: 'אין מענה', call_back_later: 'לחזור במועד', awaiting_decision: 'ממתינים להחלטה', meeting_set: 'נקבעה פגישה', no_interest_now: 'אין עניין כרגע', bad_contact_details: 'פרטי קשר שגויים', stop_contact: 'ביקש/ה הפסקת פניות' };
@@ -294,5 +318,44 @@
     return '◷ ממתין';
   }
 
-  return { build: build, DOMAINS: DOMAINS, TASK_KIND_HE: TASK_KIND_HE, CONTACT_OUTCOME_HE: CONTACT_OUTCOME_HE, NO_MONEY_USERS: NO_MONEY_USERS, canSeeMoney: canSeeMoney, stateText: stateText, lastContactText: lastContactText, fmtDate: fmtDate, daysBetween: daysBetween };
+  /* Which «משימות» sub-tab a row belongs to (TASK_TABS ids; never 'all'). */
+  function taskTab(r) {
+    if (!r) return 'other';
+    var k = s(r.kind);
+    if (k.indexOf('one_time') === 0) return 'one_time';
+    if (k !== 'task') return 'other';
+    var tk = s(r.taskKind);
+    if (r.subjectKind === 'continuation' || tk === 'continuity') return 'continuation';
+    if (tk === 'call' || tk === 'intro') return 'calls';
+    if (tk === 'meeting') return 'meetings';
+    if (tk === 'collection') return 'collection';
+    if (tk === 'plan' || tk === 'activation') return 'plans';
+    return 'other';
+  }
+  /* Tabs with their counts; 'all' first, then only the tabs that have rows. */
+  function taskTabs(rows) {
+    var n = {};
+    (rows || []).forEach(function (r) { var t = taskTab(r); n[t] = (n[t] || 0) + 1; });
+    return TASK_TABS.filter(function (t) { return t.id === 'all' || n[t.id]; })
+      .map(function (t) { return { id: t.id, label: t.label, count: t.id === 'all' ? (rows || []).length : n[t.id] }; });
+  }
+  /* Late · today (incl. a task with no date — today's work) · coming days; newest first inside
+   * each group (Sandra: «כל המשימות החדשות למעלה»), then by date. Empty groups are dropped. */
+  function timeGroups(rows) {
+    var by = { late: [], today: [], soon: [] };
+    (rows || []).forEach(function (r) {
+      var g = r.state === 'late' ? 'late' : (r.state === 'wait' ? 'soon' : 'today');
+      by[g].push(r);
+    });
+    var newestFirst = function (a, b) {
+      var x = s(a.createdAt), y = s(b.createdAt);
+      if (x !== y) return x < y ? 1 : -1;
+      var wa = s(a.when) || '9', wb = s(b.when) || '9';
+      return wa < wb ? -1 : wa > wb ? 1 : (s(a.time) < s(b.time) ? -1 : s(a.time) > s(b.time) ? 1 : 0);
+    };
+    return TIME_GROUPS.map(function (g) { return { id: g.id, label: g.label, rows: by[g.id].sort(newestFirst) }; })
+      .filter(function (g) { return g.rows.length; });
+  }
+
+  return { build: build, TASK_TABS: TASK_TABS, TIME_GROUPS: TIME_GROUPS, TASK_LOOKAHEAD_DAYS: TASK_LOOKAHEAD_DAYS, taskTab: taskTab, taskTabs: taskTabs, timeGroups: timeGroups, DOMAINS: DOMAINS, TASK_KIND_HE: TASK_KIND_HE, CONTACT_OUTCOME_HE: CONTACT_OUTCOME_HE, NO_MONEY_USERS: NO_MONEY_USERS, canSeeMoney: canSeeMoney, stateText: stateText, lastContactText: lastContactText, fmtDate: fmtDate, daysBetween: daysBetween };
 }));

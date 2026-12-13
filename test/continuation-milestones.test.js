@@ -261,9 +261,11 @@ test('server: the sync action is server-only (403 from /api/sheets); routes exis
   assert.equal(m.sections.some((x) => x.id === 'overdue_payments'), false, 'a continuation milestone is never a payment row');
   assert.equal(late.length, 1); assert.equal(late[0].name, 'נועה לוי'); assert.equal(late[0].open, 'continuation'); assert.equal(late[0].state, 'late');
   assert.equal(MyDay.lastContactText(late[0]), '30/10/2026 · אין מענה');
-  const later = m.sections.find((x) => x.id === 'later').rows;
-  assert.equal(later.length, 1, 'the December milestone waits in «בהמשך»');
-  assert.equal(later[0].state, 'wait');
+  // 2026-12-13 (CHANGELOG-today-tabs.md): the December milestone is more than TASK_LOOKAHEAD_DAYS ahead —
+  // counted as a future task, listed nowhere until 3 days before its date
+  assert.equal(m.sections.some((x) => x.id === 'later'), false);
+  assert.equal(m.futureTasks, 1);
+  assert.match(m.cards.find((c) => c.id === 'tasks').hint, /2 פתוחות/, 'the open count still includes it');
 });
 
 /* R6 (2026-11-07): previewContinuationMilestones is the SAME computation as a dry run — exact counters,

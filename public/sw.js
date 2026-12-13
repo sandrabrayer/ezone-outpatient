@@ -155,7 +155,9 @@
 // v57 (2026-12-13, quick lead + lead meetings with WhatsApp): new public/lead-meeting.js + its script tag,
 //   index.html, app.js, style.css (CHANGELOG-lead-meetings.md). Bumped from v56, the latest in the
 //   deployed branch (the live /sw.js was not reachable from the build sandbox).
-var CACHE = 'ezone-outpatient-v57';
+// v58 (2026-12-13, «היום» task tabs + time groups, «＋ ליד חדש» at the top, «אינטייק פסיכיאטרי», clearer
+//   מסלול המשך banner): my-day.js, app.js, index.html, style.css, patient-type.js (CHANGELOG-today-tabs.md).
+var CACHE = 'ezone-outpatient-v58';
 var SHELL = [
   './',
   './index.html',

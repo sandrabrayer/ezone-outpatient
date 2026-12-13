@@ -38,6 +38,9 @@
   // 2026-11-09: it has NO price, NO clinical/billing mapping and NO therapist rate — sessions cannot
   // be recorded under it until those are decided (CHANGELOG-dual-diagnosis-plan-type.md).
   var DUAL_DIAGNOSIS_LABEL = 'טיפול תחלואה כפולה';
+  // אינטייק פסיכיאטרי (2026-12-13, Sandra, CHANGELOG-today-tabs.md): a treatment type for leads / plans —
+  // a psychiatrist's first evaluation. Psychiatric for the patient-type tabs; no plan price, not a charge.
+  var PSYCH_INTAKE_LABEL = 'אינטייק פסיכיאטרי';
   var COMPLEMENTARY_TYPES = ['yoga', 'acupuncture', 'reflexology', 'art', 'somatic'];
   var COMPLEMENTARY_HE = { yoga: 'יוגה', acupuncture: 'דיקור', reflexology: 'רפלקסולוגיה', art: 'אמנות', somatic: 'טיפול סומטי' };
   function complementaryTypeOrBlank(v) {
@@ -73,11 +76,14 @@
     DAY_CENTER_LABEL,
     'מעקב פסיכיאטרי',
     COMPLEMENTARY_LABEL,
-    DUAL_DIAGNOSIS_LABEL
+    DUAL_DIAGNOSIS_LABEL,
+    PSYCH_INTAKE_LABEL
   ];
   // The treatment types a CHARGE («+ הוסף טיפול») may carry: the plan list without the plan-only
   // «טיפול תחלואה כפולה», which has no price yet — the source refuses a charge under an unknown type.
-  function chargeServiceTypes() { return SERVICE_TYPES.filter(function (s) { return s !== DUAL_DIAGNOSIS_LABEL; }); }
+  // «אינטייק פסיכיאטרי» is not a charge type either: a single psychiatric intake is booked and charged through
+  // «+ טיפול חד פעמי» (catalog price), never as a plan charge.
+  function chargeServiceTypes() { return SERVICE_TYPES.filter(function (s) { return s !== DUAL_DIAGNOSIS_LABEL && s !== PSYCH_INTAKE_LABEL; }); }
   var LOCATIONS = ['רעננה הפרדס', 'רעננה אשר', 'רמות השבים', 'קיסריה גמילה', 'קיסריה עפרוני'];
   // איש קשר של ליד (2026-11-21, CHANGELOG-lead-contact-person.md): who called for the patient.
   // The relation list is the Dashboard CRM's (CONTACT_RELATIONS there); «אחר» opens a free text.
@@ -2083,6 +2089,7 @@
   // row actions to the existing screens (lead modal, clients tab, the alert
   // panels below, «מסלול המשך»). Nothing is written from here.
   var myDayDomain = '';
+  var myDayTaskTab = 'all'; // «משימות» sub-tab (MyDay.TASK_TABS id)
   function renderMyDay() {
     var box = $('#myDay');
     if (!box || !window.MyDay) return;
@@ -2131,10 +2138,26 @@
         html += '<section class="md-domain md-sec-' + escapeHtml(sec.id) + (sec.id === 'overdue_payments' || sec.id === 'dated' ? ' md-urgent' : '') + '"><div class="md-title"><strong>' + (idx + 1) + '. ' + escapeHtml(sec.label) + '</strong> <span class="md-n">' + sec.rows.length + '</span></div>' + block(sec.rows, 8) + '</section>';
       });
     } else {
+      // Drill-down (Sandra 13/12/2026): sub-tabs by task type, then «באיחור» / «להיום» / «בימים הקרובים»
+      // apart, newest first; a dated task is listed only TASK_LOOKAHEAD_DAYS before its date.
       m.domains.forEach(function (d) {
         if (myDayDomain !== d.id) return;
-        var rows = m.rowsBy[d.id];
-        html += '<section class="md-domain acc-' + escapeHtml(d.id) + '"><div class="md-title"><strong>' + escapeHtml(d.label) + '</strong> <span class="md-n">' + rows.length + '</span> <button type="button" class="link-btn" data-md-domain="">חזרה לכל התחומים</button></div>' + block(rows, 0) + '</section>';
+        var MD = window.MyDay, rows = m.rowsBy[d.id], tabsHtml = '';
+        if (d.id === 'tasks' && MD.taskTabs) {
+          var tabs = MD.taskTabs(rows);
+          if (!tabs.some(function (t) { return t.id === myDayTaskTab; })) myDayTaskTab = 'all';
+          tabsHtml = '<div class="md-tabs" role="tablist" aria-label="סוג משימה">' + tabs.map(function (t) {
+            return '<button type="button" role="tab" class="md-tab' + (t.id === myDayTaskTab ? ' active' : '') + '" aria-selected="' + (t.id === myDayTaskTab) + '" data-md-tab="' + escapeHtml(t.id) + '">' +
+              escapeHtml(t.label) + ' <span class="md-n">' + t.count + '</span></button>';
+          }).join('') + '</div>';
+          if (myDayTaskTab !== 'all') rows = rows.filter(function (r) { return MD.taskTab(r) === myDayTaskTab; });
+        }
+        var groups = MD.timeGroups ? MD.timeGroups(rows) : [{ id: 'all', label: '', rows: rows }];
+        html += '<section class="md-domain acc-' + escapeHtml(d.id) + '"><div class="md-title"><strong>' + escapeHtml(d.label) + '</strong> <span class="md-n">' + rows.length + '</span> <button type="button" class="link-btn" data-md-domain="">חזרה לכל התחומים</button></div>' + tabsHtml +
+          (groups.length ? groups.map(function (g) {
+            return '<div class="md-group md-group-' + escapeHtml(g.id) + '"><h3 class="md-group-title">' + escapeHtml(g.label) + ' <span class="md-n">' + g.rows.length + '</span></h3>' + block(g.rows, 0) + '</div>';
+          }).join('') : block([], 0)) +
+          (d.id === 'tasks' && m.futureTasks ? '<p class="md-empty md-future">ועוד ' + m.futureTasks + ' משימות עתידיות — יופיעו כאן ' + MD.TASK_LOOKAHEAD_DAYS + ' ימים לפני המועד שלהן.</p>' : '') + '</section>';
       });
     }
     if (!m.total) html += '<p class="md-empty">אין משימות פתוחות היום 🎉</p>';
@@ -5712,7 +5735,13 @@
       txt.textContent = '⚠️ מצב משימות מסלול המשך לא זמין כרגע — ייתכן שיש פניות שטרם נפתחו. רעננו בעוד רגע.';
       if (btn) btn.hidden = true;
     } else {
-      txt.textContent = '🔔 מסלול המשך: ' + n + ' שינויים ממתינים במשימות הפנייה (פתיחה / הזזה / סגירה · אחראית: ורד)';
+      // Plain words (Sandra 13/12/2026: «הבאנר … לא ברור»): what is waiting and what the button does.
+      var parts = [];
+      if (p.created) parts.push(p.created + ' שיחות חדשות לפתוח');
+      if (p.updated) parts.push(p.updated + ' מועדים להזזה');
+      if (p.cancelled) parts.push(p.cancelled + ' שיחות לסגירה');
+      txt.textContent = '📋 מסלול המשך: ' + n + ' שינויים ממתינים ברשימת שיחות הצעת המשך הטיפול (לפי תאריך הכניסה לבית)' +
+        (parts.length ? ' — ' + parts.join(' · ') : '') + '. לחצו «עדכון משימות המשך» כדי שיופיעו במשימות לביצוע.';
       if (btn) btn.hidden = state.role !== 'editor';
     }
     box.hidden = false;
@@ -9936,7 +9965,9 @@
     var myDayBox = $('#myDay');
     if (myDayBox) myDayBox.addEventListener('click', function (e) {
       var d = e.target.closest('[data-md-domain]');
-      if (d) { myDayDomain = myDayDomain === d.getAttribute('data-md-domain') ? '' : d.getAttribute('data-md-domain'); renderMyDay(); return; }
+      var tabBtn = e.target.closest('[data-md-tab]');
+      if (tabBtn) { myDayTaskTab = tabBtn.getAttribute('data-md-tab') || 'all'; renderMyDay(); return; }
+      if (d) { myDayDomain = myDayDomain === d.getAttribute('data-md-domain') ? '' : d.getAttribute('data-md-domain'); myDayTaskTab = 'all'; renderMyDay(); return; }
       if (e.target.closest('[data-crm]')) return; // task buttons → handleCrmClick
       var r = e.target.closest('[data-md-open]');
       if (r) myDayOpen(r.getAttribute('data-md-open'), r.getAttribute('data-md-id'), r.getAttribute('data-md-name'));

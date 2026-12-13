@@ -5,6 +5,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### «היום» task tabs + 3-day lookahead, «＋ ליד חדש» on top, «אינטייק פסיכיאטרי» — DRAFT (2026-12-13)
+- «משימות לביצוע» drill-down: sub-tabs by task type; «באיחור» / «להיום» / «בימים הקרובים» apart, newest first; a dated task is listed 3 days before its date (further out: counted only).
+- «＋ ליד חדש» at the top of the menu; the מסלול המשך banner in plain words (amber); «אינטייק פסיכיאטרי» treatment type (not a charge type). SW v58. See CHANGELOG-today-tabs.md.
+
 ### Quick lead + meeting for a lead with WhatsApp — DRAFT (2026-12-13)
 - «+ ליד» in the top bar on every tab; required only name, phone and treatment type — the rest is folded under «פרטים נוספים (לא חובה)».
 - «📅 קביעת פגישה» on a lead card: therapist from the roster, one of three clinic addresses; ready WhatsApp messages to the therapist (number from the therapists app), the patient and the contact person, with address + Google Maps + Waze. Change / cancel send matching messages.

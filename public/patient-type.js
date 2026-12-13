@@ -40,7 +40,8 @@
   // one-time services (ייעוץ / מעקב → «מעקב פסיכיאטרי», אבחון / אינטייק →
   // «אינטייק»; ONE_TIME_CLINICAL_BY_KEY in Code.gs), so no catalog key is
   // needed in the browser (catalog keys never ship in a public asset).
-  var PSYCHIATRIC_SERVICES = ['מעקב פסיכיאטרי', 'אינטייק'];
+  // 'אינטייק פסיכיאטרי' (2026-12-13): the plan / lead treatment type of the same name.
+  var PSYCHIATRIC_SERVICES = ['מעקב פסיכיאטרי', 'אינטייק', 'אינטייק פסיכיאטרי'];
 
   function str(v) { return typeof v === 'string' ? v.trim() : (v == null ? '' : String(v).trim()); }
 

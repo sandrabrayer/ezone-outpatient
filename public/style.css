@@ -1746,3 +1746,20 @@ body.controller-scope #globalSearch, body.controller-scope .gs-wrap { display: n
   /* the extra «+ ליד» button must never push the top bar past a 360px screen */
   .topbar-right { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; min-width: 0; }
 }
+
+/* «היום» tasks drill-down + clearer banners (2026-12-13, CHANGELOG-today-tabs.md) */
+.quick-lead-btn { font-size: 16px; font-weight: 700; padding: 10px 16px; box-shadow: 0 2px 8px rgba(17, 107, 63, 0.25); }
+@media (min-width: 900px) {
+  .topbar .quick-lead-btn { width: 100%; margin: 0 0 8px; padding: 12px 14px; font-size: 17px; }
+}
+.my-day-cont-sync { background: #FFF6DE; border-color: #E5C36A; color: #5C4300; }
+.md-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
+.md-tab { border: 1px solid var(--border); background: var(--panel); color: var(--text); border-radius: 999px; padding: 6px 12px; cursor: pointer; font-size: 14px; }
+.md-tab.active { background: var(--green-2, #1B7A4B); border-color: var(--green-2, #1B7A4B); color: #fff; }
+.md-tab.active .md-n { color: #fff; }
+.md-group { margin: 6px 0 14px; }
+.md-group-title { font-size: 15px; margin: 10px 0 6px; padding-inline-start: 8px; border-inline-start: 4px solid var(--border); }
+.md-group-late .md-group-title { border-color: #D64545; color: #A31515; }
+.md-group-today .md-group-title { border-color: #1B7A4B; }
+.md-group-soon .md-group-title { border-color: #8AA1C1; color: var(--muted); }
+.md-future { font-style: italic; }

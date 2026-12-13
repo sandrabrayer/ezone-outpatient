@@ -38,7 +38,9 @@ const OPEN_LEAD = { id: 'lead-open-1', name: 'ליד פתוח', phone: '05033333
 const CONVERTED_LEAD = { id: 'lead-conv-1', name: 'מטופל קיים', phone: '0509999999', stage: 'new', serviceType: 'פרטני', created: '2026-10-01', updatedAt: '2026-10-01T08:00:00.000Z' };
 const CLIENT = { id: 'fixture-c1', name: 'מטופל קיים', phone: '0509999999', status: 'פעיל', serviceType: 'פרטני', location: 'רעננה הפרדס', sessionsPerWeek: '{"פרטני":1}', pricePerSession: 2000, billingType: 'monthly', billingDay: 5, paymentStatus: 'unpaid', nextBillingDate: '2026-11-05', startDate: '2026-10-01', assignedTo: 'ורד', fromLead: 'lead-conv-1', updatedAt: '2026-10-30T07:00:00.000Z' };
 const NOA = { sourceApp: 'dashboard', name: 'נועה לוי', phone: '050-123-4567', house: 'ramot', entryDate: daysAgo(20) };
-const DEPARTED = { sourceApp: 'dashboard', name: 'עזב את הבית', phone: '0504444444', house: 'ramot', entryDate: daysAgo(10) };
+// entered 18 days ago → its first contact task is already due, so «היום» lists it (a task dated more than
+// MyDay.TASK_LOOKAHEAD_DAYS ahead is counted, not listed — 2026-12-13, CHANGELOG-today-tabs.md)
+const DEPARTED = { sourceApp: 'dashboard', name: 'עזב את הבית', phone: '0504444444', house: 'ramot', entryDate: daysAgo(18) };
 const ROSTER = { ok: true, patients: [NOA, { sourceApp: 'dashboard', name: 'מטופל קיים', phone: '0509999999', house: 'asher', entryDate: daysAgo(5) }] };
 
 async function fixture(t, fixtureOptions = {}) {
