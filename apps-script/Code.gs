@@ -6043,7 +6043,8 @@ function _crmNo(reason, extra) { var o = { ok: false, error: reason }; if (extra
 function _crmActor(payload) { return _requestUser(payload); }
 function _crmOps(payload) { return _isOpsScope(payload); }
 function _crmAssignee(v) { var a = String(v == null ? '' : v).trim(); return CARE_ASSIGNEES_OK(a) ? a : ''; }
-function CARE_ASSIGNEES_OK(a) { return a === 'ורד' || a === 'אורן' || a === 'דנה'; }
+// גלית appended 2026-12-15 (CHANGELOG-add-user-galit.md); mirrors lib/users.js ASSIGNEE_USERS.
+function CARE_ASSIGNEES_OK(a) { return a === 'ורד' || a === 'אורן' || a === 'דנה' || a === 'גלית'; }
 function _crmSubmissionId(v) { var x = String(v == null ? '' : v).trim(); return CRM_ID_RE.test(x) ? x : null; }
 function _taskMoney(t) { return t.kind === 'collection' || String(t.money) === 'true'; }
 function _taskVisible(t, payload) { return !(_crmOps(payload) && _taskMoney(t)); }

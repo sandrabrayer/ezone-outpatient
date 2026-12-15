@@ -173,7 +173,7 @@ test('B: SESSION_USERS equals the index.html assignedTo options (nothing invente
   // controllers (אורטל / שלומית sign in, but nothing is ever assigned to them)
   assert.deepEqual(ASSIGNEE_USERS, options);
   assert.deepEqual(SESSION_USERS.filter((n) => CONTROLLER_USERS.indexOf(n) < 0), options);
-  assert.deepEqual(SESSION_USERS, ['ורד', 'אורן', 'דנה', 'אורטל', 'שלומית']); // ירדן retired (test/retire-user-yarden.test.js); controllers appended 2026-12-01
+  assert.deepEqual(SESSION_USERS, ['ורד', 'אורן', 'דנה', 'אורטל', 'שלומית', 'גלית']); // גלית appended 2026-12-15; ירדן retired (test/retire-user-yarden.test.js); controllers appended 2026-12-01
 });
 
 test('B: verify-pin sets an HttpOnly SameSite=Lax 7-day cookie; Secure only behind HTTPS', async () => {

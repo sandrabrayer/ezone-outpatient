@@ -6456,8 +6456,9 @@
         (subj.leadId && o.attachedType === 'lead' && String(o.attachedId) === String(subj.leadId));
     });
   }
+  // גלית: CHANGELOG-add-user-galit.md (mirrors lib/users.js ASSIGNEE_USERS and Code.gs CARE_ASSIGNEES_OK).
   function crmAssigneeOptions(selected) {
-    return ['ורד', 'אורן', 'דנה'].filter(function (n) { return assigneeOffered(n, selected); })
+    return ['ורד', 'אורן', 'דנה', 'גלית'].filter(function (n) { return assigneeOffered(n, selected); })
       .map(function (n) { return '<option value="' + n + '"' + (n === selected ? ' selected' : '') + '>' + n + '</option>'; }).join('');
   }
   /* Who sees «ביטול תיעוד» (display only — the Node proxy and Apps Script both enforce it:

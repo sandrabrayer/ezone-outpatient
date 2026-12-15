@@ -157,7 +157,10 @@
 //   deployed branch (the live /sw.js was not reachable from the build sandbox).
 // v58 (2026-12-13, «היום» task tabs + time groups, «＋ ליד חדש» at the top, «אינטייק פסיכיאטרי», clearer
 //   מסלול המשך banner): my-day.js, app.js, index.html, style.css, patient-type.js (CHANGELOG-today-tabs.md).
-var CACHE = 'ezone-outpatient-v58';
+// v59 (2026-12-15, new user גלית): index.html (משוייך ל option), app.js, my-day.js, package-pricing.js
+//   (CHANGELOG-add-user-galit.md). Bumped from v58, the latest in the deployed branch (the live /sw.js was
+//   not reachable from the build sandbox).
+var CACHE = 'ezone-outpatient-v59';
 var SHELL = [
   './',
   './index.html',
