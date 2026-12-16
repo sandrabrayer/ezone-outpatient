@@ -35,7 +35,7 @@
   var BROWSE_PER_TYPE = 15;   // rows per section when nothing is typed (the list scrolls)
   var CRM_ORDER = ['draft', 'ready_to_send', 'sent', 'awaiting_decision', 'approved', 'rejected', 'expired'];
   var REQUESTER = { oren: 'אורן', shahar: 'שחר', outpatient: 'ורד (טיפולי חוץ)' };
-  var ASSIGNEES = ['ורד', 'אורן', 'דנה'];
+  var ASSIGNEES = ['ורד', 'אורן', 'דנה', 'גלית'];   // גלית: CHANGELOG-add-user-galit.md
   var ERRORS = {
     vered_only: 'האזור הזה מיועד לורד בלבד', named_session_required: 'יש להיכנס עם שם משתמש (לא כניסה אנונימית) כדי לגשת לתמחור', too_many_attempts: 'יותר מדי ניסיונות — נסי שוב מאוחר יותר',
     catalog_admin_not_configured: 'התמחור עדיין לא הוגדר בשרת', admin_required: 'נדרשת כניסה מחדש',

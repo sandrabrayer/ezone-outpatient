@@ -1,3 +1,9 @@
+# Outpatient — new user גלית (operational, no money), 2026-12-15
+
+`CHANGELOG-add-user-galit.md`. גלית appended to `SESSION_USERS` (assignable) and `OPS_USERS` (no money); personal
+PIN Railway variable `USER_PIN_GALIT` (until it is set she is not offered — fail-closed). Code.gs
+`CARE_ASSIGNEES_OK` accepts her. SW v59. Dashboard got the same user (ops view). Release: Node, then Apps Script.
+
 # Outpatient — packages ready to charge, prices visible, one source of truth, 2026-12-03 (DRAFT)
 
 Sandra decided coordinators may see prices. `createPackageRequest` now prices a coordinator's package at the

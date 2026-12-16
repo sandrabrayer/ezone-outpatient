@@ -5,6 +5,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### New user גלית — operational, no money (2026-12-15)
+- גלית (a new office worker with ורד) signs in with her own PIN (`USER_PIN_GALIT`), is offered as an assignee, and has the operational money scope (like דנה): no prices, payments, collections, renewals, therapist pay or exports — enforced in the Node proxy, mirrored in the UI. `CARE_ASSIGNEES_OK` in Code.gs accepts her. SW v59. See CHANGELOG-add-user-galit.md.
+
 ### «היום» task tabs + 7-day lookahead, «＋ ליד חדש» on top, «אינטייק פסיכיאטרי» meeting + billing — DRAFT (2026-12-13)
 - «משימות לביצוע» drill-down: sub-tabs by task type; «באיחור» / «להיום» / «בימים הקרובים» apart, newest first; a dated task is listed a week before its date (further out: counted only).
 - «＋ ליד חדש» at the top of the menu; the מסלול המשך banner in plain words (amber).
