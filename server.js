@@ -1083,6 +1083,19 @@ app.get('/api/version', (req, res) => {
   res.json(VERSION_INFO);
 });
 
+/* ===== EZONE FINANCE income feed (READ-ONLY) — CHANGELOG-finance-income-feed.md =====
+ * POST /api/finance-feed  { kind: 'income' }  with  Authorization: Bearer <FINANCE_INCOME_SECRET>.
+ * Server to server only: no session, no cookie. Its OWN secret (>= 32 characters), never the PIN,
+ * the session key, OUTPATIENT_PROXY_SECRET or another app's credential. Fail closed: unset → 503
+ * not_configured; wrong or missing → 401, nothing read. The answer is TOTALS per month × location from
+ * the same engine as «הכנסות חודשיות» (lib/finance-income.js): no name, id, phone or row. One read at a
+ * time; upstream text never passes on; nothing about the money is logged. */
+const financeFeed = require('./lib/finance-feed-route');
+app.post('/api/finance-feed', financeFeed.createHandler({
+  secret: process.env.FINANCE_INCOME_SECRET || '', sheetsUrl: SHEETS_URL, proxySecret: OUTPATIENT_PROXY_SECRET,
+  fetch: (...a) => fetch(...a)
+}));
+
 app.get('*', (req, res) => sendIndex(res));
 
 // Start only when run directly (`node server.js`). When required by a test the

@@ -249,6 +249,10 @@ checkout ever drifts back.
 
 ## API (frontend → backend, relative only)
 
+**Server to server (no session):** `POST /api/finance-feed` — EZONE FINANCE reads outpatient income totals
+per month × branch (`{kind:'income'}`, Bearer `FINANCE_INCOME_SECRET`, fail closed, no patient data).
+See `CHANGELOG-finance-income-feed.md`.
+
 - `POST /api/verify-pin` with `{ pin, user? }` → `{ ok: true }` + the
   `ezone_session` cookie on match (`user` is stored in the cookie only if it
   is one of `lib/users.js` `SESSION_USERS`), `401` on mismatch, `429` after 10

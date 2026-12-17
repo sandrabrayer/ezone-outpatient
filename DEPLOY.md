@@ -31,6 +31,15 @@
 > Use the [isolated Google drill](docs/google-operational-drill.md) for runtime
 > evidence. It is not part of deployment and must not use this repo's clasp target.
 
+## EZONE FINANCE income feed — configuration (2026-12-17)
+
+Railway → *ezone-outpatient* → **Variables** → `FINANCE_INCOME_SECRET`: a new random value of at least 32
+characters, its own (never `APP_PIN`, `SESSION_SECRET`, `OUTPATIENT_PROXY_SECRET` or another app's secret).
+The SAME value goes into EZONE FINANCE's Railway variable `OUTPATIENT_FEED_SECRET`, with
+`OUTPATIENT_FEED_URL` = `https://ezone-outpatient.up.railway.app/api/finance-feed`. Never paste the value in
+a chat or log. Until it is set, `POST /api/finance-feed` answers `503 not_configured`. Node only, no Apps
+Script phase. See `CHANGELOG-finance-income-feed.md`.
+
 ## Lead meetings + therapist WhatsApp numbers — configuration (2026-12-13)
 
 New, **optional** Apps Script Script Property **`OUT_THERAPIST_CONTACTS_SECRET`** on the

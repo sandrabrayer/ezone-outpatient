@@ -744,7 +744,10 @@ test('F: no Railway route serves another app — the only open routes are /healt
     // clearing the Vered-only cookie needs no credential (same as /api/logout); login/status/rpc ARE session-gated
     '/api/catalog-admin/logout',
     // public deploy check: returns only { commit, builtAt } (lib/version.js, test/api-version.test.js)
-    '/api/version'].sort());
+    '/api/version',
+    // EZONE FINANCE's server-to-server income totals: its own Bearer secret, fail closed, no session
+    // (lib/finance-feed-route.js, test/finance-income.test.js, CHANGELOG-finance-income-feed.md)
+    '/api/finance-feed'].sort());
   // the debug routes are gated by the router-level app.use('/api/debug', requireSession)
   assert.match(SERVER_SRC, /app\.use\('\/api\/debug', requireSession\)/);
   for (const p of ['/api/sheets', '/api/continuation-roster', '/api/me']) {
