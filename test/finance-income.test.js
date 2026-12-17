@@ -48,8 +48,21 @@ test('A: the figures are buildMonthlyRevenue\'s, per location, VAT-inclusive, an
   assert.deepEqual(norm(out.records), model.byLocation.map((b) => [b.location, b.received.inclVat, b.expected.inclVat, b.credits.inclVat]).sort());
   const text = JSON.stringify(out);
   for (const s of [NAME, PHONE, 'c1', 'pay::', 'clientName']) assert.ok(!text.includes(s), 'no ' + s);
-  for (const r of out.records) assert.deepEqual(Object.keys(r).sort(), ['billedUnpaid', 'credits', 'location', 'month', 'projected', 'received', 'unbilledPast']);
+  for (const r of out.records) assert.deepEqual(Object.keys(r).sort(), ['billedUnpaid', 'credits', 'location', 'month', 'overdue', 'projected', 'received', 'unbilledPast']);
   assert.ok(out.records.some((r) => r.location === MR.NO_LOCATION), 'a client with no branch is kept, under ללא סניף');
+});
+
+test('A: overdue = billed and unpaid past its due date + unbilled past; never more than those two', () => {
+  const late = FI.buildIncome({ clients, payments, credits, months: ['2026-11'], today: '2026-12-17' });
+  const early = FI.buildIncome({ clients, payments, credits, months: ['2026-11'], today: '2026-11-09' });
+  for (const r of late.records) {
+    assert.ok(r.overdue <= r.billedUnpaid + r.unbilledPast + 0.01, 'overdue is part of the open amounts');
+  }
+  const p = late.records.find((x) => x.location === 'רעננה הפרדס');
+  assert.ok(p.billedUnpaid > 0, 'the fixture has an unpaid November cycle');
+  assert.equal(p.overdue, Math.round((p.billedUnpaid + p.unbilledPast) * 100) / 100, 'due 10.11, today 17.12: all of it is late');
+  const q = early.records.find((x) => x.location === 'רעננה הפרדס');
+  assert.ok(!q || q.overdue < p.overdue, 'before the due date the cycle is not late');
 });
 
 test('A: the override layer and the derived anchor are honoured', () => {

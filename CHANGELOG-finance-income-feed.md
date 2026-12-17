@@ -26,14 +26,17 @@ income must be in it too, so the profit or loss of each site includes its outpat
 - **Totals only**, per month × location, from 2026-01 through next month, VAT-inclusive as stored:
   - `received`;
   - `billedUnpaid`, `projected` and `unbilledPast` (the three parts of «צפוי»);
+  - `overdue`: the billed-and-unpaid part whose due date is before today, plus `unbilledPast`. It is a
+    part of the open amounts, not an extra amount; Finance uses it for its overdue deduction;
   - `credits`.
   No patient name, id, phone, row or free text leaves the app. A client with no branch is under «ללא סניף».
 - The route lives in `lib/finance-feed-route.js`. `server.js` only mounts it. It is the one new open
   `/api` route, listed on purpose in the open-routes test.
 
 ## Tests
-- New `test/finance-income.test.js` (8 tests):
+- New `test/finance-income.test.js` (9 tests):
   - the same figures as `buildMonthlyRevenue`, with nothing personal in the answer;
+  - `overdue` is the late part of the open amounts only;
   - the overrides and the derived anchor;
   - the months and bad input;
   - the ports still match `app.js`;
