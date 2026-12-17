@@ -5,6 +5,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Outpatient income totals for EZONE FINANCE (2026-12-17)
+- New read-only `POST /api/finance-feed` (`{kind:'income'}`, Bearer `FINANCE_INCOME_SECRET`, fail closed): totals per month × branch from the same engine as «הכנסות חודשיות» — collected, expected (three kinds) and credits, VAT-inclusive; no patient data. Node only, no Code.gs change. See CHANGELOG-finance-income-feed.md.
+
 ### New user גלית — operational, no money (2026-12-15)
 - גלית (a new office worker with ורד) signs in with her own PIN (`USER_PIN_GALIT`), is offered as an assignee, and has the operational money scope (like דנה): no prices, payments, collections, renewals, therapist pay or exports — enforced in the Node proxy, mirrored in the UI. `CARE_ASSIGNEES_OK` in Code.gs accepts her. SW v59. See CHANGELOG-add-user-galit.md.
 

@@ -1,3 +1,10 @@
+# Outpatient — income totals for EZONE FINANCE, 2026-12-17
+
+`CHANGELOG-finance-income-feed.md`. New read-only `POST /api/finance-feed` (`{kind:'income'}`, Bearer
+`FINANCE_INCOME_SECRET`, fail closed): per month × branch totals from `public/monthly-revenue.js` —
+received, the three kinds of expected, credits — VAT-inclusive, no patient data. EZONE FINANCE reads it
+every 15 minutes (`OUTPATIENT_FEED_URL` + `OUTPATIENT_FEED_SECRET`). Node only; no Code.gs change.
+
 # Outpatient — new user גלית (operational, no money), 2026-12-15
 
 `CHANGELOG-add-user-galit.md`. גלית appended to `SESSION_USERS` (assignable) and `OPS_USERS` (no money); personal
