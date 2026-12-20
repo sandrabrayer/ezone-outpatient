@@ -63,8 +63,17 @@ test('a public endpoint 401 or 5xx is an explicit failure', async () => {
 });
 test('oversized public responses are rejected before processing', async () => {
   const large = 'x'.repeat(40000);
-  await assert.rejects(() => checkPublic({ env: { APP_URL: ORIGIN }, fetcher: canned({ '/': large }).fetcher }),
-    /response_too_large/);
+  await assert.rejects(() => checkPublic({ env: { APP_URL: ORIGIN }, fetcher: canned({ '/healthz': { ok: true, pad: large } }).fetcher }),
+    /healthz: response_too_large/);
+  const huge = '<title>E-ZONE Outpatient</title>' + 'x'.repeat(1048576);
+  await assert.rejects(() => checkPublic({ env: { APP_URL: ORIGIN }, fetcher: canned({ '/': huge }).fetcher }),
+    /\/: response_too_large/);
+});
+test('the real app shell fits: public/index.html as served passes the size check', async () => {
+  const shell = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  assert.ok(Buffer.byteLength(shell, 'utf8') > 32768, 'the shell is larger than the JSON cap: the case that failed on 19.12.2026');
+  assert.deepEqual(await checkPublic({ env: { APP_URL: ORIGIN }, fetcher: canned({ '/': shell }).fetcher }),
+    { ok: true, commit: SHA, checks: 3, publicOnly: true });
 });
 test('invalid or unsafe origin is refused', () => {
   for (const value of ['http://example.test', 'https://example.test/path', 'https://x@y.example.test',

@@ -15,7 +15,12 @@
 const DEFAULT_URL = 'https://ezone-outpatient.up.railway.app';
 const ALLOWED_PATHS = Object.freeze(['/', '/api/version', '/healthz']);
 const VERSION_RE = /^[a-f0-9]{40}$/;
+// The JSON probes are tiny; the app shell («/», public/index.html) is ~88 KB and grows with the app.
+// One 32 KB cap for all three failed the shell on every run since 16.12.2026, and a failed scheduled run
+// marks the deployed commit red, so Railway's «Wait for CI» skips every later deploy of that commit.
 const MAX_BYTES = 32768;
+const SHELL_MAX_BYTES = 1048576;
+const limitFor = (pathname) => (pathname === '/' ? SHELL_MAX_BYTES : MAX_BYTES);
 
 function configuredOrigin(env) {
   const value = String((env && env.APP_URL) || DEFAULT_URL);
@@ -38,9 +43,9 @@ async function readPublic(fetcher, origin, pathname) {
   });
   if (response.status !== 200) throw new Error(pathname + ': HTTP ' + response.status);
   const length = Number(response.headers && response.headers.get && response.headers.get('content-length'));
-  if (Number.isFinite(length) && length > MAX_BYTES) throw new Error(pathname + ': response_too_large');
+  if (Number.isFinite(length) && length > limitFor(pathname)) throw new Error(pathname + ': response_too_large');
   const content = await response.text();
-  if (Buffer.byteLength(content, 'utf8') > MAX_BYTES) throw new Error(pathname + ': response_too_large');
+  if (Buffer.byteLength(content, 'utf8') > limitFor(pathname)) throw new Error(pathname + ': response_too_large');
   return pathname === '/' ? content : JSON.parse(content);
 }
 
@@ -65,4 +70,4 @@ if (require.main === module) {
   );
 }
 
-module.exports = { configuredOrigin, readPublic, checkPublic, ALLOWED_PATHS };
+module.exports = { configuredOrigin, readPublic, checkPublic, ALLOWED_PATHS, MAX_BYTES, SHELL_MAX_BYTES };
