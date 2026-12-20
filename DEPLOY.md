@@ -224,6 +224,12 @@ for Node prevents Node from deploying: each waits on the other. PR #115 exposed
 this on 2026-10-17. The source workflow therefore has **no push trigger**. Keep
 Railway's checks enabled; do not mark a failed check successful to release.
 
+A **scheduled** workflow (the weekly public healthcheck) also reports on the head of
+the deployed branch. If it fails, Railway skips every later deploy of that commit,
+variable changes included, until a new commit with green checks is merged. Its
+caps: 32 KB for the JSON probes, 1 MB for the app shell `/`
+(CHANGELOG-healthcheck-shell-size.md).
+
 For each separately approved release:
 
 1. Check the exact PR/head/base and all candidate CI before merging. Merge only

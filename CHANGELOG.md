@@ -5,6 +5,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Weekly public healthcheck: the app shell may be larger than 32 KB (2026-12-20)
+- The scheduled healthcheck capped every response at 32 KB, but `/` (the app shell, ~88 KB) is larger, so its first run on 19.12 failed. That failed run marked the deployed commit red, and Railway's «Wait for CI» then skipped every later deploy of it — including the deploy that carries a changed variable. The shell now has its own 1 MB cap; the JSON probes keep 32 KB. Test only + script; no app code. See CHANGELOG-healthcheck-shell-size.md.
+
 ### Outpatient income totals for EZONE FINANCE (2026-12-17)
 - New read-only `POST /api/finance-feed` (`{kind:'income'}`, Bearer `FINANCE_INCOME_SECRET`, fail closed): totals per month × branch from the same engine as «הכנסות חודשיות» — collected, expected (three kinds) and credits, VAT-inclusive; no patient data. Node only, no Code.gs change. See CHANGELOG-finance-income-feed.md.
 
