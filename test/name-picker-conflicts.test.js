@@ -57,9 +57,10 @@ process.env.USER_PIN_ORTAL = '737373';
 process.env.USER_PIN_SHLOMIT = '848484';
 // גלית (CHANGELOG-add-user-galit.md): switched on so the roster tests see every current name
 process.env.USER_PIN_GALIT = '959595';
-const PIN_OF = { 'ורד': DUMMY_PIN, 'אורן': '515151', 'דנה': '626262', 'אורטל': '737373', 'שלומית': '848484', 'גלית': '959595' };
+process.env.USER_PIN_OSNAT = '262626';
+const PIN_OF = { 'ורד': DUMMY_PIN, 'אורן': '515151', 'דנה': '626262', 'אורטל': '737373', 'שלומית': '848484', 'גלית': '959595', 'אוסנת': '262626' };
 // 2026-12-01: payment controllers (אורטל / שלומית) sign in like everyone else; their scope is 'controller'
-const SCOPE_OF = { 'דנה': 'ops', 'אורטל': 'controller', 'שלומית': 'controller', 'גלית': 'ops' };
+const SCOPE_OF = { 'דנה': 'ops', 'אורטל': 'controller', 'שלומית': 'controller', 'גלית': 'ops', 'אוסנת': 'ops' };
 process.env.SHEETS_URL = 'https://script.example.com/macros/s/AKfycbDUMMY/exec';
 process.env.SESSION_SECRET = SECRET;
 delete process.env.DASHBOARD_SHEETS_URL;
@@ -187,7 +188,7 @@ test('A: GET /api/users is PUBLIC (one-screen sign-in): only the fixed first nam
   const ok = await request('GET', '/api/users', null, { Cookie: cookieOf(login) });
   assert.equal(ok.status, 200);
   assert.deepEqual(ok.json, { ok: true, users: SESSION_USERS });
-  assert.deepEqual(ok.json.users, ['ורד', 'אורן', 'דנה', 'אורטל', 'שלומית', 'גלית'], 'the current names + the two payment controllers (2026-12-01) + גלית (2026-12-15), nothing invented (ירדן is retired)');
+  assert.deepEqual(ok.json.users, ['ורד', 'אורן', 'דנה', 'אורטל', 'שלומית', 'גלית', 'אוסנת'], 'the current names + the two payment controllers (2026-12-01) + גלית (2026-12-15), nothing invented (ירדן is retired)');
   const route = server._router.stack.find((m) => m.route && m.route.path === '/api/users');
   assert.ok(route, '/api/users mounted');
   assert.ok(!route.route.stack.some((l) => l.handle === server.requireLoginStage || l.handle === server.requireSession), '/api/users is deliberately open (names only)');

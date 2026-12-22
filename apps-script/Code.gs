@@ -6043,8 +6043,8 @@ function _crmNo(reason, extra) { var o = { ok: false, error: reason }; if (extra
 function _crmActor(payload) { return _requestUser(payload); }
 function _crmOps(payload) { return _isOpsScope(payload); }
 function _crmAssignee(v) { var a = String(v == null ? '' : v).trim(); return CARE_ASSIGNEES_OK(a) ? a : ''; }
-// גלית appended 2026-12-15 (CHANGELOG-add-user-galit.md); mirrors lib/users.js ASSIGNEE_USERS.
-function CARE_ASSIGNEES_OK(a) { return a === 'ורד' || a === 'אורן' || a === 'דנה' || a === 'גלית'; }
+// גלית appended 2026-12-15 (CHANGELOG-add-user-galit.md), אוסנת 2026-12-22 (CHANGELOG-lead-meeting-report.md); mirrors lib/users.js ASSIGNEE_USERS.
+function CARE_ASSIGNEES_OK(a) { return a === 'ורד' || a === 'אורן' || a === 'דנה' || a === 'גלית' || a === 'אוסנת'; }
 function _crmSubmissionId(v) { var x = String(v == null ? '' : v).trim(); return CRM_ID_RE.test(x) ? x : null; }
 function _taskMoney(t) { return t.kind === 'collection' || String(t.money) === 'true'; }
 function _taskVisible(t, payload) { return !(_crmOps(payload) && _taskMoney(t)); }
@@ -9554,6 +9554,7 @@ var SOURCE_POST_AUTH = {
   createLeadMeeting: 'OUTPATIENT_PROXY_SECRET',
   updateLeadMeeting: 'OUTPATIENT_PROXY_SECRET',
   cancelLeadMeeting: 'OUTPATIENT_PROXY_SECRET',
+  reportLeadMeeting: 'OUTPATIENT_PROXY_SECRET',
   // Package catalog: managers submit with their own secret; every admin
   // action ALSO needs the CATALOG_ADMIN assertion (see _sourceAuthOk).
   createPackageRequest: 'PACKAGE_REQUEST_SECRET',
@@ -9992,6 +9993,7 @@ function doPost(e) {
     if (action === 'createLeadMeeting') return _json(_lmCreate(payload));
     if (action === 'updateLeadMeeting') return _json(_lmUpdate(payload));
     if (action === 'cancelLeadMeeting') return _json(_lmCancel(payload));
+    if (action === 'reportLeadMeeting') return _json(_lmReport(payload));
     // Package catalog. Managers: createPackageRequest (own secret, safe view).
     // Vered-only admin actions already passed the CATALOG_ADMIN assertion in
     // _sourceAuthOk above; each handler returns fixed error codes only.
@@ -10223,9 +10225,11 @@ var LEAD_MEETING_HEADERS = [
   'id', 'leadId', 'leadName', 'phone',
   'therapist', 'date', 'time', 'location', 'note',
   'status', 'statusReason', 'payloadHash', 'revision', 'opLog',
-  'createdAt', 'createdBy', 'updatedAt', 'updatedBy'
+  'createdAt', 'createdBy', 'updatedAt', 'updatedBy',
+  // 2026-12-22 (APPENDED, CHANGELOG-lead-meeting-report.md): what happened in the meeting
+  'reportOutcome', 'reportNotHeldReason', 'reportProposedDate', 'reportCompanion', 'reportNote', 'reportedAt', 'reportedBy'
 ];
-var LEAD_MEETING_TEXT_COLUMNS = { date: true, time: true, createdAt: true, payloadHash: true };
+var LEAD_MEETING_TEXT_COLUMNS = { date: true, time: true, createdAt: true, payloadHash: true, reportProposedDate: true, reportedAt: true };
 /* Clinic location label (same labels as the lead «סניף» list and the therapists
  * app's OTS_LOCATION_BY_HE) → street address. Sandra, 2026-12-13. Append only. */
 var LEAD_MEETING_ADDRESSES = {
@@ -10254,7 +10258,12 @@ function _lmView(r) {
     status: String(r.status || ''), statusReason: String(r.statusReason || ''),
     revision: _pkgInt(r.revision) || 1,
     createdAt: String(r.createdAt || ''), createdBy: String(r.createdBy || ''),
-    updatedAt: String(r.updatedAt || ''), updatedBy: String(r.updatedBy || '')
+    updatedAt: String(r.updatedAt || ''), updatedBy: String(r.updatedBy || ''),
+    report: r.reportOutcome ? {
+      outcome: String(r.reportOutcome), notHeldReason: String(r.reportNotHeldReason || ''), proposedDate: String(r.reportProposedDate || ''),
+      companion: String(r.reportCompanion || ''), note: String(r.reportNote || ''),
+      reportedAt: String(r.reportedAt || ''), reportedBy: String(r.reportedBy || '')
+    } : null
   };
 }
 /* The lead as the sheet holds it (name + phone), or null. A removed lead is not here. */
@@ -10301,6 +10310,7 @@ function _lmConflict(meetings, otsRows, cand, exceptId) {
   for (var i = 0; i < meetings.length; i++) {
     var m = meetings[i];
     if (String(m.id) === String(exceptId || '')) continue;
+    if (String(m.reportOutcome || '') === 'no_show') continue; // did not happen — the slot is free
     var o = overlaps(m);
     if (o === 'calendar_unavailable') return o;
     if (!o) continue;
@@ -10394,7 +10404,7 @@ function _lmCreate(payload) {
 }
 
 /* Locked read-modify-write of ONE meeting with op-id replay + expectedRevision. */
-function _lmMutate(payload, mutate) {
+function _lmMutate(payload, mutate, after) {
   var id = String(payload && payload.id || '').trim();
   if (!PACKAGE_UUID_RE.test(id)) return { ok: false, error: 'bad_id' };
   var opId = String(payload && payload.opId || '').trim();
@@ -10403,8 +10413,8 @@ function _lmMutate(payload, mutate) {
   var lock = _pkgLock(10000);
   if (!lock) return { ok: false, error: 'busy' };
   try {
-    var sh = _ss().getSheetByName(LEAD_MEETINGS_SHEET);
-    if (!sh) return { ok: false, error: 'not_found' };
+    if (!_ss().getSheetByName(LEAD_MEETINGS_SHEET)) return { ok: false, error: 'not_found' };
+    var sh = _ensureSheet(LEAD_MEETINGS_SHEET, LEAD_MEETING_HEADERS); // completes appended headers
     var rows = _readAll(sh, LEAD_MEETING_HEADERS);
     var row = null;
     rows.forEach(function (r) { if (String(r.id) === id) row = r; });
@@ -10423,7 +10433,9 @@ function _lmMutate(payload, mutate) {
     var rowNum = _lmFindIndex(sh, id);
     if (rowNum < 0) return { ok: false, error: 'not_found' };
     sh.getRange(rowNum, 1, 1, LEAD_MEETING_HEADERS.length).setValues([_pkgRowToCells(LEAD_MEETING_HEADERS, row)]);
-    return { ok: true, meeting: _lmView(row) };
+    var out = { ok: true, meeting: _lmView(row) };
+    if (after) out.followupTask = after(row);
+    return out;
   } finally { _pkgUnlock(lock); }
 }
 
@@ -10452,6 +10464,7 @@ function _lmUpdate(payload) {
   }
   return _lmMutate(payload, function (row, rows) {
     if (String(row.status) !== 'scheduled') return 'not_scheduled';
+    if (String(row.reportOutcome || '')) return 'already_reported';
     var cand = { leadId: String(row.leadId), therapist: f.therapist || String(row.therapist), date: f.date || String(row.date), time: f.time || String(row.time) };
     var conflict = _lmConflict(rows, _otsRows(), cand, row.id);
     if (conflict) return conflict;
@@ -10469,9 +10482,209 @@ function _lmCancel(payload) {
   if (reason.length < 2 || raw.length > 200) return { ok: false, error: 'bad_reason' };
   return _lmMutate(payload, function (row) {
     if (String(row.status) !== 'scheduled') return 'not_cancellable';
+    if (String(row.reportOutcome || '')) return 'already_reported';
     row.status = 'cancelled'; row.statusReason = reason;
     return '';
   });
+}
+
+/* ===== Lead-meeting REPORT (2026-12-22, CHANGELOG-lead-meeting-report.md) =====
+ * What happened in a lead's meeting — the Dashboard's intake-meeting report, for outpatient leads:
+ * same outcome / reason / companion keys and the same rules. Lives on the meeting row (appended
+ * columns). The reporter is ALWAYS the signed session name; the browser cannot name one. */
+var LEAD_MEETING_REPORT_OUTCOMES = ['advancing', 'undecided', 'not_fit', 'no_show'];
+var LEAD_MEETING_NOT_HELD_KEYS = ['no_show', 'postponed', 'cancelled_family', 'cancelled_us', 'other'];
+var LEAD_MEETING_COMPANION_KEYS = ['mother', 'father', 'parents', 'partner', 'sibling', 'friend', 'alone', 'other'];
+var LEAD_MEETING_REPORT_NOTE_MAX = 5000;
+var LEAD_MEETING_REPORT_TEXT_MAX = 100;
+
+/* Keeps line breaks; other control characters and a formula lead-in are dropped. */
+function _lmNoteText(v) {
+  return String(v).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, ' ').trim().replace(/^[=+\-@\s]+/, '');
+}
+/* Validated report fields, or { error }. Over a cap is refused, never trimmed. */
+function _lmReportFields(r, todayIso) {
+  var x = r && typeof r === 'object' ? r : {};
+  function str(v) { return v == null ? '' : (typeof v === 'string' ? v.trim() : null); }
+  var outcome = str(x.outcome), reason = str(x.notHeldReason), proposed = str(x.proposedDate);
+  var companion = str(x.companion), note = str(x.note);
+  if (outcome === null || LEAD_MEETING_REPORT_OUTCOMES.indexOf(outcome) < 0) return { error: 'bad_outcome' };
+  if (reason === null || reason.length > LEAD_MEETING_REPORT_TEXT_MAX) return { error: 'bad_not_held_reason' };
+  if (outcome === 'no_show' ? !reason : !!reason) return { error: 'bad_not_held_reason' };
+  if (proposed === null) return { error: 'bad_proposed_date' };
+  if (proposed && (reason !== 'postponed' || _otsIsoDateOrNull(proposed) !== proposed || proposed < todayIso)) return { error: 'bad_proposed_date' };
+  if (companion === null || companion.length > LEAD_MEETING_REPORT_TEXT_MAX) return { error: 'bad_companion' };
+  if (note === null || note.length > LEAD_MEETING_REPORT_NOTE_MAX) return { error: 'report_too_long' };
+  return {
+    reportOutcome: outcome, reportNotHeldReason: _pkgText(reason, LEAD_MEETING_REPORT_TEXT_MAX), reportProposedDate: proposed,
+    reportCompanion: outcome === 'no_show' ? '' : _pkgText(companion, LEAD_MEETING_REPORT_TEXT_MAX), reportNote: _lmNoteText(note)
+  };
+}
+
+/* POST reportLeadMeeting (proxy): report a meeting whose date has arrived, or correct its report.
+ * The meeting row stays 'scheduled' (the therapists-app mirror is unchanged). */
+function _lmReport(payload) {
+  if (!_requestUser(payload)) return { ok: false, error: 'missing_reporter' };
+  var todayIso = _todayISODate();
+  var f = _lmReportFields(payload && payload.report, todayIso);
+  if (f.error) return { ok: false, error: f.error };
+  return _lmMutate(payload, function (row) {
+    if (String(row.status) !== 'scheduled') return 'not_reportable';
+    if (String(row.date) > todayIso) return 'meeting_not_yet';
+    Object.keys(f).forEach(function (k) { row[k] = f[k]; });
+    row.reportedAt = new Date().toISOString();
+    row.reportedBy = _requestUser(payload);
+    return '';
+  }, _lmReportFollowup);
+}
+
+/* After a saved report (script lock held): ONE task per meeting for the lead's owner.
+ *   undecided + the text says the person asked to be contacted → «לחזור ל…», due as written;
+ *   the meeting did not happen → «לברר היעדרות / ביטול», the next working day.
+ * A corrected report refreshes the open task, or cancels it when no rule applies any more; a task a
+ * person already closed is never reopened. Best effort: the report is saved either way.
+ * → null | { dueDate, assignee, created } | { error }. */
+function _lmReportFollowup(row) {
+  try {
+    var actor = String(row.reportedBy), todayIso = _todayISODate(), nowIso = new Date().toISOString();
+    var name = String(row.leadName || '').slice(0, 60) || 'הפונה', note = String(row.reportNote || '');
+    var want = null;
+    if (row.reportOutcome === 'undecided' && _lmAsksContact(note)) {
+      want = { title: 'לחזור ל' + name + ' — מתלבט/ת אחרי הפגישה, ביקש/ה שיחזרו', dueDate: _lmFollowupDue(note, todayIso).date };
+    } else if (row.reportOutcome === 'no_show') {
+      want = { title: 'לברר היעדרות / ביטול פגישה — ' + name, dueDate: _lmWorkday(_lmAddDays(todayIso, 1)) };
+    }
+    var id = 'task-lmr-' + String(row.id);
+    var sh = want ? _ensureSheet(TASKS_SHEET, TASKS_HEADERS) : _ss().getSheetByName(TASKS_SHEET);
+    if (!sh) return null;
+    var rows = _tasksRead(sh), task = null;
+    rows.forEach(function (t) { if (String(t.id) === id) task = t; });
+    var isOpen = !!task && (task.status === 'open' || task.status === 'deferred');
+    if (task && !isOpen) return null;
+    if (!want) {
+      if (!task) return null;
+      task.status = 'cancelled'; task.outcome = 'דיווח הפגישה תוקן'; task.updatedAt = nowIso; task.updatedBy = actor;
+      _writeAll(sh, TASKS_HEADERS, rows);
+      _activityAppend(_ensureSheet(ACTIVITY_SHEET, ACTIVITY_HEADERS),
+        _activityEvent('task_cancelled', task, actor, 'משימה בוטלה: ' + task.title, { id: id }, 'task_cancelled:' + id + ':' + row.revision));
+      return null;
+    }
+    var lead = null, leadsSh = _ss().getSheetByName('Leads');
+    if (leadsSh) _readAll(leadsSh, LEADS_HEADERS).forEach(function (l) { if (String(l.id) === String(row.leadId)) lead = l; });
+    if (!lead) return { error: 'lead_not_found' }; // already a patient / removed: nobody would see a lead task
+    var reason = _pkgText('דיווח ' + actor + ': ' + note, 300);
+    if (task) {
+      task.title = _crmText(want.title, 160); task.reason = reason; task.dueDate = want.dueDate; task.updatedAt = nowIso; task.updatedBy = actor;
+      _writeAll(sh, TASKS_HEADERS, rows);
+      return { dueDate: want.dueDate, assignee: String(task.assignee || ''), created: false };
+    }
+    var assignee = _crmAssignee(lead.assignedTo) || _crmAssignee(actor) || 'ורד';
+    task = {
+      id: id, kind: 'call', leadId: String(row.leadId), clientId: '', title: _crmText(want.title, 160), reason: reason,
+      assignee: assignee, dueDate: want.dueDate, dueTime: '', status: 'open', source: 'derived',
+      createdAt: nowIso, createdBy: actor, updatedAt: nowIso, updatedBy: actor,
+      doneAt: '', doneBy: '', outcome: '', deferredFrom: '', contactEventId: '', submissionId: 'lmr-' + String(row.id), money: ''
+    };
+    rows.push(task);
+    _writeAll(sh, TASKS_HEADERS, rows);
+    _activityAppend(_ensureSheet(ACTIVITY_SHEET, ACTIVITY_HEADERS),
+      _activityEvent('task_created', task, actor, 'משימה נוצרה מדיווח פגישה: ' + task.title, { id: id, kind: 'call', dueDate: task.dueDate, assignee: assignee }, 'task_created:' + id, { nextAction: task.title, nextDate: task.dueDate }));
+    return { dueDate: want.dueDate, assignee: assignee, created: true };
+  } catch (_) { return { error: 'task_failed' }; }
+}
+
+/* Does the manager's text say the person asked to be contacted / called back? Pure. Hebrew
+ * phrasing only («ביקש שנחזור אליו», «לחזור אליהם בעוד שבוע», «ליצור איתה קשר», «שיתקשרו»,
+ * «שיחה חוזרת»…). A plain «חזר הביתה» does not count: a call-back verb must be followed by a
+ * person / time word, or be one of the explicit contact phrases. */
+function _lmAsksContact(note) {
+  var t = String(note == null ? '' : note).replace(/\s+/g, ' ');
+  if (!t) return false;
+  var H = '\\u0590-\\u05FF';
+  var pre = '(?:^|[^' + H + '])(?:ו|ש|וש)?';
+  var rules = [
+    // call-back verb + a person / time word («לחזור אליו», «נחזור למשפחה», «יחזרו בעוד שבוע»)
+    new RegExp(pre + '(?:לחזור|נחזור|יחזרו|תחזרו|יחזור|תחזור|אחזור)\\s+(?:אלי(?:ו|ה|הם|הן|נו)?|אל\\s|ל(?:ו|ה|הם|הן)(?![' + H + '])|למשפחה|לאמא|לאבא|להורים|לבן|לבת|לאח|לאחות|בעוד|מחר|מחרתיים|בשבוע|ביום|אחרי|עם\\s+תשובה)', 'g'),
+    // «ליצור איתו קשר», «שיצרו קשר»
+    new RegExp(pre + '(?:ליצור|ניצור|ייצרו|יצרו|יצור|תיצור|תיצרו|אצור)\\s+(?:איתו|איתה|איתם|איתן|איתנו|איתי|עמו|עמה|עמם|קשר)', 'g'),
+    // «שיתקשרו», «להתקשר»
+    new RegExp(pre + '(?:להתקשר|נתקשר|יתקשרו|תתקשרו|יתקשר|תתקשר)(?![' + H + '])', 'g'),
+    // asked / wants + we call back («ביקשה שנחזור», «רוצים שיחזרו»)
+    new RegExp('(?:ביקש|ביקשה|ביקשו|מבקש|מבקשת|מבקשים|רוצה|רוצים|רצה|רצתה|רצו)\\s+(?:ש|ל)(?:נחזור|יחזרו|תחזרו|יחזור|תחזור|חזור|ניצור|ייצרו|יצרו|נתקשר|יתקשרו|התקשר|יצור)', 'g'),
+    /(?:שיחה חוזרת|שיחת המשך|שיחת מעקב|לתאם שיחה|יצירת קשר|חזרה טלפונית)/g,
+  ];
+  // «לא ביקש שנחזור», «אין צורך לחזור אליו», «אל תתקשרו» → not a request.
+  var negated = /(?:^|\s)(?:לא|אין\s+צורך|אל|אינו|אינה|אינם)\s+(?:\S+\s+){0,2}$/;
+  for (var r = 0; r < rules.length; r++) {
+    var re = rules[r];
+    re.lastIndex = 0;
+    var m;
+    while ((m = re.exec(t)) !== null) {
+      var before = t.slice(Math.max(0, m.index - 30), m.index + (/^[^\u0590-\u05FF]/.test(m[0]) ? 1 : 0));
+      if (!negated.test(before)) return true;
+      if (m[0].length === 0) re.lastIndex++;
+    }
+  }
+  return false;
+}
+
+/* YYYY-MM-DD arithmetic in plain UTC days (no time zone drift). */
+function _lmAddDays(iso, n) {
+  var d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+function _lmDow(iso) { return new Date(iso + 'T12:00:00Z').getUTCDay(); } // 0 = Sunday
+/* Friday / Saturday → the next Sunday (the office works Sunday–Thursday). */
+function _lmWorkday(iso) { var w = _lmDow(iso); return w === 5 ? _lmAddDays(iso, 2) : w === 6 ? _lmAddDays(iso, 1) : iso; }
+
+/* The due date the manager's text asks for, relative to todayIso. Pure.
+ * → { date, from } — from: 'date' (dd/mm[/yy]), 'weekday' («ביום שלישי»), 'relative'
+ * («מחר», «בעוד 3 ימים», «בעוד שבוע», «בשבוע הבא»…) or 'default' (the next working day). */
+var LEAD_MEETING_WEEKDAYS = { 'ראשון': 0, 'שני': 1, 'שלישי': 2, 'רביעי': 3, 'חמישי': 4, 'שישי': 5 };
+function _lmFollowupDue(note, todayIso) {
+  var t = String(note == null ? '' : note).replace(/\s+/g, ' ');
+  // An explicit day/month: this year, or next year (see below).
+  var dm = /(?:^|[^0-9])([0-3]?\d)[\/.]([01]?\d)(?:[\/.](\d{2}|\d{4}))?(?![0-9])/.exec(t);
+  if (dm) {
+    var day = Number(dm[1]), mon = Number(dm[2]);
+    if (day >= 1 && day <= 31 && mon >= 1 && mon <= 12) {
+      var year = dm[3] ? Number(dm[3].length === 2 ? '20' + dm[3] : dm[3]) : Number(todayIso.slice(0, 4));
+      var make = function (y) { var iso = y + '-' + String(mon).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+        return new Date(iso + 'T12:00:00Z').getUTCDate() === day ? iso : ''; };
+      var iso = make(year);
+      // No year and already passed: a recent date (≤ 180 days ago) is a past mention, not a
+      // due date → ignored; an older one means next year («ב-5/1» written in November).
+      if (iso && !dm[3] && iso < todayIso) {
+        iso = (Date.parse(todayIso) - Date.parse(iso)) / 86400000 <= 180 ? '' : make(year + 1);
+      }
+      if (iso && iso >= todayIso) return { date: iso, from: 'date' };
+    }
+  }
+  var wd = /(?:^|[^\u0590-\u05FF])(?:ב|ה|עד\s+)?יום\s+(ראשון|שני|שלישי|רביעי|חמישי|שישי)(?![\u0590-\u05FF])/.exec(t);
+  if (wd) {
+    var want = LEAD_MEETING_WEEKDAYS[wd[1]];
+    var add = (want - _lmDow(todayIso) + 7) % 7; if (add === 0) add = 7;
+    return { date: _lmAddDays(todayIso, add), from: 'weekday' };
+  }
+  var rel = [
+    [/מחרתיים/, 2], [/(?:^|[^\u0590-\u05FF])מחר(?![\u0590-\u05FF])/, 1],
+    [/בעוד\s+יומיים/, 2], [/בעוד\s+שבועיים/, 14], [/(?:בעוד\s+שבוע|בשבוע\s+הבא|שבוע\s+הבא)/, 7],
+    [/(?:בעוד\s+חודש|בחודש\s+הבא)/, 30], [/(?:בסוף\s+השבוע|לקראת\s+סוף\s+השבוע)/, null],
+  ];
+  var nDays = /בעוד\s+(\d{1,2})\s+(ימים|יום|שבועות)/.exec(t);
+  if (nDays) {
+    var n = Number(nDays[1]) * (nDays[2] === 'שבועות' ? 7 : 1);
+    if (n >= 1 && n <= 90) return { date: _lmWorkday(_lmAddDays(todayIso, n)), from: 'relative' };
+  }
+  for (var i = 0; i < rel.length; i++) {
+    if (!rel[i][0].test(t)) continue;
+    if (rel[i][1] === null) { // «סוף השבוע» → this Thursday (next week's if today is Thu–Sat)
+      var add = (4 - _lmDow(todayIso) + 7) % 7; if (add === 0) add = 7;
+      return { date: _lmAddDays(todayIso, add), from: 'relative' };
+    }
+    return { date: _lmWorkday(_lmAddDays(todayIso, rel[i][1])), from: 'relative' };
+  }
+  return { date: _lmWorkday(_lmAddDays(todayIso, 1)), from: 'default' };
 }
 
 /* Therapist WhatsApp numbers ({name: '05XXXXXXXX'}) from the therapists app.
@@ -10511,7 +10724,7 @@ function _lmList() {
   var contacts = _lmTherapistPhones();
   var addresses = {};
   Object.keys(LEAD_MEETING_ADDRESSES).forEach(function (k) { addresses[k] = LEAD_MEETING_ADDRESSES[k]; });
-  return { ok: true, meetings: rows, addresses: addresses, therapistPhones: contacts.phones, phonesSource: contacts.source };
+  return { ok: true, canReport: true, meetings: rows, addresses: addresses, therapistPhones: contacts.phones, phonesSource: contacts.source };
 }
 
 /* GET getLeadMeetingsFeed (ONE_TIME_SESSIONS_SECRET): the therapists app's mirror

@@ -73,7 +73,7 @@ const hasMoney = (obj) => /pricePerSession|paymentStatus|nextBillingDate/.test(J
 
 /* A. roster */
 test('A: גלית is appended, assignable, operational, with her own PIN variable', () => {
-  assert.equal(users.SESSION_USERS[users.SESSION_USERS.length - 1], 'גלית', 'appended last');
+  assert.ok(users.SESSION_USERS.indexOf('גלית') > users.SESSION_USERS.indexOf('שלומית'), 'appended');
   assert.ok(users.ASSIGNEE_USERS.includes('גלית'));
   assert.ok(!users.CONTROLLER_USERS.includes('גלית') && !users.RETIRED_SESSION_USERS.includes('גלית'));
   assert.equal(users.PERSONAL_PIN_ENV['גלית'], 'USER_PIN_GALIT');
@@ -147,7 +147,7 @@ test('E: the client lists offer גלית as an assignee and hide money from her'
   const app = read('public/app.js');
   const picker = app.match(/function crmAssigneeOptions\(selected\) \{\s*return \[([^\]]*)\]/)[1];
   assert.deepEqual(picker.split(',').map((x) => x.trim().replace(/'/g, '')), users.ASSIGNEE_USERS);
-  assert.match(read('public/package-pricing.js'), /var ASSIGNEES = \['ורד', 'אורן', 'דנה', 'גלית'\];/);
+  assert.match(read('public/package-pricing.js'), /var ASSIGNEES = \['ורד', 'אורן', 'דנה', 'גלית', 'אוסנת'\];/);
   const noMoney = read('public/my-day.js').match(/var NO_MONEY_USERS = \[([^\]]*)\]/)[1];
   assert.deepEqual(noMoney.split(',').map((x) => x.trim().replace(/'/g, '')), [...MS.OPS_USERS]);
 });
