@@ -415,7 +415,8 @@ See `CHANGELOG-finance-income-feed.md`.
   `CHANGELOG-set-clinical-type.md`. **Requires an Apps Script redeploy.**
 - **Lead meetings (פגישה לליד, 2026-12-13)** — `GET /exec?action=getLeadMeetingsFeed&secret=<ONE_TIME_SESSIONS_SECRET>`
   is the therapists app's mirror feed (allowlisted, no money; the Node proxy refuses it from a browser).
-  Internal actions: `getLeadMeetings` / `createLeadMeeting` / `updateLeadMeeting` / `cancelLeadMeeting`.
+  Internal actions: `getLeadMeetings` / `createLeadMeeting` / `updateLeadMeeting` / `cancelLeadMeeting` /
+  `reportLeadMeeting` (2026-12-22, `CHANGELOG-lead-meeting-report.md`; **אוסנת** signs in with `USER_PIN_OSNAT`, operational scope).
   Therapist WhatsApp numbers are read from the therapists app (`OUT_THERAPIST_CONTACTS_SECRET`, optional).
   See `CHANGELOG-lead-meetings.md`.
 - **One-time sessions (טיפול חד פעמי, 2026-11-11)** — `GET /exec?action=getOneTimeSessionsFeed&secret=<ONE_TIME_SESSIONS_SECRET>`

@@ -45,7 +45,16 @@
     busy: 'המערכת עסוקה — נסו שוב בעוד רגע',
     therapist_busy_existing: 'למטפל/ת יש כבר מפגש בשעה הזו (ביומן אפליקציית המטפלים)',
     patient_key_missing: 'לליד אין מספר טלפון תקין — יש לתקן בעריכת הליד',
-    source_changed: 'פרטי הליד השתנו בינתיים — רעננו ונסו שוב'
+    source_changed: 'פרטי הליד השתנו בינתיים — רעננו ונסו שוב',
+    bad_outcome: 'יש לבחור מה הייתה התוצאה',
+    bad_not_held_reason: 'יש לבחור למה הפגישה לא התקיימה',
+    bad_proposed_date: 'המועד המוצע צריך להיות מהיום והלאה',
+    bad_companion: '«הגיע/ה עם» — עד 100 תווים',
+    report_too_long: 'הפירוט ארוך מדי (עד 5000 תווים)',
+    not_reportable: 'אי אפשר לדווח על פגישה שבוטלה',
+    meeting_not_yet: 'אפשר לדווח רק מיום הפגישה',
+    already_reported: 'כבר יש דיווח לפגישה — אי אפשר לשנות או לבטל אותה',
+    missing_reporter: 'יש להתחבר מחדש עם שם כדי לדווח'
   };
   var WEEKDAYS_HE = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 
@@ -143,7 +152,7 @@
   function nextFor(meetings, leadId, today) {
     var id = s(leadId), t = s(today);
     var list = (Array.isArray(meetings) ? meetings : []).filter(function (m) {
-      return m && s(m.leadId) === id && s(m.status) === 'scheduled' && s(m.date) >= t;
+      return m && s(m.leadId) === id && s(m.status) === 'scheduled' && !m.report && s(m.date) >= t;
     });
     list.sort(function (a, b) { var x = s(a.date) + s(a.time), y = s(b.date) + s(b.time); return x < y ? -1 : x > y ? 1 : 0; });
     return list[0] || null;
@@ -159,6 +168,66 @@
     if (String(f.note == null ? '' : f.note).length > 300) return 'note_too_long';
     return '';
   }
+  /* ===== The report (2026-12-22, CHANGELOG-lead-meeting-report.md). Keys and labels are the Dashboard's
+   * (/meeting-report); keys are pinned equal to Code.gs by test/lead-meeting-report.test.js. */
+  var OUTCOME_HE = { advancing: 'התקיימה — מתקדם לטיפול', undecided: 'התקיימה — מתלבט', not_fit: 'התקיימה — לא מתאים', no_show: 'לא הגיע / בוטל' };
+  var NOT_HELD_HE = { no_show: 'לא הגיעו', postponed: 'נדחתה', cancelled_family: 'בוטלה ע"י הפונה/המשפחה', cancelled_us: 'בוטלה על ידינו', other: 'אחר' };
+  var COMPANION_HE = { mother: 'אמא', father: 'אבא', parents: 'הורים', partner: 'בן/בת זוג', sibling: 'אח/אחות', friend: 'חבר', alone: 'לבד', other: 'אחר' };
+  var REPORT_NOTE_MAX = 5000;
+  function label(map, v) { return own(map, s(v)) || s(v); }
+  /* A chip key → the value to submit («אחר» submits the typed text). */
+  function chipValue(key, freeText) { return key === 'other' ? (s(freeText) || 'other') : s(key); }
+  function reasonText(r) {
+    if (!r || !s(r.notHeldReason)) return '';
+    return label(NOT_HELD_HE, r.notHeldReason) + (s(r.proposedDate) ? ' · מועד חדש מוצע: ' + dateHe(r.proposedDate) : '');
+  }
+  function isStarted(m, today, now) { return s(m.date) < s(today) || (s(m.date) === s(today) && s(m.time) <= s(now)); }
+  /* { waiting, coming, reported }: held-by-now without a report (oldest first), the next 14 days, and the
+   * reports of the last 30 days (newest first). Cancelled meetings are in none. */
+  function reportGroups(meetings, today, now) {
+    var out = { waiting: [], coming: [], reported: [] };
+    function shift(n) { var d = new Date(s(today) + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+    var from = shift(-30), to = shift(14);
+    (Array.isArray(meetings) ? meetings : []).forEach(function (m) {
+      if (!m || s(m.status) !== 'scheduled') return;
+      if (m.report) { if (s(m.date) >= from) out.reported.push(m); }
+      else if (isStarted(m, today, now)) out.waiting.push(m);
+      else if (s(m.date) <= to) out.coming.push(m);
+    });
+    function by(a, b) { var x = s(a.date) + s(a.time), y = s(b.date) + s(b.time); return x < y ? -1 : x > y ? 1 : 0; }
+    out.waiting.sort(by); out.coming.sort(by); out.reported.sort(function (a, b) { return by(b, a); });
+    return out;
+  }
+  /* The lead's latest meeting that is waiting for a report or has one, or null. */
+  function lastForReport(meetings, leadId, today, now) {
+    var list = (Array.isArray(meetings) ? meetings : []).filter(function (m) {
+      return m && s(m.leadId) === s(leadId) && s(m.status) === 'scheduled' && (m.report || isStarted(m, today, now));
+    });
+    list.sort(function (a, b) { var x = s(a.date) + s(a.time), y = s(b.date) + s(b.time); return x < y ? 1 : x > y ? -1 : 0; });
+    return list[0] || null;
+  }
+  function validateReport(r, today) {
+    if (!own(OUTCOME_HE, s(r.outcome))) return 'bad_outcome';
+    if (s(r.outcome) === 'no_show' && !s(r.notHeldReason)) return 'bad_not_held_reason';
+    if (s(r.proposedDate) && (!validIso(s(r.proposedDate)) || s(r.proposedDate) < s(today))) return 'bad_proposed_date';
+    if (String(r.note == null ? '' : r.note).length > REPORT_NOTE_MAX) return 'report_too_long';
+    return '';
+  }
+  /* The WhatsApp group message — the Dashboard's layout. */
+  function reportMessage(m) {
+    var r = m.report || {}, why = reasonText(r);
+    var lines = ['דיווח פגישה — טיפולי חוץ, E-Zone', 'ליד: ' + s(m.leadName), whenLine(m), 'פגישה עם: ' + s(m.therapist), 'תוצאה: ' + label(OUTCOME_HE, r.outcome)];
+    if (why) lines.push('סיבה: ' + why);
+    if (s(r.companion)) lines.push('הגיע/ה עם: ' + label(COMPANION_HE, r.companion));
+    if (s(r.note)) lines.push('פירוט: ' + s(r.note));
+    lines.push('דווח ע"י: ' + s(r.reportedBy));
+    return lines.join('\n');
+  }
+  function followupText(t) {
+    if (!t) return '';
+    if (t.error) return 'לא נוצרה משימת המשך אוטומטית — כדאי ליצור אותה ידנית';
+    return '📌 ' + (t.created ? 'נוצרה משימה' : 'המשימה הפתוחה עודכנה') + ' · ' + dateHe(t.dueDate) + ' · ' + s(t.assignee);
+  }
   function errorText(code) {
     var c = s(code);
     if (c.indexOf('unauthorized') >= 0) return 'אין הרשאה — התחברו מחדש';
@@ -169,6 +238,9 @@
     ADDRESSES: ADDRESSES, STATUS_HE: STATUS_HE, ERROR_HE: ERROR_HE,
     weekday: weekday, dateHe: dateHe, addressOf: addressOf, mapsUrl: mapsUrl, wazeUrl: wazeUrl,
     waPhone: waPhone, waUrl: waUrl, patientMessage: patientMessage, therapistMessage: therapistMessage,
-    nextFor: nextFor, validate: validate, errorText: errorText
+    nextFor: nextFor, validate: validate, errorText: errorText,
+    OUTCOME_HE: OUTCOME_HE, NOT_HELD_HE: NOT_HELD_HE, COMPANION_HE: COMPANION_HE, REPORT_NOTE_MAX: REPORT_NOTE_MAX,
+    label: label, chipValue: chipValue, reasonText: reasonText, reportGroups: reportGroups, lastForReport: lastForReport,
+    validateReport: validateReport, reportMessage: reportMessage, followupText: followupText
   };
 }));

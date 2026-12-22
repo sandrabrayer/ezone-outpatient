@@ -424,6 +424,12 @@ backup, speed and controls. One implementation owner; Claude review where
 available, with exact commit and executed/static evidence distinguished. No
 subscriptions, check-ins or unapproved production release.
 
+## Outpatient: lead-meeting report + user אוסנת (December 22, 2026) — DRAFT PR
+
+- `reportLeadMeeting` stores the outcome on the `LeadMeetings` row (7 appended columns), same keys as the Dashboard's
+  meeting report; follow-up task in OUT `Tasks`. Therapists feed unchanged. `CHANGELOG-lead-meeting-report.md`.
+- אוסנת (outpatient treatment manager): `USER_PIN_OSNAT`, operational scope (no money).
+
 ## Outpatient: collections owner (role) + «אימות תשלומים» (Dec 1, 2026 — draft PR, not released)
 
 Sandra, 01/12/2026: אורן owns outpatient collections for now; אורטל / שלומית

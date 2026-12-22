@@ -1763,3 +1763,21 @@ body.controller-scope #globalSearch, body.controller-scope .gs-wrap { display: n
 .md-group-today .md-group-title { border-color: #1B7A4B; }
 .md-group-soon .md-group-title { border-color: #8AA1C1; color: var(--muted); }
 .md-future { font-style: italic; }
+
+/* Lead-meeting report (2026-12-22, CHANGELOG-lead-meeting-report.md) */
+.lm-field { display: flex; flex-direction: column; gap: 6px; }
+.lm-field[hidden], .lm-field [hidden] { display: none; }
+.lm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.lm-chip { border: 1px solid var(--border, #d8d8e0); background: #fff; color: #222; border-radius: 999px; padding: 8px 14px; font: inherit; cursor: pointer; }
+.lm-chip[aria-pressed="true"] { background: #116b3f; border-color: #116b3f; color: #fff; font-weight: 700; }
+.lm-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--border, #d8d8e0); }
+.lm-row > div { flex: 1 1 220px; min-width: 0; }
+.lm-reports details { border-top: 1px solid var(--border, #d8d8e0); }
+.lm-reports summary { cursor: pointer; padding: 10px 0; font-weight: 600; }
+.lm-report-view { margin: 4px 0 8px; overflow-wrap: anywhere; }
+.lm-report-note { white-space: pre-wrap; }
+.lm-outcome { font-weight: 700; }
+.lm-outcome.o-advancing { color: #116b3f; }
+.lm-outcome.o-undecided { color: #8a5300; }
+.lm-outcome.o-not_fit, .lm-outcome.o-no_show { color: #a3262b; }
+.lm-card-report + .lead-meeting-line { margin-top: 10px; }

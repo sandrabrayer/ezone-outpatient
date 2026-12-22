@@ -118,6 +118,8 @@
           <span id="myDayContSyncText"></span>
           <button type="button" id="myDayContSyncBtn" class="btn edit-only">🔄 עדכון משימות המשך</button>
         </div>
+        <!-- Lead meetings to report (2026-12-22, CHANGELOG-lead-meeting-report.md): waiting / coming / reported. -->
+        <div id="leadMeetingReports" class="panel lm-reports" hidden></div>
         <div id="myDay" class="my-day"></div>
 
         <!-- Cross-tab patient locator: searches Clients (any status), the
@@ -453,6 +455,7 @@
                   <option>אורן</option>
                   <option>דנה</option>
                   <option>גלית</option>
+                  <option>אוסנת</option>
                 </select>
               </label>
             </div>
@@ -498,6 +501,20 @@
           </div>
         </form>
         <p class="wide pin-error" id="leadMeetingMsg" role="alert"></p>
+        <!-- What happened in the meeting — the Dashboard's report form. Chips are built by app.js. -->
+        <form id="leadMeetingReportForm" class="form-grid" hidden>
+          <div class="wide lm-field"><span id="lmrOutcomeLabel">מה הייתה התוצאה? *</span><div id="lmrOutcome" class="lm-chips" role="group" aria-labelledby="lmrOutcomeLabel"></div></div>
+          <div class="wide lm-field" id="lmrReasonWrap" hidden><span id="lmrReasonLabel">למה הפגישה לא התקיימה? *</span><div id="lmrReason" class="lm-chips" role="group" aria-labelledby="lmrReasonLabel"></div>
+            <input name="reasonOther" maxlength="100" placeholder="סיבה אחרת" aria-label="סיבה אחרת" hidden />
+            <label id="lmrProposedWrap" hidden>מועד חדש מוצע (לא חובה)<input name="proposedDate" type="date" /></label></div>
+          <div class="wide lm-field" id="lmrCompanionWrap" hidden><span id="lmrCompanionLabel">הגיע/ה עם</span><div id="lmrCompanion" class="lm-chips" role="group" aria-labelledby="lmrCompanionLabel"></div>
+            <input name="companionOther" maxlength="100" placeholder="עם מי?" aria-label="הגיע/ה עם — אחר" hidden /></div>
+          <label class="wide">פירוט<textarea name="note" rows="6" maxlength="5000" placeholder="מה היה בפגישה, מה סוכם, האם ביקשו שיחזרו אליהם ומתי"></textarea></label>
+          <div class="wide actions">
+            <button type="button" class="btn btn-ghost" data-close>ביטול</button>
+            <button type="submit" class="btn btn-primary" id="leadMeetingReportSubmit">שמירת הדיווח</button>
+          </div>
+        </form>
         <div id="leadMeetingDone" class="lead-meeting-done" hidden>
           <p class="lead-meeting-summary" id="leadMeetingSummary"></p>
           <p class="crm-na">שליחה בוואטסאפ — כל כפתור פותח הודעה מוכנה, ושולחים בלחיצה על «שליחה».</p>

@@ -314,6 +314,7 @@
     therapistNames: [],  // names-only TherapistRates roster for the plan UI (fail-soft [])
     oneTimeSessions: null, // טיפולים חד פעמיים (getOneTimeSessions); null = not loaded — never shown as «none»
     leadMeetings: null,    // פגישות לידים (getLeadMeetings); null = not loaded — never shown as «none»
+    leadMeetingCanReport: false, // «דיווח תוצאת פגישה» — off until the source says so
     leadMeetingAddresses: null, // clinic location → address (from the source; module fallback)
     therapistPhones: {},   // therapist name → 05XXXXXXXX (from the therapists app; {} = WhatsApp asks)
     payoutMonth: '',     // 'YYYY-MM' for the payout view; defaults to current month
@@ -2085,6 +2086,7 @@
     renderStopFlags();
     renderExtraRequests();
     renderDashPatientSearch();
+    renderLeadMeetingReports();
     renderMyDay();
   }
 
@@ -6458,7 +6460,7 @@
   }
   // גלית: CHANGELOG-add-user-galit.md (mirrors lib/users.js ASSIGNEE_USERS and Code.gs CARE_ASSIGNEES_OK).
   function crmAssigneeOptions(selected) {
-    return ['ורד', 'אורן', 'דנה', 'גלית'].filter(function (n) { return assigneeOffered(n, selected); })
+    return ['ורד', 'אורן', 'דנה', 'גלית', 'אוסנת'].filter(function (n) { return assigneeOffered(n, selected); })
       .map(function (n) { return '<option value="' + n + '"' + (n === selected ? ' selected' : '') + '>' + n + '</option>'; }).join('');
   }
   /* Who sees «ביטול תיעוד» (display only — the Node proxy and Apps Script both enforce it:
@@ -6879,6 +6881,7 @@
   }
   function applyLeadMeetingsData(d) {
     state.leadMeetings = d && Array.isArray(d.meetings) ? d.meetings : null;
+    state.leadMeetingCanReport = !!(d && d.canReport === true); // the source supports reports (Apps Script released)
     state.leadMeetingAddresses = d && d.addresses && typeof d.addresses === 'object' ? d.addresses : null;
     state.therapistPhones = d && d.therapistPhones && typeof d.therapistPhones === 'object' ? d.therapistPhones : {};
   }
@@ -6934,7 +6937,7 @@
       return slot;
     }
     var m = LM.nextFor(state.leadMeetings, l.id, today());
-    if (!m) return slot;
+    if (!m) { if (state.leadMeetingCanReport) lmCardReport(l, slot, null); return slot; }
     var line = document.createElement('div');
     line.className = 'lead-meeting-line';
     var wd = LM.weekday(m.date);
@@ -6954,6 +6957,7 @@
       row.appendChild(ed); row.appendChild(cx);
       slot.appendChild(row);
     }
+    if (state.leadMeetingCanReport) lmCardReport(l, slot, m);
     return slot;
   }
 
@@ -6973,6 +6977,7 @@
     $('#leadMeetingFor').textContent = 'ליד: ' + (lead.name || '') + (lead.phone ? ' · ' + lead.phone : '');
     f.hidden = mode === 'cancel';
     cf.hidden = mode !== 'cancel';
+    $('#leadMeetingReportForm').hidden = true;
     // Meeting type (2026-12-13): «פגישת היכרות» (no charge) or «אינטייק פסיכיאטרי» — a billed one-time
     // session (money action: hidden for an operational session). Only when creating.
     var typeWrap = $('#leadMeetingTypeWrap');
@@ -7028,6 +7033,7 @@
     var LM = window.LeadMeeting;
     $('#leadMeetingForm').hidden = true;
     $('#leadMeetingCancelForm').hidden = true;
+    $('#leadMeetingReportForm').hidden = true;
     var wd = LM.weekday(meeting.date);
     $('#leadMeetingTitle').textContent = kind === 'cancel' ? 'הפגישה בוטלה' : kind === 'update' ? 'הפגישה עודכנה' : (meetingLabel ? meetingLabel + ' נקבע ✓' : 'הפגישה נקבעה ✓');
     $('#leadMeetingSummary').textContent = (wd ? 'יום ' + wd + ' ' : '') + LM.dateHe(meeting.date) + ' בשעה ' + meeting.time +
@@ -7094,6 +7100,181 @@
     } catch (e) {
       $('#leadMeetingMsg').textContent = LM.errorText(e && e.message);
     } finally { busyEnd(submit); }
+  }
+  // ----- Lead-meeting report (2026-12-22, CHANGELOG-lead-meeting-report.md) — the Dashboard's report, here.
+  function lmNow() { var d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function lmCanReport() { return state.leadMeetingCanReport === true && state.role === 'editor' && !!window.LeadMeeting; }
+  function lmReportButton(m, text) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn ' + (m.report ? 'btn-ghost' : 'btn-primary') + ' lm-report-btn';
+    b.textContent = text || (m.report ? 'תיקון הדיווח' : '📝 דיווח תוצאת פגישה');
+    b.onclick = function () { openLeadMeetingReport(m); };
+    return b;
+  }
+  /* The report as text lines (textContent only). */
+  function lmReportView(m) {
+    var LM = window.LeadMeeting, r = m.report, box = document.createElement('div');
+    box.className = 'lm-report-view';
+    function line(t, cls) { var d = document.createElement('div'); d.textContent = t; if (cls) d.className = cls; box.appendChild(d); }
+    line(LM.label(LM.OUTCOME_HE, r.outcome), 'lm-outcome o-' + (LM.OUTCOME_HE[r.outcome] ? r.outcome : 'other'));
+    var why = LM.reasonText(r);
+    if (why) line('סיבה: ' + why);
+    if (r.companion) line('הגיע/ה עם: ' + LM.label(LM.COMPANION_HE, r.companion));
+    if (r.note) line(r.note, 'lm-report-note');
+    line('דווח ע"י ' + (r.reportedBy || '—') + (r.reportedAt ? ' · ' + LM.dateHe(String(r.reportedAt).slice(0, 10)) : ''), 'crm-na');
+    return box;
+  }
+  function lmMeetingText(m) {
+    var LM = window.LeadMeeting, wd = LM.weekday(m.date);
+    return (wd ? 'יום ' + wd + ' ' : '') + LM.dateHe(m.date) + ' ' + m.time + ' · ' + m.therapist + ' · ' + m.location;
+  }
+  /* On the lead card: the last meeting that waits for a report, or its report. */
+  function lmCardReport(l, slot, next) {
+    var LM = window.LeadMeeting, m = LM.lastForReport(state.leadMeetings, l.id, today(), lmNow());
+    if (!m) return;
+    // today's meeting is already on the card as «פגישה» — only the button, not a second line
+    if (next && next.id === m.id) { if (lmCanReport()) slot.appendChild(lmReportButton(m)); return; }
+    var box = document.createElement('div');
+    box.className = 'lm-card-report';
+    var t = document.createElement('div');
+    t.className = 'lead-meeting-line';
+    t.textContent = (m.report ? '📝 דיווח פגישה: ' : '⏳ ממתינה לדיווח: ') + lmMeetingText(m);
+    box.appendChild(t);
+    if (m.report) box.appendChild(lmReportView(m));
+    if (lmCanReport()) box.appendChild(lmReportButton(m));
+    slot.appendChild(box);
+  }
+  /* «פגישות לידים» on «היום»: waiting for a report / coming / reported. */
+  function renderLeadMeetingReports() {
+    var host = $('#leadMeetingReports'), LM = window.LeadMeeting;
+    if (!host) return;
+    // the open/closed folds survive a re-render
+    var open = {};
+    host.querySelectorAll('details').forEach(function (d) { open[d.dataset.lmGroup] = d.open; });
+    host.innerHTML = '';
+    var g = LM && state.leadMeetingCanReport === true && Array.isArray(state.leadMeetings) ? LM.reportGroups(state.leadMeetings, today(), lmNow()) : null;
+    host.hidden = !g || !(g.waiting.length + g.coming.length + g.reported.length);
+    if (host.hidden) return;
+    var title = document.createElement('div');
+    title.className = 'panel-title';
+    title.textContent = '📅 פגישות לידים' + (g.waiting.length ? ' — ' + g.waiting.length + ' ממתינות לדיווח' : '');
+    host.appendChild(title);
+    function rowOf(m, withReport) {
+      var row = document.createElement('div');
+      row.className = 'lm-row';
+      var main = document.createElement('div');
+      var lead = lmLeadById(m.leadId);
+      var name = document.createElement('b'); name.textContent = (lead && lead.name) || m.leadName || '—';
+      var meta = document.createElement('div'); meta.className = 'meta'; meta.textContent = lmMeetingText(m);
+      main.appendChild(name); main.appendChild(meta);
+      if (m.report) main.appendChild(lmReportView(m));
+      row.appendChild(main);
+      if (withReport && lmCanReport()) row.appendChild(lmReportButton(m, m.report ? '' : '📝 דיווח'));
+      return row;
+    }
+    g.waiting.forEach(function (m) { host.appendChild(rowOf(m, true)); });
+    function fold(id, text, list, withReport) {
+      if (!list.length) return;
+      var d = document.createElement('details'); d.dataset.lmGroup = id; d.open = open[id] === true;
+      var sm = document.createElement('summary'); sm.textContent = text + ' (' + list.length + ')'; d.appendChild(sm);
+      list.forEach(function (m) { d.appendChild(rowOf(m, withReport)); });
+      host.appendChild(d);
+    }
+    fold('coming', 'קרובות', g.coming, false);
+    fold('reported', 'דווחו ב-30 הימים האחרונים', g.reported, true);
+  }
+  var lmrState = { outcome: '', reason: '', companion: '' };
+  function lmrChips(host, map, key) {
+    host.innerHTML = '';
+    Object.keys(map).forEach(function (k) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'lm-chip'; b.dataset.key = k; b.textContent = map[k];
+      b.onclick = function () { lmrState[key] = lmrState[key] === k && key === 'companion' ? '' : k; lmrSync(); };
+      host.appendChild(b);
+    });
+  }
+  function lmrSync() {
+    var f = $('#leadMeetingReportForm');
+    [['#lmrOutcome', 'outcome'], ['#lmrReason', 'reason'], ['#lmrCompanion', 'companion']].forEach(function (p) {
+      $(p[0]).querySelectorAll('.lm-chip').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.key === lmrState[p[1]])); });
+    });
+    var notHeld = lmrState.outcome === 'no_show';
+    $('#lmrReasonWrap').hidden = !notHeld;
+    $('#lmrCompanionWrap').hidden = !lmrState.outcome || notHeld;
+    f.reasonOther.hidden = lmrState.reason !== 'other';
+    $('#lmrProposedWrap').hidden = lmrState.reason !== 'postponed';
+    f.companionOther.hidden = lmrState.companion !== 'other';
+    $('#leadMeetingMsg').textContent = '';
+  }
+  function openLeadMeetingReport(m) {
+    var LM = window.LeadMeeting;
+    if (!lmCanReport() || !m) return;
+    var lead = lmLeadById(m.leadId), f = $('#leadMeetingReportForm'), r = m.report || {};
+    lmCtx = { lead: lead, meeting: m, mode: 'report', opId: window.OneTimeSessions ? window.OneTimeSessions.newId() : '' };
+    f.reset();
+    lmrChips($('#lmrOutcome'), LM.OUTCOME_HE, 'outcome');
+    lmrChips($('#lmrReason'), LM.NOT_HELD_HE, 'reason');
+    lmrChips($('#lmrCompanion'), LM.COMPANION_HE, 'companion');
+    function key(map, v) { return !v ? '' : Object.prototype.hasOwnProperty.call(map, v) ? v : 'other'; }
+    lmrState = { outcome: r.outcome || '', reason: key(LM.NOT_HELD_HE, r.notHeldReason), companion: key(LM.COMPANION_HE, r.companion) };
+    if (lmrState.reason === 'other' && r.notHeldReason !== 'other') f.reasonOther.value = r.notHeldReason;
+    if (lmrState.companion === 'other' && r.companion !== 'other') f.companionOther.value = r.companion;
+    f.proposedDate.min = today(); f.proposedDate.value = r.proposedDate || ''; f.note.value = r.note || '';
+    lmrSync();
+    $('#leadMeetingForm').hidden = true; $('#leadMeetingCancelForm').hidden = true; $('#leadMeetingDone').hidden = true;
+    $('#leadMeetingMsg').textContent = '';
+    $('#leadMeetingTitle').textContent = 'דיווח תוצאת פגישה';
+    $('#leadMeetingFor').textContent = ((lead && lead.name) || m.leadName || '') + ' · ' + lmMeetingText(m);
+    f.hidden = false;
+    $('#leadMeetingModal').hidden = false;
+  }
+  async function submitLeadMeetingReport(form) {
+    var LM = window.LeadMeeting, ctx = lmCtx, submit = $('#leadMeetingReportSubmit');
+    if (!LM || !ctx || ctx.mode !== 'report' || busyIs(submit)) return;
+    var notHeld = lmrState.outcome === 'no_show';
+    var report = {
+      outcome: lmrState.outcome,
+      notHeldReason: notHeld ? LM.chipValue(lmrState.reason, form.reasonOther.value) : '',
+      proposedDate: notHeld && lmrState.reason === 'postponed' ? form.proposedDate.value : '',
+      companion: notHeld ? '' : LM.chipValue(lmrState.companion, form.companionOther.value),
+      note: form.note.value.trim()
+    };
+    var bad = LM.validateReport(report, today());
+    if (bad) { $('#leadMeetingMsg').textContent = LM.errorText(bad); return; }
+    $('#leadMeetingMsg').textContent = '';
+    busyStart(submit);
+    try {
+      var res = await apiPostAction('reportLeadMeeting', { id: ctx.meeting.id, expectedRevision: ctx.meeting.revision, opId: ctx.opId, report: report });
+      if (!res.meeting || !res.meeting.report) throw new Error('הדיווח לא אושר על ידי השרת — רעננו ובדקו');
+      await lmReload();
+      if (res.followupTask && !res.followupTask.error) await crmReload().catch(function () {});
+      render();
+      if (lmCtx !== ctx) return; // the window was closed meanwhile
+      lmShowReportDone(res.meeting, ctx.lead, res.followupTask);
+    } catch (e) {
+      $('#leadMeetingMsg').textContent = LM.errorText(e && e.message);
+    } finally { busyEnd(submit); }
+  }
+  function lmShowReportDone(m, lead, task) {
+    var LM = window.LeadMeeting, wa = $('#leadMeetingWa');
+    $('#leadMeetingReportForm').hidden = true;
+    $('#leadMeetingTitle').textContent = 'הדיווח נשמר ✓';
+    $('#leadMeetingSummary').textContent = [LM.label(LM.OUTCOME_HE, m.report.outcome), LM.reasonText(m.report), LM.followupText(task)].filter(Boolean).join(' · ');
+    wa.innerHTML = '';
+    var a = document.createElement('a');
+    a.className = 'btn btn-wa'; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    a.href = LM.waUrl('', LM.reportMessage(m)); a.textContent = '📤 שליחת הדיווח לקבוצה בוואטסאפ';
+    wa.appendChild(a);
+    if (m.report.outcome === 'no_show' && lead) {
+      var again = document.createElement('button');
+      again.type = 'button'; again.className = 'btn btn-primary'; again.textContent = '📅 קביעת פגישה חדשה';
+      again.onclick = function () {
+        openLeadMeetingModal(lead, null, 'create');
+        if (m.report.proposedDate) $('#leadMeetingForm').date.value = m.report.proposedDate;
+      };
+      wa.appendChild(again);
+    }
+    $('#leadMeetingDone').hidden = false;
   }
   async function submitLeadMeetingCancel(form) {
     var LM = window.LeadMeeting, ctx = lmCtx;
@@ -10011,6 +10192,8 @@
     on('#quickLeadBtn', 'click', function () { openLeadModal(null); });
     var lmForm = $('#leadMeetingForm');
     if (lmForm) lmForm.addEventListener('submit', function (e) { e.preventDefault(); submitLeadMeeting(e.target); });
+    var lmReportForm = $('#leadMeetingReportForm');
+    if (lmReportForm) lmReportForm.addEventListener('submit', function (e) { e.preventDefault(); submitLeadMeetingReport(e.target); });
     var lmCancelForm = $('#leadMeetingCancelForm');
     if (lmCancelForm) lmCancelForm.addEventListener('submit', function (e) { e.preventDefault(); submitLeadMeetingCancel(e.target); });
     on('#leadMeetingLocation', 'change', lmShowAddress);

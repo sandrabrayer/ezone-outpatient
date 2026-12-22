@@ -33,7 +33,8 @@ function fixture() {
 
 test('schema + auth: append-only headers, proxy-only writes, the feed has the mirror secret', () => {
   const { sb } = fixture();
-  assert.deepEqual(plain(sb.ctx.LEAD_MEETING_HEADERS), ['id', 'leadId', 'leadName', 'phone', 'therapist', 'date', 'time', 'location', 'note', 'status', 'statusReason', 'payloadHash', 'revision', 'opLog', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy']);
+  assert.deepEqual(plain(sb.ctx.LEAD_MEETING_HEADERS), ['id', 'leadId', 'leadName', 'phone', 'therapist', 'date', 'time', 'location', 'note', 'status', 'statusReason', 'payloadHash', 'revision', 'opLog', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy',
+    'reportOutcome', 'reportNotHeldReason', 'reportProposedDate', 'reportCompanion', 'reportNote', 'reportedAt', 'reportedBy']);
   const P = plain(sb.ctx.SOURCE_POST_AUTH), G = plain(sb.ctx.SOURCE_GET_AUTH);
   for (const a of ['createLeadMeeting', 'updateLeadMeeting', 'cancelLeadMeeting']) { assert.equal(P[a], 'OUTPATIENT_PROXY_SECRET', a); assert.equal(G[a], undefined, a + ' is never a GET'); }
   assert.equal(G.getLeadMeetings, 'OUTPATIENT_PROXY_SECRET');

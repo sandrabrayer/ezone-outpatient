@@ -160,7 +160,9 @@
 // v59 (2026-12-15, new user גלית): index.html (משוייך ל option), app.js, my-day.js, package-pricing.js
 //   (CHANGELOG-add-user-galit.md). Bumped from v58, the latest in the deployed branch (the live /sw.js was
 //   not reachable from the build sandbox).
-var CACHE = 'ezone-outpatient-v59';
+// v60 (2026-12-22, lead-meeting report + new user אוסנת): index.html, app.js, lead-meeting.js, style.css, my-day.js,
+//   package-pricing.js (CHANGELOG-lead-meeting-report.md). Bumped from v59, the latest in the deployed branch.
+var CACHE = 'ezone-outpatient-v60';
 var SHELL = [
   './',
   './index.html',

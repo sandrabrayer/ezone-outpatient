@@ -5,6 +5,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Lead-meeting report + new user אוסנת — DRAFT (2026-12-22)
+- «📝 דיווח תוצאת פגישה» for a lead's meeting, on «היום» and on the lead card, with the Dashboard's outcomes, reasons and WhatsApp group message; a follow-up task opens by itself (undecided + asked to be contacted, or did not happen). Seven columns appended to `LeadMeetings`; new action `reportLeadMeeting`.
+- אוסנת signs in with her own PIN (`USER_PIN_OSNAT`), operational scope (no money). SW v60. Tests +13. See CHANGELOG-lead-meeting-report.md.
+
 ### Weekly public healthcheck: the app shell may be larger than 32 KB (2026-12-20)
 - The scheduled healthcheck capped every response at 32 KB, but `/` (the app shell, ~88 KB) is larger, so its first run on 19.12 failed. That failed run marked the deployed commit red, and Railway's «Wait for CI» then skipped every later deploy of it — including the deploy that carries a changed variable. The shell now has its own 1 MB cap; the JSON probes keep 32 KB. Test only + script; no app code. See CHANGELOG-healthcheck-shell-size.md.
 
