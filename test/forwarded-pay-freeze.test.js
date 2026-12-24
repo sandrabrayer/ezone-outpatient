@@ -73,8 +73,9 @@ test('the freeze is unconditional on outcome (no outcome check guards it)', () =
   // freeze ever grows an outcome condition, this test is the thing that objects.
   const body = GS.slice(GS.indexOf('function _recordSessionOutcome('));
   // 2026-12-02: the block also keeps the settled row's own pay model when the rate has since gone
-  // missing (CHANGELOG-session-missing-rate.md) — still no outcome condition anywhere in it.
-  const m = body.match(/if \(wasForwarded\) \{\s*rowObj\.therapistPay = _toNumberOrZero\(oldRow\.therapistPay\);\s*\/\/[^\n]*\n\s*if \(payPending\) rowObj\.payModel = String\(oldRow\.payModel == null \? '' : oldRow\.payModel\)\.trim\(\);\s*\}/);
+  // missing (CHANGELOG-session-missing-rate.md) or the
+  // therapist has since become an unpaid student (2026-12-24) — still no outcome condition anywhere in it.
+  const m = body.match(/if \(wasForwarded\) \{\s*rowObj\.therapistPay = _toNumberOrZero\(oldRow\.therapistPay\);\s*\/\/[^\n]*\n\s*if \(payPending \|\| student\) rowObj\.payModel = String\(oldRow\.payModel == null \? '' : oldRow\.payModel\)\.trim\(\);\s*\}/);
   assert.ok(m, 'the freeze block is not the expected unconditional shape');
   assert.doesNotMatch(m[0], /outcome/);
 });

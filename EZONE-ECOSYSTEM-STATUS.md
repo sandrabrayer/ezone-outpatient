@@ -424,6 +424,11 @@ backup, speed and controls. One implementation owner; Claude review where
 available, with exact commit and executed/static evidence distinguished. No
 subscriptions, check-ins or unapproved production release.
 
+## Outpatient: unpaid students «סטודנט/ית» (December 24, 2026) — PR open, NOT released
+
+`payModel: 'student'` in SessionLog = no therapist payment, patient side as usual. Source: `therapistCategory: 'student'` from the
+therapists app (therapists PR #217) or the word in `TherapistRates.flatRate`. Detail: `CHANGELOG-student-therapists.md`.
+
 ## Outpatient: lead-meeting report + user אוסנת (December 22, 2026) — DRAFT PR
 
 - `reportLeadMeeting` stores the outcome on the `LeadMeetings` row (7 appended columns), same keys as the Dashboard's

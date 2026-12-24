@@ -5,6 +5,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Unpaid students («סטודנט/ית») (2026-12-24)
+- A student's session is recorded for the patient as usual with no therapist payment: `payModel: 'student'`, out of the payout view, its export, the payroll email and «חסר תעריף». Marked by the therapists app (`therapistCategory`) or by the word `סטודנט/ית` in `TherapistRates.flatRate`. No column added. SW v61. See CHANGELOG-student-therapists.md.
+
 ### Lead-meeting report + new user אוסנת — DRAFT (2026-12-22)
 - «📝 דיווח תוצאת פגישה» for a lead's meeting, on «היום» and on the lead card, with the Dashboard's outcomes, reasons and WhatsApp group message; a follow-up task opens by itself (undecided + asked to be contacted, or did not happen). Seven columns appended to `LeadMeetings`; new action `reportLeadMeeting`.
 - אוסנת signs in with her own PIN (`USER_PIN_OSNAT`), operational scope (no money). SW v60. Tests +13. See CHANGELOG-lead-meeting-report.md.
