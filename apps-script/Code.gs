@@ -1262,12 +1262,33 @@ function _isGlobalRate(v) {
   var s = String(v == null ? '' : v).trim();
   return s === GLOBAL_RATE_WORD || s.toLowerCase() === 'global';
 }
-// 'global' when the roster marks the name salaried, else ''. Never throws.
+// «סטודנט/ית» in flatRate (2026-12-24, CHANGELOG-student-therapists.md): an UNPAID student. Its own
+// category — not salaried, and not a missing rate. Exact word only (trimmed); 'student' too.
+// The therapists app also says it per report (therapistCategory:'student'); either source is enough.
+var STUDENT_RATE_WORD = 'סטודנט/ית';
+var PAY_MODEL_STUDENT = 'student';
+function _isStudentRate(v) {
+  var s = String(v == null ? '' : v).trim();
+  return s === STUDENT_RATE_WORD || s.toLowerCase() === 'student';
+}
+function _isStudentRow(row) {
+  return !!row && String(row.payModel == null ? '' : row.payModel).trim() === PAY_MODEL_STUDENT;
+}
+/* Is this session a student's (never paid)? `payload.therapistCategory` counts ONLY on the
+ * secret-gated therapists path; a correction made here (source 'outpatient') keeps what the stored
+ * row says while the therapist is the same. Any other category value is ignored. */
+function _isStudentSession(therapistName, payload, source, oldRow) {
+  if (_therapistPayModel(therapistName) === PAY_MODEL_STUDENT) return true;
+  if (source !== 'outpatient') return !!payload && payload.therapistCategory === PAY_MODEL_STUDENT;
+  return _isStudentRow(oldRow) && String(oldRow.therapist == null ? '' : oldRow.therapist).trim() === String(therapistName == null ? '' : therapistName).trim();
+}
+// 'global' when the roster marks the name salaried, 'student' for a student, else ''. Never throws.
 function _therapistPayModel(therapistName) {
   var name = String(therapistName == null ? '' : therapistName).trim();
   try {
     var rates = _loadTherapistRates();
-    return (rates && _hasOwn(rates, name) && rates[name].global === true) ? 'global' : '';
+    if (!rates || !_hasOwn(rates, name)) return '';
+    return rates[name].global === true ? 'global' : (rates[name].student === true ? PAY_MODEL_STUDENT : '');
   } catch (_) {
     return '';
   }
@@ -1297,6 +1318,7 @@ function _loadTherapistRates() {
     if (!n) continue;
     map[n] = {
       global: _isGlobalRate(rows[i].flatRate),
+      student: _isStudentRate(rows[i].flatRate),
       flat: parseFloat(rows[i].flatRate),
       intake: parseFloat(rows[i].intakeRate),
       followup: parseFloat(rows[i].followupRate)
@@ -1376,6 +1398,7 @@ function _therapistPay(therapistName, treatmentType) {
   if (rates && _hasOwn(rates, name)) {
     var r = rates[name];
     if (r.global === true) return 0;   // salaried — paid by salary, not per session
+    if (r.student === true) return 0;  // an unpaid student
     if (!isNaN(r.flat) && r.flat > 0) return r.flat;
     if (type === 'אינטייק' && !isNaN(r.intake) && r.intake > 0) return r.intake;
     if (type === 'מעקב פסיכיאטרי' && !isNaN(r.followup) && r.followup > 0) return r.followup;
@@ -3995,6 +4018,7 @@ var SESSION_LOG_HEADERS = [
   // APPEND-ONLY (2026-11-10): 'global' = the therapist is SALARIED («גלובלי» in
   // TherapistRates.flatRate) — therapistPay is 0 and the row never enters the
   // per-session payout / payroll forward. '' = per-session pay (the default).
+  // 'student' (2026-12-24) = an UNPAID student: therapistPay 0, out of every payout view too.
   'payModel',
   // APPEND-ONLY (2026-11-11): the OneTimeSessions id when this row records a
   // one-time session (טיפול חד פעמי, sessionId 'ots::<id>'). Such a row is
@@ -4561,6 +4585,16 @@ function _recordSessionOutcome(payload, source) {
         soJournal, rowObj, incomingRev, source, clientsSh, sh, _requestUser(payload));
       if (previousGroupAttempt) return previousGroupAttempt;
     }
+    // ---- Unpaid student (2026-12-24) ---------------------------------------
+    // Never paid and never «חסר תעריף». Only the therapist's side changes: the value of the
+    // session, the credit engine and the monthly counter below are the same as for anyone.
+    var student = _isStudentSession(therapist, payload, source, oldRow);
+    if (student) {
+      payPending = false;
+      rowObj.therapistPay = 0;
+      rowObj.payModel = PAY_MODEL_STUDENT;
+    }
+
     // ---- Report order (2026-11-15) -----------------------------------------
     // Inside the lock and BEFORE any write: an approved push that carries an OLDER
     // report revision than the row already holds arrived late — refuse it whole (no
@@ -4596,7 +4630,7 @@ function _recordSessionOutcome(payload, source) {
     if (wasForwarded) {
       rowObj.therapistPay = _toNumberOrZero(oldRow.therapistPay);
       // settled under its own pay model: a rate removed since must not re-flag a paid row
-      if (payPending) rowObj.payModel = String(oldRow.payModel == null ? '' : oldRow.payModel).trim();
+      if (payPending || student) rowObj.payModel = String(oldRow.payModel == null ? '' : oldRow.payModel).trim();
     }
 
     if (matchedClient) {
@@ -4763,6 +4797,7 @@ function _markForwarded(payload) {
       if (String(row.therapist || '').trim() !== therapist) continue;
       if (_payoutMonthOf(row.date) !== month) continue;
       if (String(row.payModel || '').trim() === 'global') continue; // salaried — never forwarded
+      if (_isStudentRow(row)) continue;                             // unpaid student — never forwarded
       if (String(row.forwardedToPayroll || '').trim() !== '') continue; // already settled
       if (_isRateMissing(row)) { rateMissing++; continue; } // no rate yet — never settled at a blank
       row.forwardedToPayroll = month;
@@ -4845,7 +4880,7 @@ function _payrollGroup(subset) {
 /* Mirror of TherapistPayout.monthlyPayoutSummary's partition: the live (still
  * open) month + הפרשים (late rows of a month already closed for that therapist,
  * capped at months <= target). Returns the row sets too, so the sender stamps
- * exactly what the report contains. Salaried ('global') and settled rows never count. */
+ * exactly what the report contains. Salaried ('global'), student and settled rows never count. */
 function _payrollSummary(rows, month) {
   var closed = {};
   for (var i = 0; i < rows.length; i++) {
@@ -4861,7 +4896,7 @@ function _payrollSummary(rows, month) {
   for (var j = 0; j < rows.length; j++) {
     var row = rows[j] || {};
     if (_payrollStr(row.forwardedToPayroll) !== '') continue;
-    if (_payrollStr(row.payModel) === 'global') continue;
+    if (_payrollStr(row.payModel) === 'global' || _isStudentRow(row)) continue;
     var rm = _payoutMonthOf(row.date);
     if (!rm) continue;
     // no pay rate yet — reported, never totalled or stamped (mirror of TherapistPayout.isRateMissing)
@@ -9380,13 +9415,17 @@ function _otsRecordOutcome(payload, source) {
     var clinical = String(row.clinicalTreatmentType);
     var billingType;
     try { billingType = _clinicalToBilling(clinical); } catch (_) { return { ok: false, error: 'unknown_type', reason: 'unknown_type' }; }
-    var therapistPay;
-    try { therapistPay = _computeSessionPay(outcome, String(row.therapist), clinical, billingType); }
-    catch (_) { return { ok: false, error: 'unknown_therapist', reason: 'unknown_therapist' }; }
     var sessionId = 'ots::' + id;
     var logSh = _ensureSheet('SessionLog', SESSION_LOG_HEADERS);
     var logRows = _readAll(logSh, SESSION_LOG_HEADERS), oldLog = null;
     logRows.forEach(function (r) { if (String(r.sessionId) === sessionId) oldLog = r; });
+    // A student is never paid (2026-12-24), so no rate is needed; everyone else still fails closed.
+    var student = _isStudentSession(String(row.therapist), payload, source, oldLog);
+    var therapistPay = 0;
+    if (!student) {
+      try { therapistPay = _computeSessionPay(outcome, String(row.therapist), clinical, billingType); }
+      catch (_) { return { ok: false, error: 'unknown_therapist', reason: 'unknown_therapist' }; }
+    }
     var forwarded = !!(oldLog && String(oldLog.forwardedToPayroll || '').trim() !== '');
     var logRow = {
       sessionId: sessionId, phone: _recoverPhone(row.phone), patientName: String(row.patientName || ''),
@@ -9397,7 +9436,7 @@ function _otsRecordOutcome(payload, source) {
       sessionStatus: SESSION_STATUS_BY_OUTCOME[outcome], matchStatus: 'matched',
       recordedAt: new Date().toISOString(), creditStatus: 'one_time',
       forwardedToPayroll: forwarded ? String(oldLog.forwardedToPayroll).trim() : '',
-      payModel: _therapistPayModel(String(row.therapist)), oneTimeSessionId: id
+      payModel: student ? (forwarded ? String(oldLog.payModel == null ? '' : oldLog.payModel).trim() : PAY_MODEL_STUDENT) : _therapistPayModel(String(row.therapist)), oneTimeSessionId: id
     };
     var cells = SESSION_LOG_HEADERS.map(function (h) { var v = logRow[h]; return v === undefined || v === null ? '' : v; });
     var idIdx = SESSION_LOG_HEADERS.indexOf('sessionId'), lastRow = logSh.getLastRow(), written = false;

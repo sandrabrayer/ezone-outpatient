@@ -110,6 +110,7 @@
     var o = str(row.outcome);
     if (!own(LABELS, o)) return { paid: false, text: '—' };
     if (str(row.payModel) === 'global') return { paid: false, text: 'מטפל/ת בשכר גלובלי — ללא תשלום לפי מפגש' };
+    if (str(row.payModel) === 'student') return { paid: false, text: 'סטודנט/ית — ללא תשלום' };
     return own(PAID, o) ? { paid: true, text: 'משולם למטפל/ת' } : { paid: false, text: 'ללא תשלום למטפל/ת' };
   }
 

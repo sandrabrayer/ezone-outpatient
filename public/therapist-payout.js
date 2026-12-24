@@ -86,6 +86,10 @@
   // view (and Code.gs _markForwarded never stamps them).
   function isGlobalPay(row) { return str(row.payModel) === 'global'; }
 
+  // UNPAID STUDENT (2026-12-24): payModel 'student' rows are recorded for the patient's account
+  // only — never a payout line, never «חסר תעריף». Mirror of Code.gs _isStudentRow.
+  function isStudentPay(row) { return str(row.payModel) === 'student'; }
+
   // NO PAY RATE YET (2026-12-02): payModel 'rate_missing' rows were recorded while the
   // therapist had no usable TherapistRates row — therapistPay is BLANK (a flag, never a 0).
   // They are kept out of every payout total, export and forward stamp, and reported
@@ -231,6 +235,7 @@
       var row = rows[j] || {};
       if (isForwarded(row)) continue;                 // settled -> never shown
       if (isGlobalPay(row)) continue;                 // salaried -> not a payout line
+      if (isStudentPay(row)) continue;                // unpaid student -> not a payout line
       var rm = monthOf(row.date);
       if (!rm) continue;
       if (isRateMissing(row)) { if (rm <= target) missingRows.push(row); continue; } // flagged, never totalled
@@ -259,6 +264,7 @@
     monthOf: monthOf,
     isForwarded: isForwarded,
     isGlobalPay: isGlobalPay,
+    isStudentPay: isStudentPay,
     isRateMissing: isRateMissing,
     monthlyPayoutSummary: monthlyPayoutSummary
   };
