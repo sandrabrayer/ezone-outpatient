@@ -66,7 +66,7 @@ test('the sign-in screen offers only the names that are switched on', async () =
   assert.equal(r.status, 200);
   assert.deepEqual(r.json.users, ['ורד', 'אורן', 'אורטל'], 'דנה (variable removed) and שלומית (malformed value) are not offered');
   // the roster itself is unchanged — only what is OFFERED follows the configuration
-  assert.deepEqual(users.SESSION_USERS, ['ורד', 'אורן', 'דנה', 'אורטל', 'שלומית', 'גלית', 'אוסנת']);
+  assert.deepEqual(users.SESSION_USERS, ['ורד', 'אורן', 'דנה', 'אורטל', 'שלומית', 'גלית', 'אוסנת', 'סנדרה']);
 });
 
 test('a switched-off name holds no session: a still-valid old cookie is refused everywhere, before any upstream call', async () => {
@@ -126,7 +126,7 @@ test('client: the «אחראי» pickers offer only switched-on names, keep a na
   assert.equal(assigneeOffered('דנה', ''), false, 'a switched-off name is not offered for NEW work');
   assert.equal(assigneeOffered('דנה', 'דנה'), true, 'a task / lead already assigned to her keeps showing her');
   // wired into every picker
-  assert.match(APP, /return \['ורד', 'אורן', 'דנה', 'גלית', 'אוסנת'\]\.filter\(function \(n\) \{ return assigneeOffered\(n, selected\); \}\)/);
+  assert.match(APP, /return \['ורד', 'אורן', 'דנה', 'גלית', 'אוסנת', 'סנדרה'\]\.filter\(function \(n\) \{ return assigneeOffered\(n, selected\); \}\)/);
   assert.match(APP, /pruneAssigneeOptions\(f\.assignedTo, \(lead\.assignedTo \|\| ''\)\.trim\(\)\);/);
   assert.match(APP, /pruneAssigneeOptions\(f\.assignedTo, ''\);/);
   assert.match(APP, /apiUsers\(\)\.then\(function \(u\) \{ state\.activeUsers = u; \}\)\.catch\(function \(\) \{\}\);/);

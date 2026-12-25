@@ -78,8 +78,11 @@ button, input, select, textarea {
   position: fixed; inset: 0; display: grid; place-items: center;
   background: var(--bg);
   z-index: 50;
+  overflow-y: auto; /* a short screen scrolls instead of cutting «כניסה» off */
+  padding: 12px 0;
 }
 .pin-card {
+  margin: auto; /* centered when it fits, top-aligned (scrollable) when it does not */
   width: min(360px, 90vw);
   background: var(--panel);
   border: 1px solid var(--border);
@@ -107,7 +110,9 @@ button, input, select, textarea {
 /* Name picker (after the PIN): one full-width button per allow-listed name */
 .user-buttons { display: flex; flex-direction: column; gap: 4px; }
 .user-buttons .btn { font-size: 18px; padding: 14px; }
-#pinNames { margin-bottom: 12px; }
+/* two columns: eight names in one column pushed «כניסה» below the screen (CHANGELOG-add-user-sandra.md) */
+#pinNames { margin-bottom: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#pinNames .btn { margin-top: 0; }
 #pinNames:empty { display: none; }
 
 /* "מחובר/ת כ: <name> · החלף" in the topbar; החלף is a bare link-style button */

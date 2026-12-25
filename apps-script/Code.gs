@@ -6064,7 +6064,7 @@ var CONTACT_NO_FOLLOW_UP_OUTCOME = 'spoke_no_follow_up';
 var CONTACT_NO_FOLLOW_UP_TEXT = 'לא נדרש המשך';
 /* Who may void a contact record entered by mistake (lib/users.js CONTACT_VOID_USERS is the Node twin).
  * `user` is the proxy-injected signed session name — never a browser field. Fail closed. */
-var CONTACT_VOID_USERS = ['ורד'];
+var CONTACT_VOID_USERS = ['ורד', 'סנדרה'];
 var CONTACT_EVENT_ID_RE = /^contact:[A-Za-z0-9_:-]{1,110}$/;
 var CRM_ID_RE = /^[A-Za-z0-9_:-]{1,120}$/;
 var CRM_TASK_MAX = 1000, CRM_ACTIVITY_MAX = 600;
@@ -6078,8 +6078,8 @@ function _crmNo(reason, extra) { var o = { ok: false, error: reason }; if (extra
 function _crmActor(payload) { return _requestUser(payload); }
 function _crmOps(payload) { return _isOpsScope(payload); }
 function _crmAssignee(v) { var a = String(v == null ? '' : v).trim(); return CARE_ASSIGNEES_OK(a) ? a : ''; }
-// גלית appended 2026-12-15 (CHANGELOG-add-user-galit.md), אוסנת 2026-12-22 (CHANGELOG-lead-meeting-report.md); mirrors lib/users.js ASSIGNEE_USERS.
-function CARE_ASSIGNEES_OK(a) { return a === 'ורד' || a === 'אורן' || a === 'דנה' || a === 'גלית' || a === 'אוסנת'; }
+// גלית appended 2026-12-15 (CHANGELOG-add-user-galit.md), אוסנת 2026-12-22 (CHANGELOG-lead-meeting-report.md), סנדרה 2026-12-25 (CHANGELOG-add-user-sandra.md); mirrors lib/users.js ASSIGNEE_USERS.
+function CARE_ASSIGNEES_OK(a) { return a === 'ורד' || a === 'אורן' || a === 'דנה' || a === 'גלית' || a === 'אוסנת' || a === 'סנדרה'; }
 function _crmSubmissionId(v) { var x = String(v == null ? '' : v).trim(); return CRM_ID_RE.test(x) ? x : null; }
 function _taskMoney(t) { return t.kind === 'collection' || String(t.money) === 'true'; }
 function _taskVisible(t, payload) { return !(_crmOps(payload) && _taskMoney(t)); }
@@ -7571,7 +7571,7 @@ var PACKAGE_CRM_STATUSES = ['draft', 'ready_to_send', 'sent', 'awaiting_decision
 /* Soft delete (2026-11-04): a 'deleted' request stays in the sheet with its full trail but is hidden from the
  * admin list, the price-free summaries, the cards and «היום שלי». Delete / reset are ורד-only at BOTH layers
  * (lib/users.js OFFER_DELETE_USERS is the Node twin); nothing else about the row or any other sheet is touched. */
-var PACKAGE_DELETE_USERS = ['ורד'];
+var PACKAGE_DELETE_USERS = ['ורד', 'סנדרה'];
 /* Stable target refs of a package offer: an outpatient client id, a lead id, or a Dashboard admitted-roster
  * patient ('roster', ref = ContinuationLogic.patientRef: id:<dashboard id> | phone:05XXXXXXXX). */
 var PACKAGE_ROSTER_REF_RE = /^(id:[A-Za-z0-9_-]{1,80}|phone:0\d{9})$/;
@@ -7584,7 +7584,7 @@ var PACKAGE_MAX_ITEMS = 12, PACKAGE_MAX_QTY = 20;
 /* Who may depart from the catalog inside an offer (custom line / manual unit-price override), 2026-11-04.
  * `user` arrives from the Node proxy's signed session (never from a browser field) and Node already refuses
  * anyone else with 403 — this is the source's own fail-closed twin (lib/users.js PRICE_OVERRIDE_USERS). */
-var PACKAGE_PRICE_OVERRIDE_USERS = ['ורד'];
+var PACKAGE_PRICE_OVERRIDE_USERS = ['ורד', 'סנדרה'];
 /* Stable requester keys (Hebrew labels are render-time only, in the UI). */
 var PACKAGE_REQUESTERS = { oren: true, shahar: true };
 var PACKAGE_UNITS = { per_session_pack: true, flat: true, per_month: true, per_month_range: true };

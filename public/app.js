@@ -6460,12 +6460,14 @@
   }
   // גלית: CHANGELOG-add-user-galit.md (mirrors lib/users.js ASSIGNEE_USERS and Code.gs CARE_ASSIGNEES_OK).
   function crmAssigneeOptions(selected) {
-    return ['ורד', 'אורן', 'דנה', 'גלית', 'אוסנת'].filter(function (n) { return assigneeOffered(n, selected); })
+    return ['ורד', 'אורן', 'דנה', 'גלית', 'אוסנת', 'סנדרה'].filter(function (n) { return assigneeOffered(n, selected); })
       .map(function (n) { return '<option value="' + n + '"' + (n === selected ? ' selected' : '') + '>' + n + '</option>'; }).join('');
   }
   /* Who sees «ביטול תיעוד» (display only — the Node proxy and Apps Script both enforce it:
    * lib/users.js CONTACT_VOID_USERS / Code.gs CONTACT_VOID_USERS). */
-  var CONTACT_VOID_USERS = ['ורד'];
+  var CONTACT_VOID_USERS = ['ורד', 'סנדרה'];
+  // «💰 הצעת מחיר» on a client card: the lib/users.js pricing names (display rule; the server decides).
+  var OFFER_FORM_USERS = ['ורד', 'סנדרה'];
   function crmCanVoid() { return state.role === 'editor' && CONTACT_VOID_USERS.indexOf(state.user) >= 0; }
   function crmStateWord(st) { return st === 'late' ? 'באיחור' : st === 'today' || st === 'undated' ? 'להיום' : 'ממתין'; } // no date = today's work
   // a task with no date is today's work: it wears the «היום» colour, not the grey «ללא תאריך»
@@ -7916,9 +7918,9 @@
         });
       });
 
-      // «💰 הצעת מחיר» — ורד only (display rule; the server's catalog privilege decides): the shared new-offer
+      // «💰 הצעת מחיר» — ורד / סנדרה (display rule; the server's catalog privilege decides): the shared new-offer
       // form opens INSIDE the card with this client locked as the target.
-      if (state.user === 'ורד' && !isOpsScope() && window.PackagePricing) {
+      if (OFFER_FORM_USERS.indexOf(state.user) >= 0 && !isOpsScope() && window.PackagePricing) {
         var offerBtn = document.createElement('button');
         offerBtn.className = 'btn btn-ghost edit-only cc-offer-btn';
         offerBtn.textContent = '💰 הצעת מחיר';

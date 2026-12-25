@@ -32,6 +32,7 @@ process.env.USER_PIN_ORTAL = '737373'; process.env.USER_PIN_SHLOMIT = '848484';
 // גלית (CHANGELOG-add-user-galit.md): switched on so the roster tests see every current name
 process.env.USER_PIN_GALIT = '959595';
 process.env.USER_PIN_OSNAT = '262626';
+process.env.USER_PIN_SANDRA = '373737';
 process.env.SHEETS_URL = 'https://script.example.com/macros/s/AKfycbDUMMY/exec';
 process.env.SESSION_SECRET = SECRET;
 delete process.env.DASHBOARD_SHEETS_URL;
@@ -65,36 +66,36 @@ async function ready(port) { for (let i = 0; i < 80; i++) { try { await request(
 const login = (pin, user, port) => request('POST', '/api/verify-pin', user === undefined ? { pin } : { pin, user }, freshIp(), port);
 const sessionCookie = (res) => (res.headers['set-cookie'] || []).find((c) => c.startsWith('ezone_session=')).split(';')[0];
 
-test('A: the roster is exactly ורד / אורן / דנה; שירן, יעל and ירדן are retired; the assignedTo dropdown matches; pricing stays ורד-only', () => {
+test('A: the roster is exactly ורד / אורן / דנה; שירן, יעל and ירדן are retired; the assignedTo dropdown matches; pricing is ורד + the owner סנדרה only', () => {
   // 2026-12-01: אורטל / שלומית (payment controllers) are APPENDED to the login roster — they sign in,
   // but are never assignable: the dropdown offers ASSIGNEE_USERS (the roster minus the controllers).
   // 2026-12-15 (CHANGELOG-add-user-galit.md): גלית appended — operational, her own PIN.
-  assert.deepEqual(SESSION_USERS, ['ורד', 'אורן', 'דנה', 'אורטל', 'שלומית', 'גלית', 'אוסנת']);
+  assert.deepEqual(SESSION_USERS, ['ורד', 'אורן', 'דנה', 'אורטל', 'שלומית', 'גלית', 'אוסנת', 'סנדרה']);
   assert.deepEqual(CONTROLLER_USERS, ['אורטל', 'שלומית']);
-  assert.deepEqual(ASSIGNEE_USERS, ['ורד', 'אורן', 'דנה', 'גלית', 'אוסנת']);
+  assert.deepEqual(ASSIGNEE_USERS, ['ורד', 'אורן', 'דנה', 'גלית', 'אוסנת', 'סנדרה']);
   assert.deepEqual(RETIRED_SESSION_USERS.slice().sort(), ['ירדן', 'יעל', 'שירן'].sort());
   RETIRED_SESSION_USERS.forEach((n) => assert.ok(!SESSION_USERS.includes(n), n + ' must not be listed'));
-  assert.deepEqual(CATALOG_ADMIN_USERS, ['ורד']);
+  assert.deepEqual(CATALOG_ADMIN_USERS, ['ורד', 'סנדרה']);
   const html = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
   const sel = html.match(/<select name="assignedTo" required>([\s\S]*?)<\/select>/)[1];
   const opts = [...sel.matchAll(/<option>([^<]+)<\/option>/g)].map((m) => m[1]);
   assert.deepEqual(opts, ASSIGNEE_USERS, 'the dropdown offers exactly the assignable login names (no controller)');
   // every listed name has a PIN source: ורד = APP_PIN, everyone else a personal variable
   SESSION_USERS.forEach((n) => assert.ok(n === SHARED_PIN_USER || PERSONAL_PIN_ENV[n], n + ' has no PIN source'));
-  assert.deepEqual(PERSONAL_PIN_ENV, { 'אורן': 'USER_PIN_OREN', 'דנה': 'USER_PIN_DANA', 'אורטל': 'USER_PIN_ORTAL', 'שלומית': 'USER_PIN_SHLOMIT', 'גלית': 'USER_PIN_GALIT', 'אוסנת': 'USER_PIN_OSNAT' });
+  assert.deepEqual(PERSONAL_PIN_ENV, { 'אורן': 'USER_PIN_OREN', 'דנה': 'USER_PIN_DANA', 'אורטל': 'USER_PIN_ORTAL', 'שלומית': 'USER_PIN_SHLOMIT', 'גלית': 'USER_PIN_GALIT', 'אוסנת': 'USER_PIN_OSNAT', 'סנדרה': 'USER_PIN_SANDRA' });
 });
 
 test('B: resolveUserPins — valid, unset, malformed, too long, equal to APP_PIN, duplicate: all fail closed; no value in any message', () => {
   // the two controller PINs (2026-12-01) follow the SAME rules; CTRL keeps the older cases about אורן / דנה only
-  const CTRL = { USER_PIN_ORTAL: '777777', USER_PIN_SHLOMIT: '8888', USER_PIN_GALIT: '99999', USER_PIN_OSNAT: '66666' };
-  const CTRL_PINS = { 'אורטל': '777777', 'שלומית': '8888', 'גלית': '99999', 'אוסנת': '66666' };
+  const CTRL = { USER_PIN_ORTAL: '777777', USER_PIN_SHLOMIT: '8888', USER_PIN_GALIT: '99999', USER_PIN_OSNAT: '66666', USER_PIN_SANDRA: '55555' };
+  const CTRL_PINS = { 'אורטל': '777777', 'שלומית': '8888', 'גלית': '99999', 'אוסנת': '66666', 'סנדרה': '55555' };
   const ok = resolveUserPins({ APP_PIN: '111111', USER_PIN_OREN: '222222', USER_PIN_DANA: '3333', ...CTRL });
   assert.deepEqual(ok.pins, { 'ורד': '111111', 'אורן': '222222', 'דנה': '3333', ...CTRL_PINS });
   assert.deepEqual(ok.problems, []);
 
   const none = resolveUserPins({ APP_PIN: '111111' });
   assert.deepEqual(none.pins, { 'ורד': '111111' }, 'unset personal PINs -> those names have no PIN');
-  assert.deepEqual(none.problems.sort(), ['USER_PIN_DANA: not set', 'USER_PIN_GALIT: not set', 'USER_PIN_OREN: not set', 'USER_PIN_ORTAL: not set', 'USER_PIN_OSNAT: not set', 'USER_PIN_SHLOMIT: not set']);
+  assert.deepEqual(none.problems.sort(), ['USER_PIN_DANA: not set', 'USER_PIN_GALIT: not set', 'USER_PIN_OREN: not set', 'USER_PIN_ORTAL: not set', 'USER_PIN_OSNAT: not set', 'USER_PIN_SANDRA: not set', 'USER_PIN_SHLOMIT: not set']);
   // a controller PIN equal to APP_PIN / to another personal PIN is dropped like any other
   const ctrlClash = resolveUserPins({ APP_PIN: '111111', USER_PIN_OREN: '222222', USER_PIN_DANA: '3333', USER_PIN_ORTAL: '111111', USER_PIN_SHLOMIT: '222222' });
   assert.ok(!('אורטל' in ctrlClash.pins), 'a controller PIN equal to APP_PIN is dropped');
@@ -188,7 +189,7 @@ test('C: שירן, יעל and ירדן are refused even with a CORRECT PIN (403,
     assert.equal((await request('GET', '/api/me', null, { Cookie: ck })).status, 200);
   }
   const users = await request('GET', '/api/users');
-  assert.deepEqual(users.json.users, ['ורד', 'אורן', 'דנה', 'אורטל', 'שלומית', 'גלית', 'אוסנת']);
+  assert.deepEqual(users.json.users, ['ורד', 'אורן', 'דנה', 'אורטל', 'שלומית', 'גלית', 'אוסנת', 'סנדרה']);
 });
 
 test('C: the login rate limit still counts wrong personal PINs (10 attempts / 15 min / IP -> 429)', async () => {

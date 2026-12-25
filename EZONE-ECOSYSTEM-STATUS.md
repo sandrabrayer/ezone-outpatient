@@ -424,6 +424,11 @@ backup, speed and controls. One implementation owner; Claude review where
 available, with exact commit and executed/static evidence distinguished. No
 subscriptions, check-ins or unapproved production release.
 
+## Outpatient: user סנדרה (December 25, 2026) — DRAFT PR, NOT released
+
+סנדרה (owner) has her own sign-in, `USER_PIN_SANDRA`: full money scope and the ורד-only privileges (pricing, manual price, offer
+delete/reset, void contact), at Node and at the source. Not a collections owner. `CHANGELOG-add-user-sandra.md`.
+
 ## Outpatient: unpaid students «סטודנט/ית» (December 24, 2026) — PR open, NOT released
 
 `payModel: 'student'` in SessionLog = no therapist payment, patient side as usual. Source: `therapistCategory: 'student'` from the

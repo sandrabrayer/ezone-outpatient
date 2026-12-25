@@ -165,7 +165,9 @@
 // v61 (2026-12-24, unpaid students): therapist-payout.js, session-outcome.js, app.js
 //   (CHANGELOG-student-therapists.md). Bumped from v60, the latest in the deployed branch (the live /sw.js
 //   was not reachable from the build sandbox).
-var CACHE = 'ezone-outpatient-v61';
+// v62 (2026-12-25, new user סנדרה): index.html, app.js, package-pricing.js, style.css (CHANGELOG-add-user-sandra.md).
+//   Bumped from v61, the latest in the deployed branch (the live /sw.js was not reachable from the build sandbox).
+var CACHE = 'ezone-outpatient-v62';
 var SHELL = [
   './',
   './index.html',

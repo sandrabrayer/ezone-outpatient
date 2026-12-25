@@ -147,7 +147,7 @@ test('E: the client lists offer גלית as an assignee and hide money from her'
   const app = read('public/app.js');
   const picker = app.match(/function crmAssigneeOptions\(selected\) \{\s*return \[([^\]]*)\]/)[1];
   assert.deepEqual(picker.split(',').map((x) => x.trim().replace(/'/g, '')), users.ASSIGNEE_USERS);
-  assert.match(read('public/package-pricing.js'), /var ASSIGNEES = \['ורד', 'אורן', 'דנה', 'גלית', 'אוסנת'\];/);
+  assert.match(read('public/package-pricing.js'), /var ASSIGNEES = \['ורד', 'אורן', 'דנה', 'גלית', 'אוסנת', 'סנדרה'\];/);
   const noMoney = read('public/my-day.js').match(/var NO_MONEY_USERS = \[([^\]]*)\]/)[1];
   assert.deepEqual(noMoney.split(',').map((x) => x.trim().replace(/'/g, '')), [...MS.OPS_USERS]);
 });

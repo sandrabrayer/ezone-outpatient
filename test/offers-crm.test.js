@@ -364,9 +364,9 @@ test('pricing flexibility: override without reason → 400; bad amounts → 400;
   // static guards
   const GS = fs.readFileSync(path.join(__dirname, '..', 'apps-script', 'Code.gs'), 'utf8');
   const SRV = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  assert.match(GS, /var PACKAGE_PRICE_OVERRIDE_USERS = \['ורד'\];/);
+  assert.match(GS, /var PACKAGE_PRICE_OVERRIDE_USERS = \['ורד', 'סנדרה'\];/);
   assert.match(SRV, /requireSession, requirePricingPrivilege, requireCatalogAdmin/);
-  assert.deepEqual(require('../lib/users').PRICE_OVERRIDE_USERS, ['ורד']);
+  assert.deepEqual(require('../lib/users').PRICE_OVERRIDE_USERS, ['ורד', 'סנדרה']);
   assert.equal(GS.indexOf("'items', 'validUntil', 'assignee', 'notes', 'followUpDate', 'sentAtIso', 'sentTo', 'decisionAtIso', 'createdFrom',\n") > 0, true, 'PACKAGE_REQUEST_HEADERS: the CRM columns stay in place (lines + log live in the existing items / adjustLog columns)');
   assert.ok(/'createdFrom',\n  \/\/ APPENDED 2026-12-03[^\n]*\n(  \/\/[^\n]*\n)*  'linkedRequests'\n\];/.test(GS), 'only linkedRequests appended after createdFrom (2026-12-03)');
   // browser estimate helper mirrors the split (display only)

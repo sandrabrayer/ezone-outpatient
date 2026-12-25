@@ -28,6 +28,7 @@ process.env.USER_PIN_OREN = '515151'; process.env.USER_PIN_DANA = '626262'; proc
 // גלית (CHANGELOG-add-user-galit.md): switched on so the roster tests see every current name
 process.env.USER_PIN_GALIT = '959595';
 process.env.USER_PIN_OSNAT = '262626';
+process.env.USER_PIN_SANDRA = '373737';
 process.env.SHEETS_URL = 'https://script.example.com/macros/s/AKfycbDUMMY/exec';
 process.env.SESSION_SECRET = SECRET;
 delete process.env.DASHBOARD_SHEETS_URL;
