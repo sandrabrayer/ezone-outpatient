@@ -8,6 +8,9 @@ const crypto = require('node:crypto');
 const GS = fs.readFileSync(path.join(__dirname, '..', 'apps-script', 'Code.gs'), 'utf8');
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
+// The script's own time zone (appsscript.json): between 00:00 and 02:00 in Israel the UTC day is still yesterday.
+const ISRAEL_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' });
+
 function sheet(name, initial) {
   const grid = (initial || []).map((r) => r.slice());
   const get = (r, c) => (grid[r - 1] || [])[c - 1] ?? '';
@@ -53,7 +56,7 @@ function sandbox(leads = [], clients = []) {
     } },
     Session: { getScriptTimeZone: () => 'Asia/Jerusalem' },
     Utilities: {
-      formatDate: (d) => d.toISOString().slice(0, 10), getUuid: () => 'fixture-' + (++uuid),
+      formatDate: (d) => ISRAEL_DAY.format(d), getUuid: () => 'fixture-' + (++uuid),
       // Real SHA-256 / HMAC-SHA256 (Apps Script returns SIGNED byte arrays).
       DigestAlgorithm: { SHA_256: 'SHA_256' }, Charset: { UTF_8: 'UTF_8' },
       computeDigest: (_alg, text) => Array.from(crypto.createHash('sha256').update(String(text), 'utf8').digest()).map((b) => (b > 127 ? b - 256 : b)),
