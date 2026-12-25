@@ -155,7 +155,8 @@ test('logContact: one transaction — event + fulfilled task + follow-up; replay
   const none = post(sb, { action: 'logContact', submissionId: 'k5', contact: { clientId: 'C1', outcome: 'no_interest_now', summary: 'לא מעוניין' }, next: { none: true, explanation: 'ביקש שלא נחזור' } });
   assert.equal(none.ok, true); assert.equal(none.created, null); assert.match(none.event.nextAction, /^אין המשך: ביקש/);
   const days = post(sb, { action: 'logContact', submissionId: 'k6', contact: { clientId: 'C1', outcome: 'no_answer' }, next: { days: 2 } });
-  const expect = new Date(); expect.setUTCDate(expect.getUTCDate() + 2);
+  // counted from today in Israel, as the script does — not from the UTC day
+  const expect = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date()) + 'T00:00:00Z'); expect.setUTCDate(expect.getUTCDate() + 2);
   assert.equal(days.created.dueDate, expect.toISOString().slice(0, 10));
   assert.equal(post(sb, { action: 'logContact', submissionId: 'k7', contact: { clientId: 'C1', outcome: 'weird' }, next: { days: 1 } }).error, 'bad_outcome');
   assert.equal(post(sb, { action: 'logContact', submissionId: 'k8', contact: { clientId: 'C1', outcome: 'no_answer', channel: 'fax' }, next: { days: 1 } }).error, 'bad_channel');

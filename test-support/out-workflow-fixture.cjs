@@ -12,7 +12,8 @@ const HANDOFF = 'workflow-handoff-synthetic-0123456789';
 const PLANS = 'workflow-plan-feed-synthetic-0123456789';
 const OUTCOME = 'workflow-session-receiver-synthetic-0123456789';
 const THERAPIST = 'מטפלת בדיקה';
-const today = () => new Date().toISOString().slice(0, 10);
+// Israel's day, as the script and the app count it
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date());
 function chromium() {
   for (const module of [process.env.PLAYWRIGHT_MODULE, 'playwright'].filter(Boolean)) {
     try { return require(module).chromium; } catch (_) {}
@@ -77,7 +78,7 @@ async function fixture(t, { leads = [], clients = [], browser = true } = {}) {
     catch (e) { if (required) throw e; t.skip('Chromium unavailable'); return null; }
   }
   async function open(who = 'ורד', width = 1280) {
-    const context = await chrome.newContext({ viewport: { width, height: 900 }, timezoneId: 'UTC', serviceWorkers: 'block' });
+    const context = await chrome.newContext({ viewport: { width, height: 900 }, timezoneId: 'Asia/Jerusalem', serviceWorkers: 'block' });
     contexts.push(context);
     await context.route('**/*', route => {
       if (new URL(route.request().url()).origin === origin) return route.continue();
