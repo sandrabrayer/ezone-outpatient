@@ -10,6 +10,9 @@ const moneyScope = require('./lib/money-scope');
 const backendCaps = require('./lib/backend-capabilities');
 const { sourceAuthConfigured } = require('./lib/source-auth');
 
+// What the browser may run in our pages (docs/page-security.md).
+const PageSecurity = require('./lib/page-security.js');
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 const SHEETS_URL = process.env.SHEETS_URL || '';
@@ -289,6 +292,8 @@ function invalidateCache() {
 }
 // ---------------------------------------------------------------------------
 
+app.disable('x-powered-by');
+app.use(PageSecurity.baseHeaders);
 app.use(express.json({ limit: '2mb' }));
 
 /* Payment CONTROLLER sessions (אורטל, שלומית — lib/users.js CONTROLLER_USERS; 2026-12-01,
@@ -326,7 +331,9 @@ function sendIndex(res) {
   fs.readFile(INDEX_PATH, 'utf8', (err, html) => {
     if (err) return res.status(500).send('index load error');
     res.set('Cache-Control', 'no-store');
-    res.type('html').send(html.replace(/__BUILD__/g, BUILD));
+    const page = html.replace(/__BUILD__/g, BUILD);
+    res.set('Content-Security-Policy', PageSecurity.pagePolicy(page));
+    res.type('html').send(page);
   });
 }
 app.get('/', (req, res) => sendIndex(res));
@@ -402,7 +409,7 @@ app.use((req, res, next) => {
     if (name === 'blocked') return res.status(404).end();
     // OP-CRM-3A: the pay-rate constants never reach an operational session.
     // 2026-12-01: only a FULL session receives them (a payment controller is refused like an ops session).
-    if (moneyScope.MONEY_STATIC.indexOf(name) >= 0 && requestMoneyScope(req) !== moneyScope.SCOPE_FULL) return res.status(403).end();
+    if (moneyScope.MONEY_STATIC.indexOf(name) >= 0 && requestMoneyScope(req) !== moneyScope.SCOPE_FULL) return res.status(403).type('js').end(); // typed: with nosniff an untyped refusal logs a second error
     res.type('js');
     return res.sendFile(path.join(__dirname, 'public', name), { dotfiles: 'deny' });
   });

@@ -5,6 +5,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### The browser runs only the app's own scripts (2026-12-25)
+- A Content-Security-Policy on the page and the basic security headers on every response: injected code does not run, and no other site can show the app inside its page. No change on screen. See CHANGELOG-page-security.md.
+
 ### Unpaid students («סטודנט/ית») (2026-12-24)
 - A student's session is recorded for the patient as usual with no therapist payment: `payModel: 'student'`, out of the payout view, its export, the payroll email and «חסר תעריף». Marked by the therapists app (`therapistCategory`) or by the word `סטודנט/ית` in `TherapistRates.flatRate`. No column added. SW v61. See CHANGELOG-student-therapists.md.
 
