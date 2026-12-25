@@ -5,6 +5,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Tests — the partial payment browser test runs on Israel's clock (2026-12-25)
+- Between 00:00 and 02:00 in Israel the test's browser (UTC) was still on yesterday, so the check failed and Railway skipped the release of #226. The browser now uses Asia/Jerusalem, like the others. Test only.
+
 ### A credit taken off a renewal is counted once (2026-12-25)
 - «הכנסות חודשיות» and the EZONE FINANCE feed showed such a credit as unpaid money and as a credit; once late, Finance deducted it twice. It now settles the renewal. A hospitalization credit counts as money received. SW v63. Tests +6. See CHANGELOG-renewal-credit-once.md.
 

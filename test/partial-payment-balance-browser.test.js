@@ -85,7 +85,7 @@ async function fixture(t) {
     delete require.cache[modulePath];
   });
   async function login(viewport) {
-    const context = await browser.newContext({ serviceWorkers: 'block', viewport: viewport || { width: 1280, height: 900 } });
+    const context = await browser.newContext({ serviceWorkers: 'block', timezoneId: 'Asia/Jerusalem', viewport: viewport || { width: 1280, height: 900 } });
     await context.route('**/*', (route) => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
     const page = await context.newPage();
     page.setDefaultTimeout(10000);
