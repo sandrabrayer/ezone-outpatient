@@ -73,7 +73,7 @@ test('voidContact: ורד only, append-only, cancels the OPEN follow-up it creat
   // auth table: an internal POST, never a GET, never a cross-app secret
   assert.equal(plain(sb.ctx.SOURCE_POST_AUTH).voidContact, 'OUTPATIENT_PROXY_SECRET');
   assert.equal(plain(sb.ctx.SOURCE_GET_AUTH).voidContact, undefined);
-  assert.deepEqual(plain(sb.ctx.CONTACT_VOID_USERS), ['ורד']);
+  assert.deepEqual(plain(sb.ctx.CONTACT_VOID_USERS), ['ורד', 'סנדרה']);
   // fail closed: role, id shape, reason, unknown id — nothing written by any of them
   const n0 = sb.rows('Activity').length;
   for (const who of ['דנה', 'אורן', '', 'ירדן']) assert.equal(post(sb, { action: 'voidContact', eventId, reason: 'טעות' }, who).error, 'forbidden_user', who);
@@ -325,7 +325,7 @@ test('wiring: one «תיעוד שיחה» button, the block on lead AND patient 
   }
   assert.equal(/window\.(prompt|confirm|alert)\(/.test(APP.slice(APP.indexOf('function crmBlockHtml'), APP.indexOf('function leadCard(l, stage)'))), false);
   // the void button is drawn only for ורד, and only for a well-formed record id
-  assert.match(APP, /var CONTACT_VOID_USERS = \['ורד'\];/);
+  assert.match(APP, /var CONTACT_VOID_USERS = \['ורד', 'סנדרה'\];/);
   assert.match(block, /canVoid && CA\.CONTACT_EVENT_ID_RE\.test\(x\.eventId\)/);
   // a call is closed only through the contact record
   assert.match(APP, /function crmIsCallKind\(kind\) \{ return kind === 'call' \|\| kind === 'collection'; \}/);
@@ -354,7 +354,7 @@ test('wiring: «היום» is the team page; the Node proxy refuses voidContact 
   assert.match(APP, /<h2>היום<\/h2>/);
   assert.match(APP, /' · כל הצוות<\/span>/);
   assert.equal(/<h2>היום שלי<\/h2>/.test(APP), false);
-  assert.deepEqual(users.CONTACT_VOID_USERS, ['ורד']);
+  assert.deepEqual(users.CONTACT_VOID_USERS, ['ורד', 'סנדרה']);
   const gate = SERVER.slice(SERVER.indexOf("if (body.action === 'voidContact')"), SERVER.indexOf("for (const k of ['adminAssertion'"));
   assert.match(gate, /sessionUserFromRequest\(req\)/, 'decided from the signed session, never the body');
   assert.match(gate, /CONTACT_VOID_USERS\.indexOf\(who\) < 0 \|\| RETIRED_SESSION_USERS\.indexOf\(who\) >= 0/);

@@ -5,6 +5,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### New user סנדרה — full access, like ורד (2026-12-25)
+- סנדרה signs in with her own PIN (`USER_PIN_SANDRA`) instead of as ורד: full money scope and every ורד-only privilege (pricing, manual price, delete/reset an offer, void a contact record), recorded under her own name. Not a collections owner. The sign-in names are in two columns, so «כניסה» stays on screen with eight names. SW v62. See CHANGELOG-add-user-sandra.md.
+
 ### The browser runs only the app's own scripts (2026-12-25)
 - A Content-Security-Policy on the page and the basic security headers on every response: injected code does not run, and no other site can show the app inside its page. No change on screen. See CHANGELOG-page-security.md.
 

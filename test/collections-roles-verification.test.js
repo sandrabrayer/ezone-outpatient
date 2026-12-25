@@ -110,8 +110,8 @@ test('lib: the collections role — held by אורן and ורד (2026-12-03); ev
     assert.notEqual(n, users.SHARED_PIN_USER);
     for (const list of ['CATALOG_ADMIN_USERS', 'PRICE_OVERRIDE_USERS', 'OFFER_DELETE_USERS', 'CONTACT_VOID_USERS']) assert.ok(!users[list].includes(n), n + ' is not in ' + list);
   });
-  // the pricing / void lists were NOT widened by this change
-  assert.deepEqual([users.CATALOG_ADMIN_USERS, users.PRICE_OVERRIDE_USERS, users.OFFER_DELETE_USERS, users.CONTACT_VOID_USERS], [['ורד'], ['ורד'], ['ורד'], ['ורד']]);
+  // the pricing / void lists hold ורד and, since 2026-12-25, the owner סנדרה (CHANGELOG-add-user-sandra.md) — never a controller
+  assert.deepEqual([users.CATALOG_ADMIN_USERS, users.PRICE_OVERRIDE_USERS, users.OFFER_DELETE_USERS, users.CONTACT_VOID_USERS], Array(4).fill(['ורד', 'סנדרה']));
   // the role name lives in lib/users.js and Code.gs only — the browser reads it from /api/me
   assert.doesNotMatch(APP, /COLLECTIONS_OWNER\s*=|collectionsOwner\s*[:=]\s*'אורן'/);
 });

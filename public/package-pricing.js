@@ -35,7 +35,7 @@
   var BROWSE_PER_TYPE = 15;   // rows per section when nothing is typed (the list scrolls)
   var CRM_ORDER = ['draft', 'ready_to_send', 'sent', 'awaiting_decision', 'approved', 'rejected', 'expired'];
   var REQUESTER = { oren: 'אורן', shahar: 'שחר', outpatient: 'ורד (טיפולי חוץ)' };
-  var ASSIGNEES = ['ורד', 'אורן', 'דנה', 'גלית', 'אוסנת'];   // גלית: CHANGELOG-add-user-galit.md
+  var ASSIGNEES = ['ורד', 'אורן', 'דנה', 'גלית', 'אוסנת', 'סנדרה'];   // גלית: CHANGELOG-add-user-galit.md
   var ERRORS = {
     vered_only: 'האזור הזה מיועד לורד בלבד', named_session_required: 'יש להיכנס עם שם משתמש (לא כניסה אנונימית) כדי לגשת לתמחור', too_many_attempts: 'יותר מדי ניסיונות — נסי שוב מאוחר יותר',
     catalog_admin_not_configured: 'התמחור עדיין לא הוגדר בשרת', admin_required: 'נדרשת כניסה מחדש',
@@ -320,7 +320,7 @@
     return pkgName(it.packageKey) + (it.months ? ' · ' + it.months + ' חודשים' : '') + (it.selectedMonthlyAgorot ? ' · ' + formatAgorot(it.selectedMonthlyAgorot) + ' לחודש' : '') + (it.qty > 1 ? ' × ' + it.qty : '');
   }
   /* Display rule only (the server decides): custom lines / manual overrides are offered to ורד. */
-  var PRICE_OVERRIDE_USERS = ['ורד'];
+  var PRICE_OVERRIDE_USERS = ['ורד', 'סנדרה'];
   function canOverridePrices() { return PRICE_OVERRIDE_USERS.indexOf(S.signedInName) >= 0; }
   function lineUnit(it) { return it.custom ? it.unitAgorot : (it.overrideUnitAgorot !== undefined ? it.overrideUnitAgorot : it.unitGross); }
   /* Browser ESTIMATE of the form's lines (18% VAT-inclusive split, integer agorot). Never sent: the server recomputes. */
@@ -639,7 +639,7 @@
   }
 
   // ---- soft delete / reset (display rule: ורד; the server refuses anyone else with 403 / vered_only) ----
-  var OFFER_DELETE_USERS = ['ורד'];
+  var OFFER_DELETE_USERS = ['ורד', 'סנדרה'];
   function canDeleteOffers() { return OFFER_DELETE_USERS.indexOf(S.signedInName) >= 0; }
   function deleteResetControls(r, crm) {
     return h('div', { class: 'pkg-row pkg-danger-zone' }, [

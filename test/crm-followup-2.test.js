@@ -143,8 +143,8 @@ test('3. delete / reset are refused for אורן and דנה at Node (403, nothin
   assert.equal(forged.status, 400); assert.equal(forged.json.error, 'forbidden_field');
   assert.deepEqual(catalogAdmin.ADMIN_OPS.deleteRequest.fields, ['requestId', 'opId', 'expectedRevision', 'reason']);
   assert.deepEqual(catalogAdmin.ADMIN_OPS.resetRequest.fields, ['requestId', 'opId', 'expectedRevision', 'reason']);
-  assert.deepEqual(users.OFFER_DELETE_USERS, ['ורד']);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'apps-script', 'Code.gs'), 'utf8'), /var PACKAGE_DELETE_USERS = \['ורד'\];/);
+  assert.deepEqual(users.OFFER_DELETE_USERS, ['ורד', 'סנדרה']);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'apps-script', 'Code.gs'), 'utf8'), /var PACKAGE_DELETE_USERS = \['ורד', 'סנדרה'\];/);
 });
 
 test('3. soft delete (ורד): status deleted + trail; hidden from list, summaries and counts; row kept; nothing else touched; idempotent', async () => {
@@ -263,7 +263,7 @@ test('static guards: no window.confirm / window.open in the pricing UI; the card
   assert.match(UI, /var reason = \(C\.reason \|\| ''\)\.trim\(\);/);
   assert.match(UI, /mutate\(del \? 'deleteRequest' : 'resetRequest', r, \{ reason: reason \}/);
   assert.match(APP, /offerBtn\.textContent = '💰 הצעת מחיר';/);
-  assert.match(APP, /if \(state\.user === 'ורד' && !isOpsScope\(\) && window\.PackagePricing\) \{/, 'display rule only — the server decides');
+  assert.match(APP, /if \(OFFER_FORM_USERS\.indexOf\(state\.user\) >= 0 && !isOpsScope\(\) && window\.PackagePricing\) \{/, 'display rule only — the server decides');
   assert.match(APP, /window\.PackagePricing\.mountOfferForm\(host, Object\.assign\(pricingOpts\(\), \{\n\s*target: 'client:' \+ c\.id,/);
   assert.match(APP, /o\.attachedType === 'roster' && String\(o\.attachedId\) === ref/, 'roster quotes show on the continuation row');
 });

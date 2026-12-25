@@ -52,6 +52,7 @@ The lead-meeting mirror uses the existing `ONE_TIME_SESSIONS_SECRET`; the diary 
 existing `OUT_ONE_TIME_BUSY_SECRET`. New sheet `LeadMeetings` is created by the first meeting.
 Deploy the therapists-app PR first. See `CHANGELOG-lead-meetings.md`.
 Lead-meeting report (2026-12-22): Node first, then Apps Script; Railway variable `USER_PIN_OSNAT`. See `CHANGELOG-lead-meeting-report.md`.
+User סנדרה (2026-12-25): Node first, then Apps Script; Railway variable `USER_PIN_SANDRA`. See `CHANGELOG-add-user-sandra.md`.
 
 ## One-time sessions — configuration (2026-11-11)
 
