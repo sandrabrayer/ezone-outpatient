@@ -5,6 +5,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### A credit taken off a renewal is counted once (2026-12-25)
+- «הכנסות חודשיות» and the EZONE FINANCE feed showed such a credit as unpaid money and as a credit; once late, Finance deducted it twice. It now settles the renewal. A hospitalization credit counts as money received. SW v63. Tests +6. See CHANGELOG-renewal-credit-once.md.
+
 ### New user סנדרה — full access, like ורד (2026-12-25)
 - סנדרה signs in with her own PIN (`USER_PIN_SANDRA`) instead of as ורד: full money scope and every ורד-only privilege (pricing, manual price, delete/reset an offer, void a contact record), recorded under her own name. Not a collections owner. The sign-in names are in two columns, so «כניסה» stays on screen with eight names. SW v62. See CHANGELOG-add-user-sandra.md.
 

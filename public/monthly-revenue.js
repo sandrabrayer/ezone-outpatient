@@ -484,6 +484,43 @@
     var expectedRows = [];
     var creditRows   = [];
 
+    /* --- credits that are not money given back here (CHANGELOG-renewal-credit-once.md) ---
+     * A credit taken off a renewal (appliedPaymentId) IS the gap between that
+     * row's amountDue and amountPaid. Counted as a shortfall it reads as an
+     * unpaid debt; counted again as a credit it comes off twice. So it settles
+     * the gap (usedByPayment) and only an unused remainder stays a credit.
+     * A hospitalization credit is the patient's own money, received by the
+     * Dashboard and taken off the house's income there: used here it counts as
+     * received, and it is never a credit of this app. */
+    var usedByPayment = {};
+    var liveCredits = [];
+    credits.forEach(function (raw) {
+      var c = CL.normalizeCredit(raw);
+      if (c.status === 'cancelled' || !c.amount) return;
+      var fromHospital = c.creditType === 'hospitalization_overpaid';
+      if (c.appliedPaymentId) {
+        var u = usedByPayment[c.appliedPaymentId] || (usedByPayment[c.appliedPaymentId] = []);
+        u.push({ credit: c, left: c.amount, hospital: fromHospital });
+      }
+      if (!fromHospital) liveCredits.push(c);
+    });
+    // Settle up to `gap` of a row with the credits taken by it → { hospital, total }.
+    function settleWithCredits(paymentId, gap) {
+      var out = { hospital: 0, total: 0 };
+      (usedByPayment[paymentId] || []).forEach(function (u) {
+        var take = roundMoney(Math.min(u.left, gap - out.total));
+        if (!(take > 0)) return;
+        u.left = roundMoney(u.left - take);
+        out.total = roundMoney(out.total + take);
+        if (u.hospital) out.hospital = roundMoney(out.hospital + take);
+      });
+      return out;
+    }
+    function creditLeft(c) {
+      var u = (usedByPayment[c.appliedPaymentId] || []).filter(function (x) { return x.credit === c; })[0];
+      return u ? u.left : c.amount;
+    }
+
     /* --- RECEIVED, and the billed half of EXPECTED ------------------------
      * One pass over the payment rows. Each row's window is split once; the
      * paid part and the unpaid remainder ride the SAME weights, so together
@@ -500,6 +537,9 @@
       var billed  = roundMoney(num(amountDueFor(p, num(p.amountDue))));
       var paid    = roundMoney(num(p.amountPaid));
       var shortfall = roundMoney(Math.max(0, billed - paid));
+      var offset = settleWithCredits(str(p.id), shortfall);
+      shortfall = roundMoney(shortfall - offset.total);
+      var receivedAmount = roundMoney(paid + offset.hospital);
 
       var base = {
         paymentId: str(p.id),
@@ -520,14 +560,15 @@
         coverageWindowSource: win.source || 'inferred',
         coverageAdjusted: CL.coverageDiffersFromDefault(p) && !CL.isOneTimePayment(p),
         billedAmount: billed,
-        amountPaid: paid
+        amountPaid: paid,
+        creditOffset: offset.total   // settled by a credit, not by money received here
       };
 
-      if (paid > 0) {
-        var a = allocate(paid, win, bounds);
+      if (receivedAmount > 0) {
+        var a = allocate(receivedAmount, win, bounds);
         if (a.daysInMonth > 0) {
           receivedRows.push(assign({}, base, {
-            fullAmount: paid,
+            fullAmount: receivedAmount,
             amountInMonth: a.amount,
             amountInMonthExVat: exVat(a.amount),
             daysInMonth: a.daysInMonth, windowDays: a.windowDays, share: a.share
@@ -613,13 +654,12 @@
      * either way, and when it was actually handed over is no more relevant
      * than when a payment arrived. `cancelled` is a void decision and counts
      * for nothing. */
-    credits.forEach(function (raw) {
-      var c = CL.normalizeCredit(raw);
-      if (c.status === 'cancelled') return;
-      if (!c.amount) return;
+    liveCredits.forEach(function (c) {
+      var amount = creditLeft(c);
+      if (!(amount > 0)) return;
       var span = creditSpan(c);
       if (!span) return;
-      var a = allocate(c.amount, span, bounds);
+      var a = allocate(amount, span, bounds);
       if (!a.daysInMonth) return;
       var client = clientById[c.clientId] || null;
       creditRows.push({
@@ -632,7 +672,7 @@
         spanStart: isoFromLocalDate(span.start),
         spanEnd: isoFromLocalDate(span.end),
         spanSource: span.source,
-        fullAmount: c.amount,
+        fullAmount: amount,
         amountInMonth: a.amount,
         amountInMonthExVat: exVat(a.amount),
         daysInMonth: a.daysInMonth, windowDays: a.windowDays, share: a.share
