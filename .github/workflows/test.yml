@@ -41,7 +41,7 @@ jobs:
 
   lead-save-browser:
     # Pinned (2026-11-16): `ubuntu-latest` moved to Ubuntu 26.04, for which the
-    # pinned Playwright 1.51.1 has no chromium-headless-shell build — the browser
+    # then-pinned Playwright 1.51.1 had no chromium-headless-shell build — the browser
     # install failed before any test ran. Move this together with the Playwright pin.
     runs-on: ubuntu-24.04
     # 20 (2026-12-01): the browser tooling install alone took 7m14s on the merge of #204 and the old
@@ -65,7 +65,7 @@ jobs:
       # dependency tree. Tests allow browser traffic only to their local server.
       - name: Install isolated browser tooling
         run: |
-          npm install --prefix /tmp/ezone-browser-tools --no-save --package-lock=false playwright@1.51.1
+          npm install --prefix /tmp/ezone-browser-tools --no-save --package-lock=false playwright@1.62.1
           node /tmp/ezone-browser-tools/node_modules/playwright/cli.js install --with-deps chromium --only-shell
 
       - name: Run real UI, financial and complete workflow scenarios
