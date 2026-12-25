@@ -167,7 +167,9 @@
 //   was not reachable from the build sandbox).
 // v62 (2026-12-25, new user סנדרה): index.html, app.js, package-pricing.js, style.css (CHANGELOG-add-user-sandra.md).
 //   Bumped from v61, the latest in the deployed branch (the live /sw.js was not reachable from the build sandbox).
-var CACHE = 'ezone-outpatient-v62';
+// v63 (2026-12-25, a renewal credit counted once): monthly-revenue.js (CHANGELOG-renewal-credit-once.md).
+//   Bumped from v62, the latest in the deployed branch (the live /sw.js was not reachable from the build sandbox).
+var CACHE = 'ezone-outpatient-v63';
 var SHELL = [
   './',
   './index.html',

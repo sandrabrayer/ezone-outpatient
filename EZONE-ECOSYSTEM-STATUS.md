@@ -1,3 +1,9 @@
+# Outpatient — a credit taken off a renewal is counted once, 2026-12-25
+
+`CHANGELOG-renewal-credit-once.md`. `public/monthly-revenue.js` (and so the EZONE FINANCE feed): a credit with
+`appliedPaymentId` settles that renewal's gap instead of showing as unpaid and as a credit. A hospitalization credit
+counts as received here (the Dashboard deducts it). SW v63. No Code.gs change.
+
 # Outpatient — income totals for EZONE FINANCE, 2026-12-17
 
 `CHANGELOG-finance-income-feed.md`. New read-only `POST /api/finance-feed` (`{kind:'income'}`, Bearer
