@@ -5,6 +5,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### One client ID for the Dashboard and Outpatient (2026-12-26)
+- `Leads`, `Clients` and `Clients-removed` keep the Dashboard's ids of the person (three appended, server-owned columns). A repeated referral is one lead; a hospitalization credit finds its client by id before phone; «מסלול המשך» links by id. Callers without ids work as before. SW v65. Tests +9. ⚠️ Apps Script deploy after Node. See CHANGELOG-one-client-id.md.
+
 ### דנה's sign-in is closed (2026-12-26)
 - She no longer works at E-ZONE. Her name is refused with any PIN, an old session of hers ends, and she is not offered for new work. Records that name her keep her name. SW v64. See CHANGELOG-retire-user-dana.md.
 

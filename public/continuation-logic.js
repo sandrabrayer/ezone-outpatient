@@ -230,16 +230,28 @@
   }
   /** The CRM subject id milestone tasks / contacts are filed under. */
   function subjectId(ref) { return ref ? 'cont:' + ref : ''; }
+  /** The Dashboard's permanent id of the PERSON (one client ID, 2026-12-26), else of the stay; '' when unknown. */
+  function personKey(r) { return String((r && (r.dashboardPersonId || r.dashboardPatientId)) || '').trim(); }
   /**
-   * Link a roster patient to the outpatient records by NORMALIZED PHONE only (never by name).
+   * Link a roster patient to the outpatient records: by the shared Dashboard id when exactly one
+   * record carries it, else by NORMALIZED PHONE (never by name; never a record that carries the id
+   * of somebody else, such as a relative on the same phone).
    * Exactly one client → linked client; else exactly one lead → linked lead; several → ambiguous
    * (manual check); none → none. Removed / not-relevant records are not candidates.
    */
   function linkPatient(p, clients, leads) {
+    var key = personKey(p);
+    if (key) {
+      var ic = (clients || []).filter(function (c) { return personKey(c) === key; });
+      var il = (leads || []).filter(function (l) { return l && l.stage !== 'removed' && personKey(l) === key; });
+      if (ic.length === 1) return { state: 'linked', clientId: String(ic[0].id), leadId: '', reason: 'client' };
+      if (!ic.length && il.length === 1) return { state: 'linked', clientId: '', leadId: String(il[0].id), reason: 'lead' };
+    }
     var ph = normalizePhone(p && p.phone);
     if (!ph) return { state: 'none', clientId: '', leadId: '', reason: 'no_phone' };
-    var cs = (clients || []).filter(function (c) { return c && normalizePhone(c.phone) === ph; });
-    var ls = (leads || []).filter(function (l) { return l && l.stage !== 'removed' && normalizePhone(l.phone) === ph; });
+    var other = function (r) { return !!key && !!personKey(r) && personKey(r) !== key; };
+    var cs = (clients || []).filter(function (c) { return c && normalizePhone(c.phone) === ph && !other(c); });
+    var ls = (leads || []).filter(function (l) { return l && l.stage !== 'removed' && normalizePhone(l.phone) === ph && !other(l); });
     if (cs.length + ls.length === 0) return { state: 'none', clientId: '', leadId: '', reason: 'no_match' };
     if (cs.length === 1 && ls.length === 0) return { state: 'linked', clientId: String(cs[0].id), leadId: '', reason: 'client' };
     if (cs.length === 0 && ls.length === 1) return { state: 'linked', clientId: '', leadId: String(ls[0].id), reason: 'lead' };
@@ -269,6 +281,7 @@
     normalizePhone: normalizePhone,
     patientRef: patientRef,
     subjectId: subjectId,
+    personKey: personKey,
     linkPatient: linkPatient,
     isCrmStatus: isCrmStatus,
     isTerminalStatus: isTerminalStatus

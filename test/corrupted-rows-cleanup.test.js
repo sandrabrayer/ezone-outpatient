@@ -752,9 +752,9 @@ test('CORRUPTION_LOCATIONS mirrors public/app.js LOCATIONS exactly', () => {
   assert.deepEqual(codeGs, frontend);
 });
 
-test('CLIENTS_HEADERS: 42 append-only columns — paymentAmountOverrides, the who/when stamps, plannedExitDate, preferredHouse, billingMode, then the plan metadata', () => {
-  assert.equal(CLIENTS_HEADERS.length, 42); // complementaryType + privateTherapists appended 2026-11-09, patientTypeOverride 2026-11-18
-  assert.deepEqual(CLIENTS_HEADERS.slice(-9), ['paymentAmountOverrides', 'updatedAt', 'updatedBy', 'plannedExitDate', 'preferredHouse', 'billingMode', 'complementaryType', 'privateTherapists', 'patientTypeOverride']);
+test('CLIENTS_HEADERS: 45 append-only columns — paymentAmountOverrides, the who/when stamps, plannedExitDate, preferredHouse, billingMode, then the plan metadata', () => {
+  assert.equal(CLIENTS_HEADERS.length, 45); // complementaryType + privateTherapists appended 2026-11-09, patientTypeOverride 2026-11-18
+  assert.deepEqual(CLIENTS_HEADERS.slice(-12), ['paymentAmountOverrides', 'updatedAt', 'updatedBy', 'plannedExitDate', 'preferredHouse', 'billingMode', 'complementaryType', 'privateTherapists', 'patientTypeOverride', 'dashboardPatientId', 'dashboardPersonId', 'dashboardLeadId']);
 });
 
 test('scan targets: every configured column exists in its sheet\'s header array', () => {

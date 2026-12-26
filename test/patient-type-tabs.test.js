@@ -98,14 +98,14 @@ test('A: stable English keys, Hebrew labels render-time only', () => {
 
 /* ================================ B. schema ============================== */
 
-test('B: patientTypeOverride is appended LAST on Clients (42) and mirrored last on the tombstone', () => {
+test('B: patientTypeOverride is at 42 on Clients (the Dashboard ids after it) and mirrored on the tombstone', () => {
   const { ctx } = sandbox();
   const H = plain(ctx.CLIENTS_HEADERS), R = plain(ctx.CLIENTS_REMOVED_HEADERS);
-  assert.equal(H.length, 42);
+  assert.equal(H.length, 45);
   assert.equal(H[41], 'patientTypeOverride');
   assert.equal(H.indexOf('privateTherapists'), 40, 'nothing before it moves');
   assert.equal(H.indexOf('phone'), 25, 'phone join key untouched');
-  assert.equal(R[R.length - 1], 'patientTypeOverride');
+  assert.equal(R[R.length - 4], 'patientTypeOverride');
   assert.equal(H.filter((h) => h === 'patientTypeOverride').length, 1);
 });
 

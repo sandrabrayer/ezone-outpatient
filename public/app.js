@@ -1006,7 +1006,11 @@
       // איש קשר (optional): who called for the patient
       contactName: row.contactName || '',
       contactPhone: row.contactPhone ? recoverPhone(row.contactPhone) : '',
-      contactRelation: row.contactRelation || ''
+      contactRelation: row.contactRelation || '',
+      // One client ID (SERVER-OWNED, read-only here): who this is in the Dashboard.
+      dashboardPatientId: row.dashboardPatientId || '',
+      dashboardPersonId: row.dashboardPersonId || '',
+      dashboardLeadId: row.dashboardLeadId || ''
     };
   }
   // Plan-types save fix (2026-11-09, CHANGELOG-plan-types-save-fix.md): until
@@ -1096,7 +1100,10 @@
       complementaryType: complementaryTypeOrBlank(row.complementaryType),
       privateTherapists: privateTherapistsArray(row.privateTherapists),
       // סוג מטופל (2026-11-18): Vered's manual tab choice; '' = automatic (public/patient-type.js).
-      patientTypeOverride: patientTypeOverrideOrBlank(row.patientTypeOverride)
+      patientTypeOverride: patientTypeOverrideOrBlank(row.patientTypeOverride),
+      // One client ID (SERVER-OWNED, read-only here): never sent back on a save.
+      dashboardPatientId: row.dashboardPatientId || '',
+      dashboardPersonId: row.dashboardPersonId || ''
     };
   }
 
@@ -1150,7 +1157,11 @@
       // columns» to the source, which then keeps the sheet's value).
       contactName: l.contactName || '',
       contactPhone: l.contactPhone || '',
-      contactRelation: l.contactRelation || ''
+      contactRelation: l.contactRelation || '',
+      // One client ID: read by the server for a NEW lead only (an existing lead keeps the sheet's).
+      dashboardPatientId: l.dashboardPatientId || '',
+      dashboardPersonId: l.dashboardPersonId || '',
+      dashboardLeadId: l.dashboardLeadId || ''
     };
   }
   function clientForSheet(c) {
@@ -5990,6 +6001,7 @@
       var vm = {
         key: key, name: name, phone: CL.normalizePhone(p.phone) || String(p.phone || '').trim(),
         house: house, entryDate: entryDate,
+        dashboardPatientId: String(p.dashboardPatientId || ''), dashboardPersonId: String(p.dashboardPersonId || ''),
         months: months, bucket: CL.bucketOf(months),
         meetingDate: row.meetingDate || '',
         outcome: CL.isValidOutcome(row.outcome) ? row.outcome : '',
@@ -6107,7 +6119,8 @@
       paymentStatus: '', paymentDate: '', nextBillingDate: '',
       house_of_origin: origin,
       source: 'מסלול המשך',
-      assignedTo: ''
+      assignedTo: '',
+      dashboardPatientId: vm.dashboardPatientId || '', dashboardPersonId: vm.dashboardPersonId || ''
     };
     function doAdd() {
       state.leads.push(lead);

@@ -39,11 +39,11 @@ const base = (over) => Object.assign({
 test('A: the two columns are appended on Clients (40-41, patientTypeOverride after them) and mirrored on the tombstone', () => {
   const { ctx } = sandbox();
   const H = plain(ctx.CLIENTS_HEADERS), R = plain(ctx.CLIENTS_REMOVED_HEADERS);
-  assert.equal(H.length, 42);
-  assert.deepEqual(H.slice(-3), ['complementaryType', 'privateTherapists', 'patientTypeOverride']);
+  assert.equal(H.length, 45);
+  assert.deepEqual(H.slice(-6), ['complementaryType', 'privateTherapists', 'patientTypeOverride', 'dashboardPatientId', 'dashboardPersonId', 'dashboardLeadId']);
   assert.equal(H.indexOf('billingMode'), 38, 'nothing before them moves');
   assert.equal(H.indexOf('phone'), 25, 'phone join key untouched');
-  assert.deepEqual(R.slice(-3), ['complementaryType', 'privateTherapists', 'patientTypeOverride']);
+  assert.deepEqual(R.slice(-6), ['complementaryType', 'privateTherapists', 'patientTypeOverride', 'dashboardPatientId', 'dashboardPersonId', 'dashboardLeadId']);
   assert.deepEqual(plain(ctx.COMPLEMENTARY_TYPES), ['yoga', 'acupuncture', 'reflexology', 'art', 'somatic']);
   // Leads carry neither column.
   const L = plain(ctx.LEADS_HEADERS);
