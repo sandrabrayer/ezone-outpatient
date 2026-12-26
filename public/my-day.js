@@ -25,7 +25,7 @@
 }(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
 
-  var NO_MONEY_USERS = ['דנה', 'גלית', 'אוסנת'];   // mirrors lib/money-scope.js OPS_USERS (CHANGELOG-add-user-galit.md)
+  var NO_MONEY_USERS = ['גלית', 'אוסנת'];   // mirrors lib/money-scope.js OPS_USERS (CHANGELOG-add-user-galit.md)
   var PRIORITY = { binding: 0, exception: 1, late: 2, today: 3, wait: 4, undated: 5 };
   var TASK_KIND_HE = { call: 'שיחה', meeting: 'פגישה', intro: 'שיחת היכרות', plan: 'תוכנית טיפול', activation: 'הפעלת טיפול', continuity: 'המשך טיפול', collection: 'גבייה', review: 'בירור', other: 'משימה' };
   /* A dated task shows up this many days before its date (Sandra 13/12/2026: «מספר ימים לפני שמגיע

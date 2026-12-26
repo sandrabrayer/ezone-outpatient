@@ -21,7 +21,7 @@ const SECRET = 'test-session-secret-names-without-pin-0123456789';
 process.env.PORT = String(TEST_PORT);
 process.env.APP_PIN = '424242';
 process.env.USER_PIN_OREN = '515151';
-delete process.env.USER_PIN_DANA;            // removed in Railway
+delete process.env.USER_PIN_GALIT;           // removed in Railway
 process.env.USER_PIN_ORTAL = '737373';
 process.env.USER_PIN_SHLOMIT = 'sodi12';     // a word is not a PIN: 4-6 digits only
 process.env.SESSION_SECRET = SECRET;
@@ -64,14 +64,14 @@ test('the sign-in screen offers only the names that are switched on', async () =
   await ready();
   const r = await request('GET', '/api/users');
   assert.equal(r.status, 200);
-  assert.deepEqual(r.json.users, ['ורד', 'אורן', 'אורטל'], 'דנה (variable removed) and שלומית (malformed value) are not offered');
+  assert.deepEqual(r.json.users, ['ורד', 'אורן', 'אורטל'], 'גלית (variable removed) and שלומית (malformed value) are not offered');
   // the roster itself is unchanged — only what is OFFERED follows the configuration
-  assert.deepEqual(users.SESSION_USERS, ['ורד', 'אורן', 'דנה', 'אורטל', 'שלומית', 'גלית', 'אוסנת', 'סנדרה']);
+  assert.deepEqual(users.SESSION_USERS, ['ורד', 'אורן', 'אורטל', 'שלומית', 'גלית', 'אוסנת', 'סנדרה']);
 });
 
 test('a switched-off name holds no session: a still-valid old cookie is refused everywhere, before any upstream call', async () => {
   await ready();
-  for (const name of ['דנה', 'שלומית']) {
+  for (const name of ['גלית', 'שלומית']) {
     upstreamCalls = 0;
     for (const [m, p, b] of [['GET', '/api/me'], ['GET', '/api/sheets?action=getData'], ['GET', '/api/sheets?action=getPaymentVerifications'],
       ['GET', '/api/sheets?action=getTasks'], ['POST', '/api/sheets', { action: 'saveAll', leads: [], clients: [] }], ['POST', '/api/sheets', { action: 'verifyPayment' }],
@@ -120,13 +120,13 @@ test('client: the «אחראי» pickers offer only switched-on names, keep a na
   assert.ok(fn, 'assigneeOffered exists');
   const state = { activeUsers: null };
   const assigneeOffered = new Function('state', 'return function (name, keep) {' + fn[1] + '};')(state);
-  assert.equal(assigneeOffered('דנה', ''), true, 'unknown list (old server / failed read): nothing is hidden');
+  assert.equal(assigneeOffered('גלית', ''), true, 'unknown list (old server / failed read): nothing is hidden');
   state.activeUsers = ['ורד', 'אורן', 'אורטל'];
   assert.equal(assigneeOffered('אורן', ''), true);
-  assert.equal(assigneeOffered('דנה', ''), false, 'a switched-off name is not offered for NEW work');
-  assert.equal(assigneeOffered('דנה', 'דנה'), true, 'a task / lead already assigned to her keeps showing her');
+  assert.equal(assigneeOffered('גלית', ''), false, 'a switched-off name is not offered for NEW work');
+  assert.equal(assigneeOffered('גלית', 'גלית'), true, 'a task / lead already assigned to her keeps showing her');
   // wired into every picker
-  assert.match(APP, /return \['ורד', 'אורן', 'דנה', 'גלית', 'אוסנת', 'סנדרה'\]\.filter\(function \(n\) \{ return assigneeOffered\(n, selected\); \}\)/);
+  assert.match(APP, /return names\.filter\(function \(n\) \{ return assigneeOffered\(n, selected\); \}\)/);
   assert.match(APP, /pruneAssigneeOptions\(f\.assignedTo, \(lead\.assignedTo \|\| ''\)\.trim\(\)\);/);
   assert.match(APP, /pruneAssigneeOptions\(f\.assignedTo, ''\);/);
   assert.match(APP, /apiUsers\(\)\.then\(function \(u\) \{ state\.activeUsers = u; \}\)\.catch\(function \(\) \{\}\);/);

@@ -173,7 +173,7 @@ test('admitted operational view keeps contact history but cannot expose money th
   const secretTitle = 'Synthetic restricted amount 97531';
   assert.equal(f.sb.post({ action: 'createTask', user: 'ורד', moneyScope: 'full', submissionId: 'workflow-money-task',
     task: { clientId: sampleClient.id, kind: 'collection', title: secretTitle } }).ok, true);
-  const { page, errors } = await f.open('דנה', 390);
+  const { page, errors } = await f.open('גלית', 390);
   await page.click('.tab[data-view="clients"]');
   const card = clientCard(page); await card.waitFor();
   assert.doesNotMatch(await page.locator('#app').innerText(), /97531|1,200 ₪/);

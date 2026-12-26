@@ -28,14 +28,14 @@ const SHEETS = 'https://script.example.com/macros/s/AKfycbDUMMY/exec';
 process.env.PORT = String(TEST_PORT);
 process.env.APP_PIN = DUMMY_PIN;
 process.env.USER_PIN_OREN = '515151';
-process.env.USER_PIN_DANA = '626262';
+process.env.USER_PIN_GALIT = '626262';
 process.env.USER_PIN_ORTAL = '737373';
 process.env.USER_PIN_SHLOMIT = '848484';
 process.env.SHEETS_URL = SHEETS;
 process.env.SESSION_SECRET = 'test-session-secret-0123456789abcdef0123456789';
 delete process.env.DASHBOARD_SHEETS_URL;
 delete process.env.OCCUPANCY_SECRET;
-const PIN_OF = { 'ורד': DUMMY_PIN, 'אורן': '515151', 'דנה': '626262', 'אורטל': '737373', 'שלומית': '848484' };
+const PIN_OF = { 'ורד': DUMMY_PIN, 'אורן': '515151', 'גלית': '626262', 'אורטל': '737373', 'שלומית': '848484' };
 
 const users = require('../lib/users');
 const MS = require('../lib/money-scope');
@@ -122,8 +122,8 @@ test('lib: a controller is its own scope — never full, never money-allowed; th
     assert.equal(MS.moneyAllowed(n), false);
     assert.equal(MS.isController(n), true);
   }
-  for (const n of ['ורד', 'אורן', 'דנה', '', null, 'ירדן', 'מישהו']) assert.equal(MS.isController(n), false, JSON.stringify(n));
-  assert.deepEqual([MS.scopeOf('ורד'), MS.scopeOf('אורן'), MS.scopeOf('דנה')], ['full', 'full', 'ops'], 'existing scopes unchanged');
+  for (const n of ['ורד', 'אורן', 'גלית', '', null, 'ירדן', 'מישהו']) assert.equal(MS.isController(n), false, JSON.stringify(n));
+  assert.deepEqual([MS.scopeOf('ורד'), MS.scopeOf('אורן'), MS.scopeOf('גלית')], ['full', 'full', 'ops'], 'existing scopes unchanged');
   assert.deepEqual(plain(MS.CONTROLLER_GET_ACTIONS), ['getPaymentVerifications']);
   assert.deepEqual(plain(MS.CONTROLLER_POST_ACTIONS), ['verifyPayment', 'flagPayment']);
   assert.deepEqual(plain(MS.CONTROLLER_API_PATHS), ['/me', '/users', '/verify-pin', '/logout', '/version']);
@@ -214,9 +214,9 @@ test('routes: EVERYTHING else is 403 for a controller before any upstream call �
   assert.equal((await request('GET', '/payment-verification.js', null, H(o))).status, 200);
 });
 
-test('routes: nobody but a controller may verify or flag — ורד, אורן and דנה are 403 before any upstream call; the read is open to a full session, closed to ops', async () => {
+test('routes: nobody but a controller may verify or flag — ורד, אורן and גלית are 403 before any upstream call; the read is open to a full session, closed to ops', async () => {
   upstream = () => ({ status: 200, body: { ok: true, items: [] } });
-  for (const name of ['ורד', 'אורן', 'דנה']) {
+  for (const name of ['ורד', 'אורן', 'גלית']) {
     const ck = await login(name);
     calls.length = 0;
     for (const action of ['verifyPayment', 'flagPayment']) {
@@ -230,7 +230,7 @@ test('routes: nobody but a controller may verify or flag — ורד, אורן an
   assert.equal((await request('GET', '/api/sheets?action=getPaymentVerifications', null, H(await login('אורן')))).status, 200, 'the owner sees what waits (read-only)');
   assert.equal((await request('GET', '/api/sheets?action=getPaymentVerifications', null, H(await login('ורד')))).status, 200);
   assert.equal(calls.length, 2);
-  const d = await request('GET', '/api/sheets?action=getPaymentVerifications', null, H(await login('דנה')));
+  const d = await request('GET', '/api/sheets?action=getPaymentVerifications', null, H(await login('גלית')));
   assert.equal(d.status, 403);
   assert.equal(d.json.error, 'forbidden_money_action');
   assert.equal(calls.length, 2, 'the operational read never left the server');
@@ -326,7 +326,7 @@ test('source verify: controllers only, the amount she saw is re-checked, one app
   const before = JSON.stringify(sb.rows('Payments'));
   const id = 'pay::C1::base::2026-12';
   // fail closed: who
-  for (const who of ['אורן', 'ורד', 'דנה', '', 'ירדן', 'ortal']) assert.equal(act(sb, 'verifyPayment', who, { paymentId: id, amountPaid: 1200, submissionId: 'v0' }).error, 'forbidden_user', who);
+  for (const who of ['אורן', 'ורד', 'גלית', '', 'ירדן', 'ortal']) assert.equal(act(sb, 'verifyPayment', who, { paymentId: id, amountPaid: 1200, submissionId: 'v0' }).error, 'forbidden_user', who);
   // a full-scope flag on the payload does not make a controller out of anyone
   assert.equal(sb.post({ action: 'verifyPayment', user: 'אורן', moneyScope: 'controller', paymentId: id, amountPaid: 1200, submissionId: 'v0' }).error, 'forbidden_user');
   // fail closed: what
@@ -386,8 +386,8 @@ test('source flag: a reason is required; ONE collection task opens for the owner
   assert.equal(act(sb, 'flagPayment', 'אורטל', { paymentId: id, amountPaid: 1200, reason: 'שוב', submissionId: 'f3' }).replayed, true);
   assert.equal(sb.rows('Tasks').length, 1); assert.equal(sb.rows('Activity').length, 2);
   // the task is a MONEY task: an operational session never sees it or its trail
-  assert.deepEqual(sb.post({ action: 'getTasks', user: 'דנה', moneyScope: 'ops' }).tasks, []);
-  assert.deepEqual(sb.post({ action: 'getActivity', user: 'דנה', moneyScope: 'ops' }).events, []);
+  assert.deepEqual(sb.post({ action: 'getTasks', user: 'גלית', moneyScope: 'ops' }).tasks, []);
+  assert.deepEqual(sb.post({ action: 'getActivity', user: 'גלית', moneyScope: 'ops' }).events, []);
   assert.equal(sb.post({ action: 'getTasks', user: 'אורן', moneyScope: 'full' }).tasks.length, 1, 'the owner sees it');
   // the money turned up: verifying a flagged payment is allowed and closes the open task
   const v = act(sb, 'verifyPayment', 'אורטל', { paymentId: id, amountPaid: 1200, submissionId: 'v9' });
@@ -500,7 +500,7 @@ test('module: period text, waiting days, reason validation and Hebrew error text
 });
 
 test('«היום»: every derived collection row is owned by the role holder; other rows are untouched; no owner name = the old behaviour', () => {
-  const base = { today: '2026-12-10', user: 'אורן', leads: [{ id: 'L1', name: 'ליד', stage: 'new', assignedTo: 'דנה' }],
+  const base = { today: '2026-12-10', user: 'אורן', leads: [{ id: 'L1', name: 'ליד', stage: 'new', assignedTo: 'גלית' }],
     clients: [{ id: 'C1', name: 'חייב', status: 'פעיל', assignedTo: 'ורד' }, { id: 'C2', name: 'מתחדש', status: 'פעיל', assignedTo: '' }],
     stopFlags: [], extraRequests: [], continuation: [], tasks: [], activity: [],
     renewalInfo: (c) => (c.id === 'C1' ? { status: 'overdue', daysLeft: -12, renewalDate: '2026-11-28' } : { status: 'due_soon', daysLeft: 3, renewalDate: '2026-12-13' }),
@@ -509,14 +509,14 @@ test('«היום»: every derived collection row is owned by the role holder; ot
   const m = MyDay.build(Object.assign({ collectionsOwner: 'אורן' }, base));
   const renew = m.rowsBy.renewals;
   assert.deepEqual(renew.map((r) => [r.kind, r.owner]).sort(), [['one_time_unpaid', 'אורן'], ['renewal_due', 'אורן'], ['renewal_overdue', 'אורן']]);
-  assert.equal(m.rowsBy.leads[0].owner, 'דנה', 'a lead keeps its own assignee');
+  assert.equal(m.rowsBy.leads[0].owner, 'גלית', 'a lead keeps its own assignee');
   assert.equal(m.rowsBy.tasks.find((r) => r.kind === 'one_time_today').owner, '', 'a non-money row has no collections owner');
   // 2026-12-03: two holders — the host passes «אורן / ורד» and every derived collection row carries it
   const both = MyDay.build(Object.assign({ collectionsOwner: 'אורן / ורד' }, base, { user: 'ורד' }));
   assert.deepEqual(both.rowsBy.renewals.map((r) => r.owner), both.rowsBy.renewals.map(() => 'אורן / ורד'));
-  assert.equal(both.rowsBy.leads[0].owner, 'דנה');
+  assert.equal(both.rowsBy.leads[0].owner, 'גלית');
   // an operational session still gets no money rows at all
-  assert.deepEqual(MyDay.build(Object.assign({ collectionsOwner: 'אורן' }, base, { user: 'דנה' })).rowsBy.renewals, []);
+  assert.deepEqual(MyDay.build(Object.assign({ collectionsOwner: 'אורן' }, base, { user: 'גלית' })).rowsBy.renewals, []);
   // an old server that sends no owner: exactly what the screen showed before
   const old = MyDay.build(base);
   assert.deepEqual(old.rowsBy.renewals.filter((r) => r.kind !== 'one_time_unpaid').map((r) => r.owner).sort(), ['', 'ורד']);
@@ -569,7 +569,7 @@ test('client: a collection task defaults to the role holder; the picker never of
   // 2026-12-03: a holder of the role (אורן or ורד) keeps her own collection task; anyone else's goes to the first holder
   assert.match(APP, /var want = kindSel\.value === 'collection' && state\.collectionsOwner\s*\? \(state\.collectionsOwners\.indexOf\(state\.user\) >= 0 \? state\.user : state\.collectionsOwner\)\s*: state\.user;/);
   assert.match(APP, /collectionsOwner: state\.collectionsOwners\.length \? state\.collectionsOwners\.join\(' \/ '\) : state\.collectionsOwner\s*\}\);/, '«היום» is built with the owners the server sent');
-  const picker = APP.match(/function crmAssigneeOptions\(selected\) \{\s*return \[([^\]]*)\]/)[1];
+  const picker = APP.match(/function crmAssigneeOptions\(selected\) \{\s*\/\/[^\n]*\n\s*var names = \[([^\]]*)\]/)[1];
   assert.deepEqual(picker.split(',').map((x) => x.trim().replace(/'/g, '')), users.ASSIGNEE_USERS);
   users.CONTROLLER_USERS.forEach((n) => {
     assert.ok(!picker.includes(n));

@@ -43,7 +43,7 @@ function fixture() {
       { id: 'S2', clientId: 'C1', name: 'חוב', status: 'approved' }
     ],
     extraRequests: [
-      { id: 'X1', phone: '0501234567', patientName: 'נוסף', status: 'pending', used: 4, quota: 4, monthKey: '2026-10', requestedBy: 'דנה' },
+      { id: 'X1', phone: '0501234567', patientName: 'נוסף', status: 'pending', used: 4, quota: 4, monthKey: '2026-10', requestedBy: 'גלית' },
       { id: 'X2', phone: '0507654321', patientName: 'אושר', status: 'approved' }
     ],
     continuation: [
@@ -118,8 +118,8 @@ test('6. cards count the same rows as the lists; renewals card only with money',
   assert.equal(out.total, out.rowsBy.leads.length + out.rowsBy.plans.length + out.rowsBy.renewals.length + out.rowsBy.approvals.length + out.rowsBy.continuity.length);
 });
 
-test('7. דנה: no money — no renewal rows, no renewals card/domain, continuity card instead', () => {
-  const f = fixture(); f.user = 'דנה';
+test('7. גלית: no money — no renewal rows, no renewals card/domain, continuity card instead', () => {
+  const f = fixture(); f.user = 'גלית';
   const out = MyDay.build(f);
   assert.equal(out.money, false);
   assert.equal(out.rowsBy.renewals.length, 0);
@@ -128,7 +128,7 @@ test('7. דנה: no money — no renewal rows, no renewals card/domain, continui
   assert.ok(!out.domains.some((d) => d.id === 'renewals'));
   assert.ok(!out.urgent.some((r) => r.money), 'no money row leaks into the urgent band');
   assert.equal(MyDay.canSeeMoney('ורד'), true);
-  assert.equal(MyDay.canSeeMoney(' דנה '), false);
+  assert.equal(MyDay.canSeeMoney(' גלית '), false);
 });
 
 test('8. a source that did not load gives null (never 0) and «המידע אינו זמין»', () => {
@@ -206,7 +206,7 @@ function tasked() {
   const f = fixture();
   f.activity = [{ eventId: 'contact:x', kind: 'contact_logged', leadId: 'L2', occurredAt: '2026-10-28T10:00:00' }];
   f.tasks = [
-    { id: 't-late', kind: 'call', leadId: 'L1', title: 'לחזור לפנייה', dueDate: '2026-10-27', dueTime: '', status: 'open', assignee: 'דנה' },
+    { id: 't-late', kind: 'call', leadId: 'L1', title: 'לחזור לפנייה', dueDate: '2026-10-27', dueTime: '', status: 'open', assignee: 'גלית' },
     { id: 't-today', kind: 'call', clientId: 'C5', title: 'שיחת מעקב', dueDate: TODAY, dueTime: '10:00', status: 'deferred', assignee: 'ורד', deferredFrom: '2026-10-27' },
     { id: 't-later', kind: 'meeting', clientId: 'C5', title: 'פגישה', dueDate: '2026-10-31', status: 'open', assignee: 'ורד' }, // within TASK_LOOKAHEAD_DAYS (2026-12-13)
     { id: 't-money', kind: 'collection', clientId: 'C1', title: 'גבייה', dueDate: TODAY, status: 'open', assignee: 'ורד' },
@@ -266,8 +266,8 @@ test('15. sections follow the priority order, each row appears once, cards count
   assert.equal(out.sections.find((x) => x.id === 'later').rows.some((r) => r.id === 'task:t-later'), true);
 });
 
-test('16. דנה: money tasks never reach her rows/sections even if a payload carried one', () => {
-  const f = tasked(); f.user = 'דנה';
+test('16. גלית: money tasks never reach her rows/sections even if a payload carried one', () => {
+  const f = tasked(); f.user = 'גלית';
   const out = MyDay.build(f);
   assert.equal(out.rowsBy.tasks.some((r) => r.money), false);
   assert.equal(out.sections.some((x) => x.id === 'money'), false);
@@ -280,7 +280,7 @@ test('17. «תשלומים באיחור» holds ONLY overdue payment/collection 
     { id: 't-coll-late', kind: 'collection', clientId: 'C5', title: 'גבייה — חוב', dueDate: '2026-10-20', status: 'open', assignee: 'ורד' },
     { id: 't-coll-today', kind: 'collection', clientId: 'C2', title: 'גבייה היום', dueDate: TODAY, status: 'open', assignee: 'ורד' },
     { id: 't-cont-late', kind: 'continuity', clientId: 'cont:phone:0501234567', title: 'הצעת המשך טיפול — לפני חודש 1 בבית', dueDate: '2026-10-25', status: 'open', assignee: 'ורד' },
-    { id: 't-call-late', kind: 'call', leadId: 'L1', title: 'לחזור לפנייה', dueDate: '2026-10-27', status: 'open', assignee: 'דנה' }
+    { id: 't-call-late', kind: 'call', leadId: 'L1', title: 'לחזור לפנייה', dueDate: '2026-10-27', status: 'open', assignee: 'גלית' }
   ];
   f.continuationNames = { 'cont:phone:0501234567': 'נועה לוי' };
   f.offers = [{ id: 'o1', status: 'sent', attachedType: 'lead', attachedId: 'L5', followUpDate: '2026-10-26', sentAt: '2026-10-20' }];
@@ -295,8 +295,8 @@ test('17. «תשלומים באיחור» holds ONLY overdue payment/collection 
   assert.equal(out.overduePayments, 2);
   const card = out.cards.find((c) => c.id === 'renewals');
   assert.match(card.hint, /^2 תשלומים באיחור/, 'KPI strip counts the same rows as the first section');
-  // דנה (no money): the payments section never exists; her late rows still open the dated section first
-  f.user = 'דנה';
+  // גלית (no money): the payments section never exists; her late rows still open the dated section first
+  f.user = 'גלית';
   const ops = MyDay.build(f);
   assert.equal(ops.sections.some((x) => x.id === 'overdue_payments'), false);
   assert.equal(ops.sections[0].id, 'dated');

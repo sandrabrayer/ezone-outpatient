@@ -6,7 +6,7 @@
 // Activity event, one follow-up, the card shows «מה הלאה» + «שיחות אחרונות»; the call task closes
 // only through the contact record; a double submit creates nothing twice. The PATIENT card
 // carries the same block: «➕ משימה חדשה» (date + time), «שינוי מועד», «סיום». «ביטול תיעוד» is
-// ורד's alone (button, Node 403, source). דנה sees the block but no collection kind. No browser
+// ורד's alone (button, Node 403, source). גלית sees the block but no collection kind. No browser
 // dialog is ever opened. No production URL/credential/data.
 process.env.OUTPATIENT_PROXY_SECRET = 'fixture-proxy-key-with-at-least-32-characters';
 const test = require('node:test');
@@ -42,9 +42,9 @@ async function fixture(t) {
   const sb = sandbox([LEAD], [CLIENT]);
   const captured = [], errors = [];
   const oldFetch = global.fetch;
-  const keys = ['APP_PIN', 'USER_PIN_OREN', 'USER_PIN_DANA', 'SESSION_SECRET', 'SHEETS_URL', 'DASHBOARD_SHEETS_URL', 'OCCUPANCY_SECRET'];
+  const keys = ['APP_PIN', 'USER_PIN_OREN', 'USER_PIN_GALIT', 'SESSION_SECRET', 'SHEETS_URL', 'DASHBOARD_SHEETS_URL', 'OCCUPANCY_SECRET'];
   const oldEnv = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
-  process.env.APP_PIN = '424242'; process.env.USER_PIN_OREN = '515151'; process.env.USER_PIN_DANA = '626262';
+  process.env.APP_PIN = '424242'; process.env.USER_PIN_OREN = '515151'; process.env.USER_PIN_GALIT = '626262';
   process.env.SESSION_SECRET = 'fixture-session-secret-not-a-real-credential';
   process.env.SHEETS_URL = 'https://sheets.invalid/fixture';
   delete process.env.DASHBOARD_SHEETS_URL; delete process.env.OCCUPANCY_SECRET;
@@ -84,7 +84,7 @@ async function fixture(t) {
     await page.goto(origin, { waitUntil: 'networkidle' });
     await page.waitForSelector('#pinScreen:not([hidden])');
     await page.locator('#pinNames .user-btn').getByText(user, { exact: true }).click();
-    await page.fill('#pinInput', { 'אורן': '515151', 'דנה': '626262' }[user] || '424242');
+    await page.fill('#pinInput', { 'אורן': '515151', 'גלית': '626262' }[user] || '424242');
     await page.click('#pinSubmit');
     await page.waitForSelector('#app:not([hidden])');
     await page.click('.tab[data-view="leads"]');
@@ -254,10 +254,10 @@ test('browser: the PATIENT card carries the same block — «משימה חדשה
   await page.click('#taskSubmit'); await made2;
   await clientCard(page, CLIENT.name).locator('.crm-task [data-crm="more"]').click();
   await page.waitForSelector('#taskMoreModal:not([hidden])');
-  await page.selectOption('#taskReassignAssignee', 'דנה');
+  await page.selectOption('#taskReassignAssignee', 'גלית');
   const re = posted(page, 'reassignTask');
   await page.click('#taskReassignSubmit');
-  assert.equal((await (await re).json()).task.assignee, 'דנה');
+  assert.equal((await (await re).json()).task.assignee, 'גלית');
   await page.waitForSelector('#taskMoreModal[hidden]', { state: 'attached' });
   await clientCard(page, CLIENT.name).locator('.crm-task [data-crm="more"]').click();
   await page.waitForSelector('#taskMoreModal:not([hidden])');
@@ -271,7 +271,7 @@ test('browser: the PATIENT card carries the same block — «משימה חדשה
   assert.deepEqual(f.errors, []);
 });
 
-test('browser: «ביטול תיעוד» — ורד voids a record entered by mistake (its open follow-up goes with it); דנה has no button and the proxy answers 403', skipOpt, async (t) => {
+test('browser: «ביטול תיעוד» — ורד voids a record entered by mistake (its open follow-up goes with it); גלית has no button and the proxy answers 403', skipOpt, async (t) => {
   const f = await fixture(t); if (!f) return;
   const page = await f.login('ורד');
   await page.click('.tab[data-view="clients"]');
@@ -314,7 +314,7 @@ test('browser: «ביטול תיעוד» — ורד voids a record entered by mi
   await block.locator('.crm-history summary').click();
   assert.match(await block.locator('.crm-history').innerText(), /בוטל/);
   assert.equal(f.sb.rows('Activity').filter((e) => e.kind === 'contact_logged').length, 1, 'the record row is still there');
-  // a second record, for דנה to look at
+  // a second record, for גלית to look at
   await clientCard(page, CLIENT.name).locator('[data-crm="contact"]').first().click();
   await page.waitForSelector('#contactModal:not([hidden])');
   await page.check('#contactForm [name="direction"][value="note"]');
@@ -324,8 +324,8 @@ test('browser: «ביטול תיעוד» — ורד voids a record entered by mi
   const rec2 = await (await s2).json();
   assert.equal(rec2.ok, true);
   assert.deepEqual(f.errors, []);
-  // דנה: no «ביטול תיעוד» button, and a hand-made request is refused by the proxy before the source
-  const dana = await f.login('דנה');
+  // גלית: no «ביטול תיעוד» button, and a hand-made request is refused by the proxy before the source
+  const dana = await f.login('גלית');
   await dana.click('.tab[data-view="clients"]');
   const dc = clientCard(dana, CLIENT.name);
   await dc.locator('.crm-recent li').waitFor();
@@ -340,9 +340,9 @@ test('browser: «ביטול תיעוד» — ורד voids a record entered by mi
   assert.equal(f.sb.rows('Activity').filter((e) => e.kind === 'contact_voided').length, 1);
 });
 
-test('browser: דנה sees the activity block and can add a task; the task form offers no collection kind', skipOpt, async (t) => {
+test('browser: גלית sees the activity block and can add a task; the task form offers no collection kind', skipOpt, async (t) => {
   const f = await fixture(t); if (!f) return;
-  const page = await f.login('דנה');
+  const page = await f.login('גלית');
   const c = card(page, LEAD.name);
   await c.locator('.crm-block').waitFor();
   await c.locator('[data-crm="task"]').click();
@@ -357,8 +357,8 @@ test('browser: דנה sees the activity block and can add a task; the task form 
   await page.click('#taskSubmit');
   const data = await (await resp).json();
   assert.equal(data.ok, true, JSON.stringify(data));
-  assert.equal(f.sb.rows('Tasks')[0].createdBy, 'דנה');
-  assert.equal(f.sb.rows('Tasks')[0].assignee, 'דנה');
+  assert.equal(f.sb.rows('Tasks')[0].createdBy, 'גלית');
+  assert.equal(f.sb.rows('Tasks')[0].assignee, 'גלית');
   const sent = f.captured.find((x) => x.payload.action === 'createTask').payload;
   assert.equal(sent.moneyScope, 'ops');
   await card(page, LEAD.name).locator('.crm-task').waitFor();

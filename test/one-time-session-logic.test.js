@@ -70,7 +70,7 @@ test('chargeDraft (browser retry) equals the source draft field for field', () =
   assert.deepEqual(JSON.parse(JSON.stringify(sb.ctx.ONE_TIME_CHARGE_TREATMENT_TYPES)), OTS.CHARGE_TREATMENT_TYPES);
 });
 
-test('«היום שלי»: today / unmarked / therapist-cancelled / unpaid soon / charge missing; money rows hidden for דנה', () => {
+test('«היום שלי»: today / unmarked / therapist-cancelled / unpaid soon / charge missing; money rows hidden for גלית', () => {
   const today = '2026-11-11';
   const sessions = [
     S({ id: 't', chargeState: 'paid' }),
@@ -91,7 +91,7 @@ test('«היום שלי»: today / unmarked / therapist-cancelled / unpaid soon 
   assert.ok(dated.includes('ots:today:t') && dated.includes('ots:unmarked:late'));
   const todayRow = m.rowsBy.tasks.find((r) => r.id === 'ots:today:t');
   assert.equal(todayRow.priority, 'binding'); assert.equal(todayRow.open, 'client'); assert.equal(todayRow.name, 'פלונית');
-  const dana = MyDay.build(Object.assign({}, base, { user: 'דנה', oneTimeRows: rows }));
+  const dana = MyDay.build(Object.assign({}, base, { user: 'גלית', oneTimeRows: rows }));
   const danaIds = [].concat(...Object.values(dana.rowsBy)).map((r) => r.id).sort();
   assert.deepEqual(danaIds, ['ots:tcancel:tc', 'ots:today:t', 'ots:unmarked:late'], 'no money rows for an ops user');
   // two sessions of one patient on one day are two rows (never collapsed)

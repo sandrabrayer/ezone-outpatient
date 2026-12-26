@@ -5,6 +5,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### דנה's sign-in is closed (2026-12-26)
+- She no longer works at E-ZONE. Her name is refused with any PIN, an old session of hers ends, and she is not offered for new work. Records that name her keep her name. SW v64. See CHANGELOG-retire-user-dana.md.
+
 ### Tests — the partial payment browser test runs on Israel's clock (2026-12-25)
 - Between 00:00 and 02:00 in Israel the test's browser and its Apps Script stand-in (both UTC), and two more tests, were still on yesterday, so checks failed and Railway skipped the release of #226. They now use Asia/Jerusalem, as the live script does. Tests only; the app was right.
 

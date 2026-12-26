@@ -24,7 +24,6 @@ const GALIT_PIN = '959595';
 process.env.PORT = String(PORT);
 process.env.APP_PIN = APP_PIN;
 process.env.USER_PIN_OREN = '515151';
-process.env.USER_PIN_DANA = '626262';
 process.env.USER_PIN_ORTAL = '737373';
 process.env.USER_PIN_SHLOMIT = '848484';
 process.env.USER_PIN_GALIT = GALIT_PIN;
@@ -127,16 +126,16 @@ test('B: only her own PIN signs in as גלית; ops scope on /api/me; money refu
 
 /* C. fail-closed without her variable */
 test('C: without USER_PIN_GALIT she is not offered and her name is refused', () => {
-  const r = users.resolveUserPins({ APP_PIN, USER_PIN_OREN: '515151', USER_PIN_DANA: '626262', USER_PIN_ORTAL: '737373', USER_PIN_SHLOMIT: '848484' });
+  const r = users.resolveUserPins({ APP_PIN, USER_PIN_OREN: '515151', USER_PIN_ORTAL: '737373', USER_PIN_SHLOMIT: '848484' });
   assert.ok(!('גלית' in r.pins));
   assert.ok(r.problems.includes('USER_PIN_GALIT: not set'));
 });
 
 /* D. Code.gs */
-test('D: Code.gs CARE_ASSIGNEES_OK accepts גלית and mirrors ASSIGNEE_USERS exactly', () => {
+test('D: Code.gs CARE_ASSIGNEES_OK accepts גלית and mirrors ASSIGNEE_USERS (plus דנה, whose old records must still save)', () => {
   const sb = sandbox([], []);
   for (const n of users.ASSIGNEE_USERS) assert.equal(sb.ctx.CARE_ASSIGNEES_OK(n), true, n);
-  for (const n of users.CONTROLLER_USERS.concat(users.RETIRED_SESSION_USERS, ['', 'מישהו'])) assert.equal(sb.ctx.CARE_ASSIGNEES_OK(n), false, n);
+  for (const n of users.CONTROLLER_USERS.concat(users.RETIRED_SESSION_USERS.filter((x) => x !== 'דנה'), ['', 'מישהו'])) assert.equal(sb.ctx.CARE_ASSIGNEES_OK(n), false, n);
 });
 
 /* E. client lists */
@@ -145,9 +144,9 @@ test('E: the client lists offer גלית as an assignee and hide money from her'
   const sel = html.match(/<select name="assignedTo" required>([\s\S]*?)<\/select>/)[1];
   assert.deepEqual([...sel.matchAll(/<option>([^<]+)<\/option>/g)].map((m) => m[1]), users.ASSIGNEE_USERS);
   const app = read('public/app.js');
-  const picker = app.match(/function crmAssigneeOptions\(selected\) \{\s*return \[([^\]]*)\]/)[1];
+  const picker = app.match(/function crmAssigneeOptions\(selected\) \{\s*\/\/[^\n]*\n\s*var names = \[([^\]]*)\]/)[1];
   assert.deepEqual(picker.split(',').map((x) => x.trim().replace(/'/g, '')), users.ASSIGNEE_USERS);
-  assert.match(read('public/package-pricing.js'), /var ASSIGNEES = \['ורד', 'אורן', 'דנה', 'גלית', 'אוסנת', 'סנדרה'\];/);
+  assert.match(read('public/package-pricing.js'), /var ASSIGNEES = \['ורד', 'אורן', 'גלית', 'אוסנת', 'סנדרה'\];/);
   const noMoney = read('public/my-day.js').match(/var NO_MONEY_USERS = \[([^\]]*)\]/)[1];
   assert.deepEqual(noMoney.split(',').map((x) => x.trim().replace(/'/g, '')), [...MS.OPS_USERS]);
 });

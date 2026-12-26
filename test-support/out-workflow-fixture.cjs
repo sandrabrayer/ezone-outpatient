@@ -32,7 +32,7 @@ async function fixture(t, { leads = [], clients = [], browser = true } = {}) {
   assert.equal(rawPost({ action: 'adminSeedPackageCatalog', ...body, proxySecret: PROXY,
     adminAssertion: catalogAdmin.signAssertion('adminSeedPackageCatalog', body, ASSERTION) }).ok, true);
   sb.seed('TherapistRates', sb.ctx.THERAPIST_RATES_HEADERS, [{ name: THERAPIST, flatRate: 300 }]);
-  const env = { APP_PIN: '424242', USER_PIN_OREN: '515151', USER_PIN_DANA: '626262',
+  const env = { APP_PIN: '424242', USER_PIN_OREN: '515151', USER_PIN_GALIT: '626262',
     SESSION_SECRET: 'workflow-session-synthetic-not-a-real-credential',
     OUTPATIENT_PROXY_SECRET: PROXY, CATALOG_ADMIN_ASSERTION_SECRET: ASSERTION,
     SHEETS_URL: 'https://sheets.invalid/workflow', DASHBOARD_SHEETS_URL: 'https://dashboard.invalid/workflow',
@@ -90,7 +90,7 @@ async function fixture(t, { leads = [], clients = [], browser = true } = {}) {
     page.on('dialog', d => d.accept(d.type() === 'prompt' ? 'בדיקה סינתטית' : undefined));
     await page.goto(origin, { waitUntil: 'networkidle' });
     await page.locator('#pinNames .user-btn').getByText(who, { exact: true }).click();
-    await page.fill('#pinInput', { 'ורד': '424242', 'אורן': '515151', 'דנה': '626262' }[who]);
+    await page.fill('#pinInput', { 'ורד': '424242', 'אורן': '515151', 'גלית': '626262' }[who]);
     await page.click('#pinSubmit');
     await page.waitForSelector('#app:not([hidden])');
     return { page, context, errors };
@@ -103,7 +103,7 @@ async function fixture(t, { leads = [], clients = [], browser = true } = {}) {
     return { status: response.status, body: await response.json(), cookie: (response.headers.get('set-cookie') || '').split(';')[0] };
   }
   async function login(who) {
-    const response = await request('POST', '/api/verify-pin', { user: who, pin: { 'ורד': '424242', 'אורן': '515151', 'דנה': '626262' }[who] });
+    const response = await request('POST', '/api/verify-pin', { user: who, pin: { 'ורד': '424242', 'אורן': '515151', 'גלית': '626262' }[who] });
     assert.equal(response.status, 200); assert.ok(response.cookie); return response.cookie;
   }
   return { sb, calls, open, origin, request, login,

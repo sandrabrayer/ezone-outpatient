@@ -58,10 +58,10 @@ const DUMMY_SHEETS_URL = 'https://script.example.com/macros/s/AKfycbDUMMY/exec';
 const SECRET = 'test-session-secret-0123456789abcdef0123456789';
 process.env.PORT = String(TEST_PORT);
 process.env.APP_PIN = DUMMY_PIN;
-/* Personal PINs (2026-10-26): ורד signs in with APP_PIN; אורן / דנה each with their own — throwaway fixture values. */
+/* Personal PINs (2026-10-26): ורד signs in with APP_PIN; אורן / גלית each with their own — throwaway fixture values. */
 process.env.USER_PIN_OREN = '515151';
-process.env.USER_PIN_DANA = '626262';
-const PIN_OF = { 'ורד': DUMMY_PIN, 'אורן': '515151', 'דנה': '626262' };
+process.env.USER_PIN_GALIT = '626262';
+const PIN_OF = { 'ורד': DUMMY_PIN, 'אורן': '515151', 'גלית': '626262' };
 process.env.SHEETS_URL = DUMMY_SHEETS_URL;
 process.env.SESSION_SECRET = SECRET;
 delete process.env.DASHBOARD_SHEETS_URL;
@@ -173,7 +173,7 @@ test('B: SESSION_USERS equals the index.html assignedTo options (nothing invente
   // controllers (אורטל / שלומית sign in, but nothing is ever assigned to them)
   assert.deepEqual(ASSIGNEE_USERS, options);
   assert.deepEqual(SESSION_USERS.filter((n) => CONTROLLER_USERS.indexOf(n) < 0), options);
-  assert.deepEqual(SESSION_USERS, ['ורד', 'אורן', 'דנה', 'אורטל', 'שלומית', 'גלית', 'אוסנת', 'סנדרה']); // גלית appended 2026-12-15; ירדן retired (test/retire-user-yarden.test.js); controllers appended 2026-12-01
+  assert.deepEqual(SESSION_USERS, ['ורד', 'אורן', 'אורטל', 'שלומית', 'גלית', 'אוסנת', 'סנדרה']); // גלית appended 2026-12-15; ירדן retired (test/retire-user-yarden.test.js); controllers appended 2026-12-01
 });
 
 test('B: verify-pin sets an HttpOnly SameSite=Lax 7-day cookie; Secure only behind HTTPS', async () => {
@@ -218,8 +218,8 @@ test('B: user accepted ONLY from SESSION_USERS — listed name rides inside the 
   assert.equal(readSessionUser(cookieOf(await login('')).split('=')[1], SECRET), '', 'no name -> PIN-stage session only');
   // a listed name survives trimming (the picker never sends padding, but the sanitizer must not break it)
   assert.equal(cookieOf(await login('  אורן ')).split('=')[1].split('.').length, 4);
-  assert.equal(server.validateSessionUser('דנה'), 'דנה');
-  assert.equal(server.validateSessionUser('דנה2'), '');
+  assert.equal(server.validateSessionUser('גלית'), 'גלית');
+  assert.equal(server.validateSessionUser('גלית2'), '');
   assert.equal(server.validateSessionUser(12345), '');
 });
 
@@ -257,7 +257,7 @@ test('B: /api/sheets GET + POST, /api/continuation-roster and /api/debug/* are 4
       assert.deepEqual(res.json, { ok: false, error: 'unauthorized' });
     }
   }
-  const cookie = { Cookie: cookieOf(await login('דנה')) };
+  const cookie = { Cookie: cookieOf(await login('גלית')) };
   assert.equal((await request('GET', '/api/sheets?fresh=1', null, cookie)).status, 200);
   assert.equal((await request('POST', '/api/sheets', { action: 'getData' }, cookie)).status, 200);
   assert.equal((await request('GET', '/api/debug/env', null, cookie)).status, 200);

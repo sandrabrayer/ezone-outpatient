@@ -63,7 +63,7 @@ const USER_PINS = (function () {
   return r.pins;
 })();
 /* Is this name switched ON in THIS deployment? A name with a PERSONAL PIN variable (lib/users.js
- * PERSONAL_PIN_ENV: אורן, דנה, אורטל, שלומית) is on only while that variable holds a usable PIN (set, 4-6
+ * PERSONAL_PIN_ENV) is on only while that variable holds a usable PIN (set, 4-6
  * digits, unique — resolveUserPins). The sign-in screen offers only such names and a session is honoured only
  * for such a name, so the Railway variable is the on/off switch for a person: remove it + deploy = the name
  * disappears and any open session of that person ends. The shared-PIN name (ורד = APP_PIN) is unchanged. */

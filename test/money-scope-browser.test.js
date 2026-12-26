@@ -1,7 +1,7 @@
 'use strict';
 
 // OP-CRM-3A — real browser + public UI + server.js + Code.gs (dummy in-memory
-// Sheets). דנה signs in: the app boots (the refused pay-constants file is not a
+// Sheets). גלית signs in: the app boots (the refused pay-constants file is not a
 // failure), the money tabs / settings are hidden, the patient card shows no
 // money, the activation form submits WITHOUT money fields and the server keeps
 // the stored price; ורד sees everything. No production URL/credential/data.
@@ -34,11 +34,11 @@ async function fixture(t) {
   const sb = sandbox([], [CLIENT]);
   const captured = [], errors = [], statuses = [];
   const oldFetch = global.fetch;
-  const keys = ['APP_PIN', 'USER_PIN_OREN', 'USER_PIN_DANA', 'SESSION_SECRET', 'SHEETS_URL', 'DASHBOARD_SHEETS_URL', 'OCCUPANCY_SECRET'];
+  const keys = ['APP_PIN', 'USER_PIN_OREN', 'USER_PIN_GALIT', 'SESSION_SECRET', 'SHEETS_URL', 'DASHBOARD_SHEETS_URL', 'OCCUPANCY_SECRET'];
   const oldEnv = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
   process.env.APP_PIN = '424242';
   process.env.USER_PIN_OREN = '515151';
-  process.env.USER_PIN_DANA = '626262';
+  process.env.USER_PIN_GALIT = '626262';
   process.env.SESSION_SECRET = 'fixture-session-secret-not-a-real-credential';
   process.env.SHEETS_URL = 'https://sheets.invalid/fixture';
   delete process.env.DASHBOARD_SHEETS_URL;
@@ -78,7 +78,7 @@ async function fixture(t) {
     await page.goto(origin, { waitUntil: 'networkidle' });
     await page.waitForSelector('#pinScreen:not([hidden])');
     await page.locator('#pinNames .user-btn').getByText(user, { exact: true }).click();
-    await page.fill('#pinInput', { 'אורן': '515151', 'דנה': '626262' }[user] || '424242');
+    await page.fill('#pinInput', { 'אורן': '515151', 'גלית': '626262' }[user] || '424242');
     await page.click('#pinSubmit');
     await page.waitForSelector('#app:not([hidden])');
     await page.click('.tab[data-view="clients"]');
@@ -88,9 +88,9 @@ async function fixture(t) {
   return { sb, captured, errors, statuses, login };
 }
 
-test('browser: דנה — app boots, money tabs/settings hidden, no money in the DOM or in any response, operational save keeps the stored price', skipOpt, async (t) => {
+test('browser: גלית — app boots, money tabs/settings hidden, no money in the DOM or in any response, operational save keeps the stored price', skipOpt, async (t) => {
   const f = await fixture(t); if (!f) return;
-  const page = await f.login('דנה');
+  const page = await f.login('גלית');
   for (const v of ['billing', 'revenue', 'payouts', 'packages']) {
     assert.equal(await page.locator('.tab[data-view="' + v + '"]').isHidden(), true, 'tab ' + v + ' hidden');
   }
@@ -100,24 +100,24 @@ test('browser: דנה — app boots, money tabs/settings hidden, no money in the
   const leak = html.match(/.{0,80}(2,?000|₪\s*2|unpaid|לא שולם).{0,80}/);
   assert.equal(leak, null, 'no price / payment status rendered: ' + (leak && leak[0]));
   // the pay constants were refused but the app did not fail
-  const pay = f.statuses.find((s) => s.user === 'דנה' && s.path.startsWith('/therapist-pay.js'));
+  const pay = f.statuses.find((s) => s.user === 'גלית' && s.path.startsWith('/therapist-pay.js'));
   assert.ok(pay && pay.status === 403, 'therapist-pay.js refused');
   // (the page's pre-login boot attempt is refused with 401 before any session exists; once signed in as an ops
   // session, no money read is even requested)
-  const moneyReqs = f.statuses.filter((s) => s.user === 'דנה' && s.status !== 401 && /action=getPayments|action=getCredits|action=getCharges|action=getSessionLog|action=getSettings/.test(s.path));
+  const moneyReqs = f.statuses.filter((s) => s.user === 'גלית' && s.status !== 401 && /action=getPayments|action=getCredits|action=getCharges|action=getSessionLog|action=getSettings/.test(s.path));
   assert.deepEqual(moneyReqs.map((s) => s.path + ' ' + s.status), [], 'an ops session never requests money reads');
 
   // an operational edit (note) through the real UI
   await page.locator('.client-card').first().getByRole('button', { name: 'עריכה', exact: true }).click();
   const noteEl = page.locator('#editClientForm [name="notes"]');
-  if (await noteEl.count()) await noteEl.fill('הערה תפעולית של דנה');
+  if (await noteEl.count()) await noteEl.fill('הערה תפעולית של גלית');
   const response = page.waitForResponse((r) => r.url().endsWith('/api/sheets') && r.request().method() === 'POST');
   await page.click('#editClientSubmit');
   const data = await (await response).json();
   assert.equal(data.ok, true, JSON.stringify(data));
   const save = f.captured.filter((c) => c.payload.action === 'saveAll').at(-1);
   assert.equal(save.payload.moneyScope, 'ops');
-  assert.equal(save.payload.user, 'דנה');
+  assert.equal(save.payload.user, 'גלית');
   const sent = save.payload.clients.find((c) => c.id === CLIENT.id);
   assert.notEqual(String(sent && sent.pricePerSession), '2000', 'the browser never had the real price to send back');
   const row = f.sb.rows('Clients').find((c) => c.id === CLIENT.id);

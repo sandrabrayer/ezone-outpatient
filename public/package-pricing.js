@@ -35,7 +35,10 @@
   var BROWSE_PER_TYPE = 15;   // rows per section when nothing is typed (the list scrolls)
   var CRM_ORDER = ['draft', 'ready_to_send', 'sent', 'awaiting_decision', 'approved', 'rejected', 'expired'];
   var REQUESTER = { oren: 'אורן', shahar: 'שחר', outpatient: 'ורד (טיפולי חוץ)' };
-  var ASSIGNEES = ['ורד', 'אורן', 'דנה', 'גלית', 'אוסנת', 'סנדרה'];   // גלית: CHANGELOG-add-user-galit.md
+  /* דנה left (CHANGELOG-retire-user-dana.md): offered only on an offer that already names her. */
+  var FORMER_ASSIGNEES = ['דנה'];
+  function assigneeChoices(current) { return FORMER_ASSIGNEES.indexOf(current) >= 0 ? ASSIGNEES.concat(current) : ASSIGNEES; }
+  var ASSIGNEES = ['ורד', 'אורן', 'גלית', 'אוסנת', 'סנדרה'];   // גלית: CHANGELOG-add-user-galit.md
   var ERRORS = {
     vered_only: 'האזור הזה מיועד לורד בלבד', named_session_required: 'יש להיכנס עם שם משתמש (לא כניסה אנונימית) כדי לגשת לתמחור', too_many_attempts: 'יותר מדי ניסיונות — נסי שוב מאוחר יותר',
     catalog_admin_not_configured: 'התמחור עדיין לא הוגדר בשרת', admin_required: 'נדרשת כניסה מחדש',
@@ -408,7 +411,7 @@
       // terms
       var vu = h('input', { type: 'date', value: F.validUntil, 'aria-label': 'תוקף ההצעה', onchange: function () { F.validUntil = vu.value; } });
       var fu = h('input', { type: 'date', value: F.followUpDate, 'aria-label': 'מועד מעקב', onchange: function () { F.followUpDate = fu.value; } });
-      var asg = h('select', { 'aria-label': 'אחראי/ת', onchange: function () { F.assignee = asg.value; } }, ASSIGNEES.map(function (n) { return h('option', { value: n, text: n, selected: n === F.assignee ? 'selected' : false }); }));
+      var asg = h('select', { 'aria-label': 'אחראי/ת', onchange: function () { F.assignee = asg.value; } }, assigneeChoices(F.assignee).map(function (n) { return h('option', { value: n, text: n, selected: n === F.assignee ? 'selected' : false }); }));
       var notes = h('input', { type: 'text', maxlength: '500', placeholder: 'הערות (ללא פרטים רפואיים)', 'aria-label': 'הערות', value: F.notes, oninput: function () { F.notes = notes.value; } });
       box.appendChild(h('div', { class: 'pkg-row pkg-terms' }, [h('label', { class: 'pkg-lbl' }, ['תוקף עד ', vu]), h('label', { class: 'pkg-lbl' }, ['מעקב ב-', fu]), h('label', { class: 'pkg-lbl' }, ['אחראי/ת ', asg]), notes]));
       box.appendChild(h('div', { class: 'pkg-row' }, [
@@ -1014,5 +1017,5 @@
   function reset() { S.phase = 'loading'; S.catalog = null; S.requests = null; S.calc = null; S.error = ''; S.loadError = ''; S.loading = false; S.newForm = null; S.wa = {}; S.confirm = {}; embedded = []; ops = {}; if (S.root) draw(); }
 
   return { mount: mount, mountOfferForm: mountOfferForm, reset: reset, formatAgorot: formatAgorot, parseShekels: parseShekels, label: label, rangeTiers: rangeTiers, waNumber: waNumber, waHref: waHref, offerMessage: offerMessage, matchTargets: matchTargets, matchTargetsGrouped: matchTargetsGrouped, browseTargets: browseTargets, BROWSE_PER_TYPE: BROWSE_PER_TYPE, sentToText: sentToText, estimateTotals: estimateTotals, lineUnit: lineUnit, TARGET_HE: TARGET_HE, TARGET_SECTIONS: TARGET_SECTIONS,
-    FAMILY: FAMILY, TIER: TIER, UNIT: UNIT, STATUS: STATUS, CRM_STATUS: CRM_STATUS, CRM_ORDER: CRM_ORDER, REQUESTER: REQUESTER, ASSIGNEES: ASSIGNEES, ERRORS: ERRORS };
+    FAMILY: FAMILY, TIER: TIER, UNIT: UNIT, STATUS: STATUS, CRM_STATUS: CRM_STATUS, CRM_ORDER: CRM_ORDER, REQUESTER: REQUESTER, ASSIGNEES: ASSIGNEES, assigneeChoices: assigneeChoices, ERRORS: ERRORS };
 });

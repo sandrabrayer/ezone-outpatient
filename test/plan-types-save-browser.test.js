@@ -9,7 +9,7 @@
  *   2. חיפוש מטפל/ת filters the pickers; Enter picks a single match; a missing
  *      name («אוהד לביא») is added to TherapistRates (names only) and picked;
  *      the save persists both therapists.
- *   3. דנה (operational) never sees the add button.
+ *   3. גלית (operational) never sees the add button.
  *
  * (Template below adapted from package-change-save-browser.test.js — Hotfix 2026-11-04 (CHANGELOG-hotfix-stale-save.md) — real browser + real
  * server.js + real Code.gs (in-memory Sheets only). Locks the package-change
@@ -66,11 +66,11 @@ async function fixture(t) {
   sb.ctx._todayISODate = () => '2026-11-04';
   const captured = [], errors = [], gets = [];
   const oldFetch = global.fetch;
-  const keys = ['APP_PIN', 'USER_PIN_OREN', 'USER_PIN_DANA', 'SESSION_SECRET', 'SHEETS_URL', 'DASHBOARD_SHEETS_URL', 'OCCUPANCY_SECRET'];
+  const keys = ['APP_PIN', 'USER_PIN_OREN', 'USER_PIN_GALIT', 'SESSION_SECRET', 'SHEETS_URL', 'DASHBOARD_SHEETS_URL', 'OCCUPANCY_SECRET'];
   const oldEnv = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
   process.env.APP_PIN = '424242';
   process.env.USER_PIN_OREN = '515151'; // throwaway fixture values, never real PINs
-  process.env.USER_PIN_DANA = '626262';
+  process.env.USER_PIN_GALIT = '626262';
   process.env.SESSION_SECRET = 'fixture-session-secret-not-a-real-credential';
   process.env.SHEETS_URL = 'https://sheets.invalid/fixture';
   delete process.env.DASHBOARD_SHEETS_URL;
@@ -117,7 +117,7 @@ async function fixture(t) {
     await page.goto(origin, { waitUntil: 'networkidle' });
     await page.waitForSelector('#pinScreen:not([hidden])');
     await page.locator('#pinNames .user-btn').getByText(user, { exact: true }).click();
-    await page.fill('#pinInput', { 'אורן': '515151', 'דנה': '626262' }[user] || '424242');
+    await page.fill('#pinInput', { 'אורן': '515151', 'גלית': '626262' }[user] || '424242');
     await page.click('#pinSubmit');
     await page.waitForSelector('#app:not([hidden])');
     await page.click('.tab[data-view="clients"]');
@@ -199,9 +199,9 @@ test('therapist search filters, Enter picks, a missing name is added and saved',
   assert.deepEqual(fx.errors, []);
 });
 
-test('an operational session (דנה) gets search but never the add button', skipOpt, async (t) => {
+test('an operational session (גלית) gets search but never the add button', skipOpt, async (t) => {
   const fx = await fixture(t); if (!fx) return;
-  const page = await fx.login('דנה');
+  const page = await fx.login('גלית');
   await openEdit(page, 'מטופל 1');
   await page.locator('input[data-therapist-search]').fill('אוהד לביא');
   await page.waitForTimeout(200);

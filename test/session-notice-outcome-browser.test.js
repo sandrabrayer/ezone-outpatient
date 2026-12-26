@@ -5,7 +5,7 @@
 //     effect (מחויב / נוצר קרדיט / מומש קרדיט), and the credit balance — matched by clientId only;
 //   • «תשלומי מטפלים»: the same wording per session, the notice cancellation unpaid and counted on its own;
 //   • «תקן»: correcting «late / no-show» to «24h notice» re-prices pay and credit at the source;
-//   • דנה (operational, money-free) has no button and the server refuses the read.
+//   • גלית (operational, money-free) has no button and the server refuses the read.
 // Synthetic data; no network. 1280px and 360px; no console errors, no sideways scroll.
 process.env.OUTPATIENT_PROXY_SECRET = 'fixture-proxy-key-with-at-least-32-characters';
 const test = require('node:test');
@@ -55,9 +55,9 @@ async function fixture(t) {
   report('s-other', 6, 'happened', OTHER.phone);              // another patient's session
   report('s-orphan', 7, 'patient_cancelled_notice', '0509999999'); // no client: flagged, credited to nobody
 
-  const keys = ['APP_PIN', 'USER_PIN_OREN', 'USER_PIN_DANA', 'SESSION_SECRET', 'SHEETS_URL', 'DASHBOARD_SHEETS_URL', 'OCCUPANCY_SECRET'];
+  const keys = ['APP_PIN', 'USER_PIN_OREN', 'USER_PIN_GALIT', 'SESSION_SECRET', 'SHEETS_URL', 'DASHBOARD_SHEETS_URL', 'OCCUPANCY_SECRET'];
   const oldEnv = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
-  Object.assign(process.env, { APP_PIN: '424242', USER_PIN_OREN: '515151', USER_PIN_DANA: '626262', SESSION_SECRET: 'fixture-session-secret-not-a-real-credential', SHEETS_URL: 'https://sheets.invalid/fixture' });
+  Object.assign(process.env, { APP_PIN: '424242', USER_PIN_OREN: '515151', USER_PIN_GALIT: '626262', SESSION_SECRET: 'fixture-session-secret-not-a-real-credential', SHEETS_URL: 'https://sheets.invalid/fixture' });
   delete process.env.DASHBOARD_SHEETS_URL; delete process.env.OCCUPANCY_SECRET;
   const upstreamCalls = [];
   const oldFetch = global.fetch;
@@ -182,9 +182,9 @@ for (const vp of [{ name: 'desktop 1280px', width: 1280, height: 900 }, { name: 
   });
 }
 
-test('operational scope (דנה): no «מפגשים שדווחו» button and the server refuses the session-log read', skipOpt, async (t) => {
+test('operational scope (גלית): no «מפגשים שדווחו» button and the server refuses the session-log read', skipOpt, async (t) => {
   const f = await fixture(t); if (!f) return;
-  const { page, errors } = await f.open({ width: 1280, height: 900 }, 'דנה', '626262');
+  const { page, errors } = await f.open({ width: 1280, height: 900 }, 'גלית', '626262');
   await page.click('.tab[data-view="clients"]');
   const card = page.locator('.client-card', { hasText: CLIENT.name }).first();
   await card.waitFor();
