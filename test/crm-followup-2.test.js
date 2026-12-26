@@ -19,7 +19,7 @@ const SESSION_SECRET = 'test-session-secret-crm-followup-2-0123456789';
 const PROXY = 'fixture-proxy-key-with-at-least-32-characters';
 const ASSERT = 'catalog-admin-assertion-secret-0123456789-C';
 Object.assign(process.env, {
-  PORT: String(PORT), APP_PIN, USER_PIN_OREN: OREN_PIN, USER_PIN_DANA: DANA_PIN, SESSION_SECRET, OUTPATIENT_PROXY_SECRET: PROXY,
+  PORT: String(PORT), APP_PIN, USER_PIN_OREN: OREN_PIN, USER_PIN_GALIT: DANA_PIN, SESSION_SECRET, OUTPATIENT_PROXY_SECRET: PROXY,
   CATALOG_ADMIN_ASSERTION_SECRET: ASSERT, SHEETS_URL: 'https://script.example.com/macros/s/AKfycbDUMMY/exec'
 });
 delete process.env.DASHBOARD_SHEETS_URL; delete process.env.OCCUPANCY_SECRET;
@@ -100,7 +100,7 @@ test('setup: catalog seeded, three offers (client / lead / roster target)', asyn
   assert.equal(offerRoster.attachedType, 'roster'); assert.equal(offerRoster.attachedId, 'id:dash-77');
   assert.equal(offerRoster.patientName, 'מאושפז מהרוסטר'); assert.equal(offerRoster.patientPhone, '0547777777');
   // a roster ref must be well formed, and a roster quote needs the name (the source cannot look it up)
-  assert.equal((await rpc('createRequest', { requestId: uuid(4), items: [{ packageKey: 'emdr_core' }], targetType: 'roster', targetId: 'דנה כהן' })).json.error, 'invalid_target');
+  assert.equal((await rpc('createRequest', { requestId: uuid(4), items: [{ packageKey: 'emdr_core' }], targetType: 'roster', targetId: 'גלית כהן' })).json.error, 'invalid_target');
   assert.equal((await rpc('createRequest', { requestId: uuid(5), items: [{ packageKey: 'emdr_core' }], targetType: 'roster', targetId: 'phone:0541234567' })).json.error, 'invalid_patient');
   assert.equal((await rpc('createRequest', { requestId: uuid(6), items: [{ packageKey: 'emdr_core' }], targetType: 'house', targetId: 'x' })).json.error, 'invalid_target');
   // the price-free feed carries the roster ref (no amount) so the continuation card / My Day can match it
@@ -120,9 +120,9 @@ test('setup: catalog seeded, three offers (client / lead / roster target)', asyn
   assert.ok(!JSON.stringify(rowById(offerB.id)).includes('0501111111'.slice(0, 7) + '1111"'), 'no full recipient number on the row');
 });
 
-test('3. delete / reset are refused for אורן and דנה at Node (403, nothing travels) and at the source (vered_only)', async () => {
+test('3. delete / reset are refused for אורן and גלית at Node (403, nothing travels) and at the source (vered_only)', async () => {
   upstream = [];
-  for (const who of ['אורן', 'דנה']) {
+  for (const who of ['אורן', 'גלית']) {
     for (const op of ['deleteRequest', 'resetRequest']) {
       const r = await rpc(op, { requestId: offerA.id, opId: opId(), expectedRevision: offerA.revision }, sess(who));
       assert.equal(r.status, 403, who + ' ' + op); assert.equal(r.json.error, 'offer_delete_vered_only');
@@ -229,7 +229,7 @@ test('5. «sent» recipient kinds: oren / patient / other number — stored as k
 test('4. picker: three sections in a fixed order, each capped, phone or name, roster + lead labels', () => {
   const PP = require('../public/package-pricing.js');
   const T = [
-    { type: 'lead', id: 'l1', name: 'דנה כהן', phone: '052-111-2233', sub: 'אתר' },
+    { type: 'lead', id: 'l1', name: 'גלית כהן', phone: '052-111-2233', sub: 'אתר' },
     { type: 'client', id: 'c1', name: 'אבי כהן', phone: '0501112233', sub: 'קבוצתי · רעננה הפרדס' },
     { type: 'roster', id: 'id:dash-1', name: 'רון כהן', phone: '0531112233', sub: 'קיסריה עפרוני' },
     { type: 'roster', id: 'phone:0541112233', name: 'גל כהן', phone: '0541112233', sub: 'רמות השבים' },

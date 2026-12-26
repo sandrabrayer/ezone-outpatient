@@ -3,7 +3,7 @@
 // ורד opens «+ טיפול חד פעמי» on a patient card → picks a catalog single session, therapist, date, time →
 // a DOUBLE click saves ONE session and ONE charge (server price, durable extra-charge protocol, acknowledged) →
 // the card and «היום שלי» show it → «✅ התקיים» writes ONE SessionLog row outside the quota (creditsOwed unchanged)
-// → no console errors, no horizontal scroll. דנה (operational) sees the session without any amount and gets no action.
+// → no console errors, no horizontal scroll. גלית (operational) sees the session without any amount and gets no action.
 process.env.OUTPATIENT_PROXY_SECRET = 'fixture-proxy-key-with-at-least-32-characters';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -37,11 +37,11 @@ async function fixture(t) {
   const post = (p) => JSON.parse(sb.ctx.doPost({ parameter: {}, postData: { contents: JSON.stringify(p) } }).getContent());
   const admin = (action, body) => post(Object.assign({ action }, body, { proxySecret: process.env.OUTPATIENT_PROXY_SECRET, adminAssertion: catalogAdmin.signAssertion(action, body, ASSERT) }));
   assert.equal(admin('adminSeedPackageCatalog', { user: 'ורד' }).ok, true);
-  sb.seed('TherapistRates', sb.ctx.THERAPIST_RATES_HEADERS, [{ name: 'הילה תבור', flatRate: 300 }, { name: 'דנה כהן', flatRate: 280 }]);
+  sb.seed('TherapistRates', sb.ctx.THERAPIST_RATES_HEADERS, [{ name: 'הילה תבור', flatRate: 300 }, { name: 'גלית כהן', flatRate: 280 }]);
 
-  const keys = ['APP_PIN', 'USER_PIN_OREN', 'USER_PIN_DANA', 'SESSION_SECRET', 'SHEETS_URL', 'DASHBOARD_SHEETS_URL', 'OCCUPANCY_SECRET', 'CATALOG_ADMIN_ASSERTION_SECRET'];
+  const keys = ['APP_PIN', 'USER_PIN_OREN', 'USER_PIN_GALIT', 'SESSION_SECRET', 'SHEETS_URL', 'DASHBOARD_SHEETS_URL', 'OCCUPANCY_SECRET', 'CATALOG_ADMIN_ASSERTION_SECRET'];
   const oldEnv = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
-  Object.assign(process.env, { APP_PIN: '424242', USER_PIN_OREN: '515151', USER_PIN_DANA: '626262', SESSION_SECRET: 'fixture-session-secret-not-a-real-credential', SHEETS_URL: 'https://sheets.invalid/fixture', CATALOG_ADMIN_ASSERTION_SECRET: ASSERT });
+  Object.assign(process.env, { APP_PIN: '424242', USER_PIN_OREN: '515151', USER_PIN_GALIT: '626262', SESSION_SECRET: 'fixture-session-secret-not-a-real-credential', SHEETS_URL: 'https://sheets.invalid/fixture', CATALOG_ADMIN_ASSERTION_SECRET: ASSERT });
   delete process.env.DASHBOARD_SHEETS_URL; delete process.env.OCCUPANCY_SECRET;
   const upstreamCalls = [];
   const oldFetch = global.fetch;
@@ -152,12 +152,12 @@ for (const vp of [{ name: 'desktop 1280px', width: 1280, height: 900 }, { name: 
   });
 }
 
-test('one-time session: דנה (operational) sees the session without any amount and has no action', skipOpt, async (t) => {
+test('one-time session: גלית (operational) sees the session without any amount and has no action', skipOpt, async (t) => {
   const f = await fixture(t); if (!f) return;
   f.sb.ctx._todayISODate = () => todayUTC();
   const r = f.sb.post({ action: 'createOneTimeSession', user: 'ורד', moneyScope: 'full', session: { id: '00000000-0000-4000-8000-000000000001', clientId: CLIENT.id, catalogKey: 'emdr_single', therapist: 'הילה תבור', date: todayUTC(), time: '09:00' } });
   assert.equal(r.ok, true);
-  const { page, errors } = await f.open({ width: 1280, height: 900 }, 'דנה', '626262');
+  const { page, errors } = await f.open({ width: 1280, height: 900 }, 'גלית', '626262');
   await page.click('.tab[data-view="clients"]');
   const card = page.locator('.client-card', { hasText: CLIENT.name }).first();
   await card.locator('.ots-row').waitFor();

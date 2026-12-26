@@ -2,7 +2,7 @@
 // Real browser (Chromium), server.js + Code.gs sandbox, Hebrew RTL, 1280px and 360px:
 //   A. «חיפוש מטופל» pinned at the top of «היום שלי» — name, phone with dashes, keyboard
 //      nav, Esc, click-outside, opening a client card / an inactive patient / an open lead,
-//      and NO money on a row (דנה, an operational session, sees the same rows);
+//      and NO money on a row (גלית, an operational session, sees the same rows);
 //   B. «למי ההצעה» browse — clicking the EMPTY field opens מטופלים · מאושפזים · לידים פתוחים,
 //      a roster row can be picked from the browse list, typing still narrows, the manual
 //      name/phone row still works.
@@ -29,7 +29,7 @@ function todayPlus(n) { const d = new Date(); d.setDate(d.getDate() + n); return
 function daysAgo(n) { return todayPlus(-n); }
 
 // phone deliberately dashed in the sheet, so a dashed OR bare query must both match
-const ACTIVE = { id: 'gs-active', name: 'דנה כהן', phone: '052-378-7911', status: 'פעיל', serviceType: 'פרטני', location: 'רעננה הפרדס', sessionsPerWeek: '{"פרטני":1}', pricePerSession: 2000, billingType: 'monthly', billingDay: 5, paymentStatus: 'unpaid', nextBillingDate: daysAgo(10), startDate: '2026-06-01', assignedTo: 'ורד', updatedAt: '2026-10-30T07:00:00.000Z' };
+const ACTIVE = { id: 'gs-active', name: 'גלית כהן', phone: '052-378-7911', status: 'פעיל', serviceType: 'פרטני', location: 'רעננה הפרדס', sessionsPerWeek: '{"פרטני":1}', pricePerSession: 2000, billingType: 'monthly', billingDay: 5, paymentStatus: 'unpaid', nextBillingDate: daysAgo(10), startDate: '2026-06-01', assignedTo: 'ורד', updatedAt: '2026-10-30T07:00:00.000Z' };
 const OTHER = { id: 'gs-other', name: 'יוסי לוי', phone: '0541112222', status: 'פעיל', serviceType: 'קבוצתי', location: 'קיסריה עפרוני', sessionsPerWeek: '{"קבוצתי":1}', pricePerSession: 900, billingType: 'monthly', billingDay: 5, paymentStatus: 'paid', nextBillingDate: todayPlus(20), startDate: '2026-06-01', assignedTo: 'ורד', updatedAt: '2026-10-30T07:00:00.000Z' };
 const DONE = { id: 'gs-done', name: 'רונית כהן', phone: '0509998888', status: 'סיים טיפול', serviceType: 'פרטני', location: 'רמות השבים', startDate: '2026-01-01', assignedTo: 'ורד', updatedAt: '2026-10-30T07:00:00.000Z' };
 const LEADS = [
@@ -54,9 +54,9 @@ async function fixture(t) {
   const post = (p) => JSON.parse(sb.ctx.doPost({ parameter: {}, postData: { contents: JSON.stringify(p) } }).getContent());
   const admin = (action, body) => post(Object.assign({ action }, body, { proxySecret: process.env.OUTPATIENT_PROXY_SECRET, adminAssertion: catalogAdmin.signAssertion(action, body, ASSERT) }));
   assert.equal(admin('adminSeedPackageCatalog', { user: 'ורד' }).ok, true);
-  const keys = ['APP_PIN', 'USER_PIN_OREN', 'USER_PIN_DANA', 'SESSION_SECRET', 'SHEETS_URL', 'DASHBOARD_SHEETS_URL', 'OCCUPANCY_SECRET', 'CATALOG_ADMIN_ASSERTION_SECRET'];
+  const keys = ['APP_PIN', 'USER_PIN_OREN', 'USER_PIN_GALIT', 'SESSION_SECRET', 'SHEETS_URL', 'DASHBOARD_SHEETS_URL', 'OCCUPANCY_SECRET', 'CATALOG_ADMIN_ASSERTION_SECRET'];
   const oldEnv = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
-  Object.assign(process.env, { APP_PIN: '424242', USER_PIN_OREN: '515151', USER_PIN_DANA: '626262', SESSION_SECRET: 'fixture-session-secret-not-a-real-credential', SHEETS_URL: 'https://sheets.invalid/fixture', DASHBOARD_SHEETS_URL: 'https://dashboard.invalid/exec', OCCUPANCY_SECRET: 'occupancy-fixture-secret', CATALOG_ADMIN_ASSERTION_SECRET: ASSERT });
+  Object.assign(process.env, { APP_PIN: '424242', USER_PIN_OREN: '515151', USER_PIN_GALIT: '626262', SESSION_SECRET: 'fixture-session-secret-not-a-real-credential', SHEETS_URL: 'https://sheets.invalid/fixture', DASHBOARD_SHEETS_URL: 'https://dashboard.invalid/exec', OCCUPANCY_SECRET: 'occupancy-fixture-secret', CATALOG_ADMIN_ASSERTION_SECRET: ASSERT });
   const oldFetch = global.fetch;
   global.fetch = async (input, options = {}) => {
     const url = new URL(String(input));
@@ -89,7 +89,7 @@ async function fixture(t) {
     page.on('console', (m) => { if (m.type() === 'error' && !/status of 401|403/.test(m.text())) consoleErrors.push(m.text()); });
     await page.goto(origin, { waitUntil: 'networkidle' });
     await page.locator('#pinNames .user-btn').getByText(user, { exact: true }).click();
-    await page.fill('#pinInput', { 'דנה': '626262' }[user] || '424242');
+    await page.fill('#pinInput', { 'גלית': '626262' }[user] || '424242');
     await page.click('#pinSubmit');
     await page.waitForSelector('#app:not([hidden])');
     consoleErrors.length = 0;
@@ -135,7 +135,7 @@ for (const vp of [{ name: 'desktop 1280px', width: 1280, height: 900 }, { name: 
 
     // --- name: partial match anywhere, active + inactive clients + the OPEN lead
     await input.fill('כהן');
-    await gsNames(page, ['דנה כהן', 'רונית כהן', 'מיכל כהן']);   // active, then inactive, then lead
+    await gsNames(page, ['גלית כהן', 'רונית כהן', 'מיכל כהן']);   // active, then inactive, then lead
     assert.deepEqual(await box.locator('.gs-hint').allTextContents(), ['פעיל', 'לא פעיל', 'ליד']);
     assert.equal(await box.locator('.gs-opt', { hasText: 'כהן לא רלוונטי' }).count(), 0, 'a not-relevant lead is not offered');
     // no money anywhere in the dropdown, not even for ורד
@@ -146,30 +146,30 @@ for (const vp of [{ name: 'desktop 1280px', width: 1280, height: 900 }, { name: 
     // --- phone: dashes, bare and a tail all find the same client
     for (const q of ['052-378-7911', '0523787911', '3787911']) {
       await input.fill(q);
-      await gsNames(page, ['דנה כהן']);
+      await gsNames(page, ['גלית כהן']);
     }
     await input.fill('0000000');
     await box.locator('.gs-none').waitFor();
 
     // --- Esc clears; clicking outside closes
     await input.fill('כהן');
-    await gsNames(page, ['דנה כהן', 'רונית כהן', 'מיכל כהן']);
+    await gsNames(page, ['גלית כהן', 'רונית כהן', 'מיכל כהן']);
     await input.press('Escape');
     assert.equal(await box.isHidden(), true, 'Esc closes');
     assert.equal(await input.inputValue(), '', 'Esc clears the box');
     await input.fill('כהן');
-    await gsNames(page, ['דנה כהן', 'רונית כהן', 'מיכל כהן']);
+    await gsNames(page, ['גלית כהן', 'רונית כהן', 'מיכל כהן']);
     await page.locator('header.topbar .logo').click();   // the dropdown overlays the KPI strip, so click above it
     assert.equal(await box.isHidden(), true, 'a click outside closes');
 
     // --- keyboard: ↓ ↓ Enter opens the SECOND row (רונית כהן, inactive)
     await input.fill('כהן');
-    await gsNames(page, ['דנה כהן', 'רונית כהן', 'מיכל כהן']);
+    await gsNames(page, ['גלית כהן', 'רונית כהן', 'מיכל כהן']);
     await input.press('ArrowDown');
     await input.press('ArrowDown');
     assert.deepEqual(await box.locator('.gs-opt.is-active .gs-name').allTextContents(), ['רונית כהן']);
     await input.press('ArrowUp');
-    assert.deepEqual(await box.locator('.gs-opt.is-active .gs-name').allTextContents(), ['דנה כהן'], '↑ moves back');
+    assert.deepEqual(await box.locator('.gs-opt.is-active .gs-name').allTextContents(), ['גלית כהן'], '↑ moves back');
     await input.press('ArrowDown');
     await input.press('Enter');
     await page.waitForSelector('#view-inactive.active');
@@ -178,14 +178,14 @@ for (const vp of [{ name: 'desktop 1280px', width: 1280, height: 900 }, { name: 
 
     // --- click a result: the active client's card opens in מטופלים
     await page.click('.tab[data-view="dashboard"]');
-    await input.fill('דנה');
-    await gsNames(page, ['דנה כהן']);
+    await input.fill('גלית');
+    await gsNames(page, ['גלית כהן']);
     await box.locator('.gs-opt').first().click();
     await page.waitForSelector('#view-clients.active');
-    const card = page.locator('#clientsList .client-card', { hasText: 'דנה כהן' });
+    const card = page.locator('#clientsList .client-card', { hasText: 'גלית כהן' });
     await card.waitFor();
     assert.equal(await card.count(), 1, 'the tab search is prefilled, so only that card shows');
-    assert.equal(await page.locator('#clientsSearch').inputValue(), 'דנה כהן');
+    assert.equal(await page.locator('#clientsSearch').inputValue(), 'גלית כהן');
     assert.equal(await box.isHidden(), true);
 
     // --- a lead opens its לידים modal
@@ -202,19 +202,19 @@ for (const vp of [{ name: 'desktop 1280px', width: 1280, height: 900 }, { name: 
     assert.deepEqual(consoleErrors, []);
   });
 
-  test('global patient search ' + vp.name + ': דנה (operational session) — same rows, no money', skipOpt, async (t) => {
+  test('global patient search ' + vp.name + ': גלית (operational session) — same rows, no money', skipOpt, async (t) => {
     const f = await fixture(t); if (!f) return;
-    const { page, errors } = await f.open({ width: vp.width, height: vp.height }, 'דנה');
+    const { page, errors } = await f.open({ width: vp.width, height: vp.height }, 'גלית');
     const input = page.locator('#globalSearch');
     const box = page.locator('#globalSearchResults');
     await input.fill('כהן');
-    await gsNames(page, ['דנה כהן', 'רונית כהן', 'מיכל כהן']);
+    await gsNames(page, ['גלית כהן', 'רונית כהן', 'מיכל כהן']);
     const html = await box.innerHTML();
     assert.equal(MONEY.test(html), false, 'no money for an ops session: ' + html.slice(0, 200));
     // opening still works for her
     await box.locator('.gs-opt').first().click();
     await page.waitForSelector('#view-clients.active');
-    await page.locator('#clientsList .client-card', { hasText: 'דנה כהן' }).waitFor();
+    await page.locator('#clientsList .client-card', { hasText: 'גלית כהן' }).waitFor();
     await noOverflow(page);
     assert.deepEqual(errors, []);
   });

@@ -4,10 +4,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { fixture, today, THERAPIST } = require('../test-support/out-workflow-fixture.cjs');
 const LEAD = { id: 'workflow-http-lead', name: 'מטופלת מסלול HTTP', phone: '0500000078',
-  stage: 'פרטים אישיים', serviceType: 'פרטני CBT', location: 'רעננה הפרדס', assignedTo: 'דנה', created: today() };
+  stage: 'פרטים אישיים', serviceType: 'פרטני CBT', location: 'רעננה הפרדס', assignedTo: 'גלית', created: today() };
 const CLIENT = { id: 'workflow-http-client', name: LEAD.name, phone: LEAD.phone, fromLead: LEAD.id,
   serviceType: LEAD.serviceType, sessionsPerWeek: '{"פרטני CBT":1}', location: LEAD.location,
-  assignedTo: 'דנה', status: 'פעיל', startDate: today(), nextBillingDate: today(),
+  assignedTo: 'גלית', status: 'פעיל', startDate: today(), nextBillingDate: today(),
   pricePerSession: 1200, billingType: 'monthly', paymentStatus: 'unpaid' };
 
 test('HTTP/source journey retains contact and referral identity through admission, plan, approved OUT receipt and discharge', async t => {
@@ -58,7 +58,7 @@ test('HTTP/source journey retains contact and referral identity through admissio
 
 test('signed operational session cannot acquire a persisted financial task by forged full-scope replay', async t => {
   const f = await fixture(t, { clients: [CLIENT], browser: false });
-  const vered = await f.login('ורד'), dana = await f.login('דנה');
+  const vered = await f.login('ורד'), dana = await f.login('גלית');
   const title = 'Restricted synthetic amount 97531';
   const first = await f.request('POST', '/api/sheets', { action: 'createTask', submissionId: 'workflow-hidden-task',
     task: { clientId: CLIENT.id, kind: 'collection', title } }, vered);
@@ -72,7 +72,7 @@ test('signed operational session cannot acquire a persisted financial task by fo
   assert.equal(replay.body.ok, false, JSON.stringify(replay));
   assert.doesNotMatch(JSON.stringify(replay), /97531|collection/);
   const forwarded = f.calls.filter(call => call.payload.action === 'createTask').at(-1).payload;
-  assert.equal(forwarded.user, 'דנה'); assert.equal(forwarded.moneyScope, 'ops');
+  assert.equal(forwarded.user, 'גלית'); assert.equal(forwarded.moneyScope, 'ops');
   assert.equal(f.sb.rows('Tasks').length, 1); assert.equal(f.sb.rows('Tasks')[0].title, title);
   const data = await f.request('GET', '/api/sheets?action=getData', null, dana);
   assert.equal('pricePerSession' in data.body.clients[0], false);

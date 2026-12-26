@@ -3,7 +3,7 @@
  *
  * Railway deploys the Node proxy before the explicit Apps Script phase. In
  * that window the proxy already strips money from an operational session
- * (דנה) and stamps moneyScope:'ops', but the OLD Code.gs ignores the flag and
+ * (גלית) and stamps moneyScope:'ops', but the OLD Code.gs ignores the flag and
  * would write the stripped fields (0 / blank) over every client row on her
  * next saveAll. The proxy must refuse (503 backend_upgrade_pending) until the
  * live backend answers getCapabilities with moneyScope:true.
@@ -26,12 +26,12 @@ const SHEETS = 'https://script.google.com/macros/s/FIXTURE/exec';
 process.env.PORT = String(TEST_PORT);
 process.env.APP_PIN = DUMMY_PIN;
 process.env.USER_PIN_OREN = '515151';
-process.env.USER_PIN_DANA = '626262';
+process.env.USER_PIN_GALIT = '626262';
 process.env.SHEETS_URL = SHEETS;
 process.env.SESSION_SECRET = 'test-session-secret-0123456789abcdef0123456789';
 delete process.env.DASHBOARD_SHEETS_URL;
 delete process.env.OCCUPANCY_SECRET;
-const PIN_OF = { 'ורד': DUMMY_PIN, 'דנה': '626262' };
+const PIN_OF = { 'ורד': DUMMY_PIN, 'גלית': '626262' };
 
 const caps = require('../lib/backend-capabilities');
 const { sandbox } = require('../test-support/apps-script-sandbox.js');
@@ -127,7 +127,7 @@ test('lib: gate fails closed on every bad probe, caches a positive answer for th
 
 /* ---------- server.js ---------- */
 test('routes: an ops saveAll is refused (503, nothing forwarded) while the backend lacks the capability; ורד is forwarded', async () => {
-  const d = await login('דנה'), v = await login('ורד');
+  const d = await login('גלית'), v = await login('ורד');
   server.capabilityGate.reset();
   calls.length = 0;
   capabilityReply = () => ({ status: 200, body: { ok: false, error: 'unknown action: getCapabilities' } }); // OLD Code.gs
@@ -151,7 +151,7 @@ test('routes: an ops saveAll is refused (503, nothing forwarded) while the backe
 });
 
 test('routes: a probe failure (network / non-JSON / 5xx) fails closed for ops only', async () => {
-  const d = await login('דנה'), v = await login('ורד');
+  const d = await login('גלית'), v = await login('ורד');
   server.capabilityGate.reset();
   probeThrows = true; calls.length = 0;
   let r = await request('POST', '/api/sheets', SAVE, H(d));
@@ -169,14 +169,14 @@ test('routes: a probe failure (network / non-JSON / 5xx) fails closed for ops on
 });
 
 test('routes: once the backend reports moneyScope:true the ops saveAll is forwarded with moneyScope ops, and the answer is cached', async () => {
-  const d = await login('דנה');
+  const d = await login('גלית');
   server.capabilityGate.reset();
   capabilityReply = () => ({ status: 200, body: { ok: true, capabilities: { moneyScope: true, paidDateCoverage: true } } });
   calls.length = 0;
   let r = await request('POST', '/api/sheets', SAVE, H(d));
   assert.equal(r.status, 200); assert.equal(forwarded(), 1); assert.equal(probes(), 1);
   const save = calls.find((c) => c.action === 'saveAll');
-  assert.equal(save.body.moneyScope, 'ops'); assert.equal(save.body.user, 'דנה');
+  assert.equal(save.body.moneyScope, 'ops'); assert.equal(save.body.user, 'גלית');
   r = await request('POST', '/api/sheets', SAVE, H(d));
   assert.equal(r.status, 200); assert.equal(forwarded(), 2); assert.equal(probes(), 1, 'positive answer cached');
 });

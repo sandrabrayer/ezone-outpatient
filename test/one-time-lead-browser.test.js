@@ -5,7 +5,7 @@
 // services with their own labels and source prices → a DOUBLE click converts the lead ONCE to a per-session patient
 // (no package, no cycle, no payment row), saves ONE session and ONE charge → the patient card shows it, no debt chip.
 // Also: nothing is written before «שמירה»; a refused booking after the conversion is retried without a second
-// patient; an unusable phone / an existing patient stop before any write; דנה (operational) has no button.
+// patient; an unusable phone / an existing patient stop before any write; גלית (operational) has no button.
 process.env.OUTPATIENT_PROXY_SECRET = 'fixture-proxy-key-with-at-least-32-characters';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -46,9 +46,9 @@ async function fixture(t, leads = [LEAD], clients = [CLIENT], opts = {}) {
   sb.ctx.PACKAGE_CATALOG_SEED.push(...later);
   sb.seed('TherapistRates', sb.ctx.THERAPIST_RATES_HEADERS, [{ name: 'הילה תבור', flatRate: 300 }, { name: PSY, intakeRate: 900, followupRate: 600 }]);
 
-  const keys = ['APP_PIN', 'USER_PIN_OREN', 'USER_PIN_DANA', 'SESSION_SECRET', 'SHEETS_URL', 'DASHBOARD_SHEETS_URL', 'OCCUPANCY_SECRET', 'CATALOG_ADMIN_ASSERTION_SECRET'];
+  const keys = ['APP_PIN', 'USER_PIN_OREN', 'USER_PIN_GALIT', 'SESSION_SECRET', 'SHEETS_URL', 'DASHBOARD_SHEETS_URL', 'OCCUPANCY_SECRET', 'CATALOG_ADMIN_ASSERTION_SECRET'];
   const oldEnv = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
-  Object.assign(process.env, { APP_PIN: '424242', USER_PIN_OREN: '515151', USER_PIN_DANA: '626262', SESSION_SECRET: 'fixture-session-secret-not-a-real-credential', SHEETS_URL: 'https://sheets.invalid/fixture', CATALOG_ADMIN_ASSERTION_SECRET: ASSERT });
+  Object.assign(process.env, { APP_PIN: '424242', USER_PIN_OREN: '515151', USER_PIN_GALIT: '626262', SESSION_SECRET: 'fixture-session-secret-not-a-real-credential', SHEETS_URL: 'https://sheets.invalid/fixture', CATALOG_ADMIN_ASSERTION_SECRET: ASSERT });
   delete process.env.DASHBOARD_SHEETS_URL; delete process.env.OCCUPANCY_SECRET;
   const upstreamCalls = [];
   const oldFetch = global.fetch;
@@ -244,9 +244,9 @@ test('lead one-time: a lead without a usable phone, or whose phone already belon
   assert.deepEqual(errors, []);
 });
 
-test('lead one-time: דנה (operational) has no «+ טיפול חד פעמי» on a lead', skipOpt, async (t) => {
+test('lead one-time: גלית (operational) has no «+ טיפול חד פעמי» on a lead', skipOpt, async (t) => {
   const f = await fixture(t); if (!f) return;
-  const { page, errors } = await f.open({ width: 1280, height: 900 }, 'דנה', '626262');
+  const { page, errors } = await f.open({ width: 1280, height: 900 }, 'גלית', '626262');
   await page.click('.tab[data-view="leads"]');
   await page.locator('#app .card', { hasText: LEAD.name }).first().waitFor();
   assert.equal(await page.locator('#app .lead-ots-btn').count(), 0);

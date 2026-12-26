@@ -3,7 +3,7 @@
 /* OP-CRM-3A — server-side money scope.
  *   lib/money-scope.js (pure): scope per name (fail closed), action lists,
  *   deep strip.
- *   server.js (real app, mocked upstream): ורד / אורן get money; דנה never —
+ *   server.js (real app, mocked upstream): ורד / אורן get money; גלית never —
  *   on fresh, cached (HIT) and stale responses, on money actions (403 before
  *   any upstream call), on the pay-constants static file, on /api/me; a
  *   browser-supplied moneyScope is refused; the server stamps the scope on
@@ -25,12 +25,12 @@ const SHEETS = 'https://script.example.com/macros/s/AKfycbDUMMY/exec';
 process.env.PORT = String(TEST_PORT);
 process.env.APP_PIN = DUMMY_PIN;
 process.env.USER_PIN_OREN = '515151';
-process.env.USER_PIN_DANA = '626262';
+process.env.USER_PIN_GALIT = '626262';
 process.env.SHEETS_URL = SHEETS;
 process.env.SESSION_SECRET = 'test-session-secret-0123456789abcdef0123456789';
 delete process.env.DASHBOARD_SHEETS_URL;
 delete process.env.OCCUPANCY_SECRET;
-const PIN_OF = { 'ורד': DUMMY_PIN, 'אורן': '515151', 'דנה': '626262' };
+const PIN_OF = { 'ורד': DUMMY_PIN, 'אורן': '515151', 'גלית': '626262' };
 
 const MS = require('../lib/money-scope');
 const { sandbox } = require('../test-support/apps-script-sandbox.js');
@@ -88,8 +88,8 @@ const hasMoney = (obj) => JSON.stringify(obj).match(/pricePerSession|billingType
 test('lib: scope per name, fail closed for blank / unknown / retired', () => {
   assert.equal(MS.scopeOf('ורד'), 'full');
   assert.equal(MS.scopeOf('אורן'), 'full');
-  assert.equal(MS.scopeOf('דנה'), 'ops');
-  assert.equal(MS.scopeOf(' דנה '), 'ops');
+  assert.equal(MS.scopeOf('גלית'), 'ops');
+  assert.equal(MS.scopeOf(' גלית '), 'ops');
   for (const u of ['', null, undefined, 'ירדן', 'שירן', 'מישהו', 'Vered']) assert.equal(MS.scopeOf(u), 'ops', JSON.stringify(u));
   assert.equal(MS.isMoneyAction('GET', 'getPayments'), true);
   assert.equal(MS.isMoneyAction('GET', 'getData'), false);
@@ -110,8 +110,8 @@ test('lib: stripMoney removes money keys at any depth and keeps everything else'
 });
 
 /* ---------- routes ---------- */
-test('routes: ורד and אורן receive money on getData; דנה never — fresh, cached HIT and stale', async () => {
-  const v = await login('ורד'), o = await login('אורן'), d = await login('דנה');
+test('routes: ורד and אורן receive money on getData; גלית never — fresh, cached HIT and stale', async () => {
+  const v = await login('ורד'), o = await login('אורן'), d = await login('גלית');
   calls.length = 0; upstream = () => ({ status: 200, body: DATA });
   let r = await request('GET', '/api/sheets?action=getData&fresh=1', null, H(v));
   assert.equal(r.status, 200); assert.equal(r.headers['x-cache'], 'MISS'); assert.equal(hasMoney(r.json), true);
@@ -136,8 +136,8 @@ test('routes: ורד and אורן receive money on getData; דנה never — fre
   assert.equal(r.status, 200); assert.equal(r.headers['x-cache'], 'STALE'); assert.equal(hasMoney(r.json), false);
 });
 
-test('routes: money actions are 403 for דנה before any upstream call; allowed for ורד / אורן', async () => {
-  const v = await login('ורד'), o = await login('אורן'), d = await login('דנה');
+test('routes: money actions are 403 for גלית before any upstream call; allowed for ורד / אורן', async () => {
+  const v = await login('ורד'), o = await login('אורן'), d = await login('גלית');
   upstream = () => ({ status: 200, body: { ok: true, payments: [{ amountDue: 1 }] } });
   for (const a of ['getPayments', 'getCharges', 'getCredits', 'getSessionLog', 'getSettings', 'getRenewalState']) {
     calls.length = 0;
@@ -158,12 +158,12 @@ test('routes: money actions are 403 for דנה before any upstream call; allowed
   assert.equal(r.status, 200);
 });
 
-test('routes: every write carries the SERVER-decided moneyScope; a browser-supplied one is refused; operational writes stay open to דנה', async () => {
-  const v = await login('ורד'), d = await login('דנה');
+test('routes: every write carries the SERVER-decided moneyScope; a browser-supplied one is refused; operational writes stay open to גלית', async () => {
+  const v = await login('ורד'), d = await login('גלית');
   upstream = (body) => ({ status: 200, body: { ok: true, echo: body } });
   calls.length = 0;
   let r = await request('POST', '/api/sheets', { action: 'saveAll', leads: [], clients: [] }, H(d));
-  assert.equal(r.status, 200); assert.equal(calls[0].body.moneyScope, 'ops'); assert.equal(calls[0].body.user, 'דנה');
+  assert.equal(r.status, 200); assert.equal(calls[0].body.moneyScope, 'ops'); assert.equal(calls[0].body.user, 'גלית');
   calls.length = 0;
   r = await request('POST', '/api/sheets', { action: 'saveAll', leads: [], clients: [] }, H(v));
   assert.equal(calls[0].body.moneyScope, 'full');
@@ -182,8 +182,8 @@ test('routes: every write carries the SERVER-decided moneyScope; a browser-suppl
   assert.equal(hasMoney(r.json), false);
 });
 
-test('routes: price / pay constants files are 403 for דנה, served to ורד / אורן; /api/me reports the scope', async () => {
-  const v = await login('ורד'), o = await login('אורן'), d = await login('דנה');
+test('routes: price / pay constants files are 403 for גלית, served to ורד / אורן; /api/me reports the scope', async () => {
+  const v = await login('ורד'), o = await login('אורן'), d = await login('גלית');
   let r = await request('GET', '/therapist-pay.js', null, H(d));
   assert.equal(r.status, 403);
   r = await request('GET', '/therapist-pay.js', null, H(v)); assert.equal(r.status, 200);
@@ -195,7 +195,7 @@ test('routes: price / pay constants files are 403 for דנה, served to ורד /
   r = await request('GET', '/treatment-map.js', null, H(o)); assert.equal(r.status, 200);
   r = await request('GET', '/treatment-map.js'); assert.equal(r.status, 401);
   // collectionsOwner (2026-12-01): the role holder's name rides on /api/me for every named session
-  r = await request('GET', '/api/me', null, H(d)); assert.deepEqual(r.json, { ok: true, user: 'דנה', moneyScope: 'ops', collectionsOwner: 'אורן', collectionsOwners: ['אורן', 'ורד'] });
+  r = await request('GET', '/api/me', null, H(d)); assert.deepEqual(r.json, { ok: true, user: 'גלית', moneyScope: 'ops', collectionsOwner: 'אורן', collectionsOwners: ['אורן', 'ורד'] });
   r = await request('GET', '/api/me', null, H(v)); assert.equal(r.json.moneyScope, 'full');
   r = await request('GET', '/api/me', null, H(o)); assert.equal(r.json.moneyScope, 'full');
 });
@@ -218,7 +218,7 @@ const LD = { id: 'L1', name: 'ליד', phone: '0501111111', stage: 'new', priceP
 test('Code.gs: an ops saveAll keeps the stored money fields on existing rows and blanks them on new rows; full saves unchanged', () => {
   const sb = sandbox([LD], [CL]);
   // ops: tampered snapshot tries to zero the price and set a payment status
-  const res = sb.post({ action: 'saveAll', user: 'דנה', moneyScope: 'ops',
+  const res = sb.post({ action: 'saveAll', user: 'גלית', moneyScope: 'ops',
     leads: [Object.assign({}, LD, { pricePerSession: 1 }), { id: 'L2', name: 'חדש', phone: '0504444444', stage: 'new', pricePerSession: 777 }],
     clients: [Object.assign({}, CL, { pricePerSession: 0, paymentStatus: 'paid', billingType: 'bundle', paymentLink: '' , notes: 'עדכון תפעולי' }),
       { id: 'C2', name: 'חדש', phone: '0505555555', status: 'פעיל', serviceType: 'פרטני', sessionsPerWeek: '{"פרטני":1}', pricePerSession: 999, paymentStatus: 'paid', billingType: 'monthly' }] });

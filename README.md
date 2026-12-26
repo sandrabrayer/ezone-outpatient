@@ -268,7 +268,7 @@ See `CHANGELOG-finance-income-feed.md`.
   `מחובר/ת כ: <name> · החלף`; החלף = logout → PIN → picker.
 - `GET /api/users` → `{ ok, users }` — the sign-in screen's name list (`lib/users.js`
   `SESSION_USERS`, the only names `/api/verify-pin` accepts). **PUBLIC, `no-store`, names only** (needed before any session exists): staff first names are visible to anyone who opens the page — accepted trade-off of the one-screen sign-in.
-  **The users are ורד, אורן, דנה** (ירדן, שירן and יעל are retired and refused) — one flat allow-list of names,
+  **The users are listed in `lib/users.js` `SESSION_USERS`** (ירדן, שירן, יעל and, since 2026-12-26, דנה are retired and refused — `CHANGELOG-retire-user-dana.md`) — one flat allow-list of names,
   **not** a role table: every name on it has exactly the same permissions,
   and editor vs. viewer is decided by which PIN button was used, never by
   which name was picked. The same list is pinned by test to the leads
@@ -277,8 +277,8 @@ See `CHANGELOG-finance-income-feed.md`.
   rename a user, edit `lib/users.js` and `public/index.html` together** —
   there is no Script Property or sheet tab to touch, and no other
   copy of the list anywhere (the client fetches it from this endpoint).
-  **Personal PINs (2026-10-26):** ורד signs in with the shared `APP_PIN` (unchanged); **אורן** and **דנה** each have their own PIN in the
-  Railway variables `USER_PIN_OREN` / `USER_PIN_DANA` (4–6 digits, distinct from `APP_PIN` and from each other). A name's PIN is the ONLY
+  **Personal PINs (2026-10-26):** ורד signs in with the shared `APP_PIN` (unchanged); every other name has its own PIN in the
+  Railway variables `USER_PIN_OREN`, `USER_PIN_GALIT` and so on (4–6 digits; `USER_PIN_DANA` is no longer read, distinct from `APP_PIN` and from each other). A name's PIN is the ONLY
   code that signs in as that name — `APP_PIN` does not sign in as אורן or דנה. **Payment controllers (2026-12-01):** אורטל / שלומית sign in the
   same way with `USER_PIN_ORTAL` / `USER_PIN_SHLOMIT`; their session is an allow-list (`lib/money-scope.js` `CONTROLLER_*`) that reaches only
   «אימות תשלומים» — see `CHANGELOG-collections-roles-verification.md`. **גלית (2026-12-15):** `USER_PIN_GALIT`, operational

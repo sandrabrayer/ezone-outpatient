@@ -1,3 +1,9 @@
+# Outpatient — דנה's sign-in is closed, 2026-12-26
+
+`CHANGELOG-retire-user-dana.md`. דנה moved to `RETIRED_SESSION_USERS`: refused with any PIN, an old session ends, not
+offered for new work; records that name her keep her. `USER_PIN_DANA` is no longer read. SW v64. No Code.gs change.
+The Dashboard closes דנה and יעל the same day.
+
 # Outpatient — a credit taken off a renewal is counted once, 2026-12-25
 
 `CHANGELOG-renewal-credit-once.md`. `public/monthly-revenue.js` (and so the EZONE FINANCE feed): a credit with

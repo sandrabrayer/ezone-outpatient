@@ -4,7 +4,7 @@
 //   source only, discount = existing adjust (Vered, reason mandatory), statuses draft → ready_to_send → sent →
 //   awaiting_decision → approved | rejected (+ expired at read time), WhatsApp «sent» is a manual confirmation,
 //   approved creates NO charge / payment / renewal, price-free summaries for the work screen, and the role
-//   matrix enforced by the server (ורד / אורן / דנה / forbidden authority fields).
+//   matrix enforced by the server (ורד / אורן / גלית / forbidden authority fields).
 // Real server.js + lib/catalog-admin.js + Code.gs in the in-memory sandbox; no Google, no production data.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,7 +18,7 @@ const SESSION_SECRET = 'test-session-secret-offers-crm-0123456789';
 const PROXY = 'fixture-proxy-key-with-at-least-32-characters';
 const ASSERT = 'catalog-admin-assertion-secret-0123456789-C';
 Object.assign(process.env, {
-  PORT: String(PORT), APP_PIN, USER_PIN_OREN: OREN_PIN, USER_PIN_DANA: DANA_PIN, SESSION_SECRET, OUTPATIENT_PROXY_SECRET: PROXY,
+  PORT: String(PORT), APP_PIN, USER_PIN_OREN: OREN_PIN, USER_PIN_GALIT: DANA_PIN, SESSION_SECRET, OUTPATIENT_PROXY_SECRET: PROXY,
   CATALOG_ADMIN_ASSERTION_SECRET: ASSERT, SHEETS_URL: 'https://script.example.com/macros/s/AKfycbDUMMY/exec'
 });
 delete process.env.DASHBOARD_SHEETS_URL; delete process.env.OCCUPANCY_SECRET;
@@ -207,15 +207,15 @@ test('expired is computed at read time from validUntil (not stored); follow-up a
   assert.equal(legacy.crmStatus, 'ready_to_send'); assert.equal(legacy.createdFrom, 'manager'); assert.equal(legacy.approvedBy, 'catalog');
 });
 
-test('roles: אורן / דנה cannot create or move offers; authority fields in the body are refused; price-free /api/offers only for a full-money session', async () => {
+test('roles: אורן / גלית cannot create or move offers; authority fields in the body are refused; price-free /api/offers only for a full-money session', async () => {
   // Oren: the catalog login itself is refused (vered_only); the rpc without the admin cookie is 401
   const oren = await request('POST', '/api/catalog-admin/login', {}, { Cookie: sess('אורן'), ...freshIp() });
   assert.equal(oren.status, 403); assert.equal(oren.json.error, 'vered_only');
   const orenRpc = await rpc('createRequest', { requestId: uuid(4), patientName: 'x', items: [{ packageKey: 'emdr_core' }] }, sess('אורן'));
   assert.equal(orenRpc.status, 401);
-  const dana = await request('POST', '/api/catalog-admin/login', {}, { Cookie: sess('דנה'), ...freshIp() });
+  const dana = await request('POST', '/api/catalog-admin/login', {}, { Cookie: sess('גלית'), ...freshIp() });
   assert.equal(dana.status, 403);
-  const danaRpc = await rpc('setStatus', { requestId: uuid(1), opId: opId(), expectedRevision: 1, status: 'approved' }, sess('דנה'));
+  const danaRpc = await rpc('setStatus', { requestId: uuid(1), opId: opId(), expectedRevision: 1, status: 'approved' }, sess('גלית'));
   assert.equal(danaRpc.status, 401);
   // authority fields never travel, whoever sends them
   for (const k of ['user', 'actor', 'role', 'actorRole', 'requesterKey', 'isAdmin']) {
@@ -225,11 +225,11 @@ test('roles: אורן / דנה cannot create or move offers; authority fields in
   // the generic proxy refuses every package action, for everyone
   for (const a of ['adminCreatePackageRequest', 'adminSetPackageRequestStatus', 'getPackageOfferSummaries']) {
     assert.equal((await request('POST', '/api/sheets', { action: a }, { Cookie: sess() })).status, 403, a);
-    assert.equal((await request('GET', '/api/sheets?action=' + a, null, { Cookie: sess('דנה') })).status, 403, a);
+    assert.equal((await request('GET', '/api/sheets?action=' + a, null, { Cookie: sess('גלית') })).status, 403, a);
   }
   // price-free summaries: Vered and Oren (full scope) yes, Dana (ops) no, no session no
   assert.equal((await request('GET', '/api/offers')).status, 401);
-  const danaOffers = await request('GET', '/api/offers', null, { Cookie: sess('דנה') });
+  const danaOffers = await request('GET', '/api/offers', null, { Cookie: sess('גלית') });
   assert.equal(danaOffers.status, 403); assert.equal(danaOffers.json.error, 'forbidden_money_action');
   const v = await request('GET', '/api/offers', null, { Cookie: sess() });
   assert.equal(v.status, 200); assert.ok(v.json.offers.length >= 2);
@@ -239,7 +239,7 @@ test('roles: אורן / דנה cannot create or move offers; authority fields in
   assert.ok(!/agorot|gross|net|vat|price|amount/i.test(v.body.replace(/"status":"priced"/g, '')), 'no amount, VAT, discount or price constant in the summary feed: ' + v.body.slice(0, 200));
   assert.equal(v.headers['cache-control'], 'no-store');
   // the money-flagged offer events never reach an ops session's activity read
-  const danaAct = await request('GET', '/api/sheets?action=getActivity', null, { Cookie: sess('דנה') });
+  const danaAct = await request('GET', '/api/sheets?action=getActivity', null, { Cookie: sess('גלית') });
   assert.equal(danaAct.status, 200);
   assert.deepEqual(danaAct.json.events.filter((e) => /^offer_/.test(e.kind)), []);
 });
@@ -272,7 +272,7 @@ test('static guards: allowlist, dispatch, UI wiring, WhatsApp rules', () => {
   assert.equal(PP.waNumber('052-765-4321'), '972527654321');
   assert.equal(PP.waNumber('+972 52 765 4321'), '972527654321');
   assert.equal(PP.waNumber('1-800-555'), '');
-  const msg = PP.offerMessage({ patientName: 'דנה', items: [{ packageKey: 'emdr_core', qty: 2 }], effectiveTotalAgorot: 680000, validUntil: '2026-11-30' });
+  const msg = PP.offerMessage({ patientName: 'גלית', items: [{ packageKey: 'emdr_core', qty: 2 }], effectiveTotalAgorot: 680000, validUntil: '2026-11-30' });
   assert.match(msg, /6,800 ₪/); assert.match(msg, /30\/11\/2026/);
   assert.ok(!/אבחנה|תרופ|פסיכיאט/.test(msg), 'no medical detail in the prepared message');
 });
@@ -347,7 +347,7 @@ test('pricing flexibility: override without reason → 400; bad amounts → 400;
   const srcNoUser = direct('adminCreatePackageRequest', { user: '', requestId: uuid(++n), patientName: 'בדיקה', items: [{ packageKey: 'emdr_core', overrideUnitAgorot: 1, overrideReason: 'הנחה' }] });
   assert.equal(srcNoUser.error, 'vered_only');
   // Node: any non-Vered session is told 403 before the admin privilege is even considered
-  for (const who of ['אורן', 'דנה']) {
+  for (const who of ['אורן', 'גלית']) {
     for (const items of [[{ packageKey: 'emdr_core', overrideUnitAgorot: 300000, overrideReason: 'הנחה' }], [{ custom: true, title: 'טיפול', unitAgorot: 50000 }]]) {
       const r = await rpc('createRequest', mk(items), sess(who));
       assert.equal(r.status, 403, who); assert.equal(r.json.error, 'pricing_override_vered_only', who);
@@ -378,7 +378,7 @@ test('pricing flexibility: override without reason → 400; bad amounts → 400;
 test('«למי ההצעה» picker: matches by name or phone, clients first, capped; the UI feeds it name · phone · house/type', () => {
   const PP = require('../public/package-pricing.js');
   const T = [
-    { type: 'lead', id: 'l1', name: 'דנה כהן', phone: '052-111-2233', sub: 'פרטני' },
+    { type: 'lead', id: 'l1', name: 'גלית כהן', phone: '052-111-2233', sub: 'פרטני' },
     { type: 'client', id: 'c1', name: 'אבי כהן', phone: '0501112233', sub: 'קבוצתי · רעננה הפרדס' },
     { type: 'client', id: 'c2', name: 'רות לוי', phone: '', sub: '' },
     null

@@ -152,7 +152,7 @@ test('«היום»: an agreed balance is reminded two days before and on the dat
   assert.deepEqual([onDay[0].state, onDay[0].why], ['today', 'היום — המועד שסוכם']);
   assert.equal(rowsOf(day({ status: 'balance_pending', daysLeft: 3, renewalDate: '2026-12-05', balance: BAL })).length, 0, 'not earlier');
   // a user without money never sees it
-  assert.equal(rowsOf(day({ status: 'balance_pending', daysLeft: 0, renewalDate: TODAY, balance: BAL }, { user: 'דנה' })).length, 0);
+  assert.equal(rowsOf(day({ status: 'balance_pending', daysLeft: 0, renewalDate: TODAY, balance: BAL }, { user: 'גלית' })).length, 0);
 });
 
 test('«היום»: an unpaid balance → stop alert → «לוודא שהטיפול נעצר» → sessions after the alert are flagged', () => {

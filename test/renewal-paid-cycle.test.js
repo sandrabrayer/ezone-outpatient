@@ -85,7 +85,7 @@ test('source: advancePaidCycle moves exactly one cell forward, stamps who/when, 
   assert.deepEqual(JSON.parse(ev[0].detailsJson), { from: '2026-10-07', to: '2026-11-07', paymentId: 'pay::cA::base::2026-10', money: true });
   assert.equal(ev[0].summary, 'מועד הגבייה עודכן ל-07/11/2026 (התשלום של 07/10/2026 כבר רשום)');
   // a money event: an operational session never sees it
-  assert.deepEqual(sb.post({ action: 'getActivity', user: 'דנה', moneyScope: 'ops' }).events, []);
+  assert.deepEqual(sb.post({ action: 'getActivity', user: 'גלית', moneyScope: 'ops' }).events, []);
   assert.equal(sb.isLocked(), false);
   // the window now opens for NOVEMBER with nothing in the way
   const st = state(sb);
@@ -99,7 +99,7 @@ test('source: advancePaidCycle moves exactly one cell forward, stamps who/when, 
 
 test('source: fail closed — scope, name, ids, a cycle or row that is not the one the browser saw, a recovery hold', () => {
   const sb = book([CLIENT()], [PAY()]);
-  assert.equal(advance(sb, {}, 'דנה', 'ops').error, 'forbidden_money_action');
+  assert.equal(advance(sb, {}, 'גלית', 'ops').error, 'forbidden_money_action');
   assert.equal(advance(sb, {}, '', 'full').error, 'named_session_required');
   assert.equal(advance(sb, { submissionId: '' }).error, 'bad_submission_id');
   assert.equal(advance(sb, { submissionId: 'a b' }).error, 'bad_submission_id');
@@ -136,7 +136,7 @@ test('source: the action is internal (proxy secret), touches only nextBillingDat
 
 /* ---- server.js: money action ---- */
 const TEST_PORT = 31899;
-Object.assign(process.env, { PORT: String(TEST_PORT), APP_PIN: '424242', USER_PIN_OREN: '515151', USER_PIN_DANA: '626262', USER_PIN_ORTAL: '737373', USER_PIN_SHLOMIT: '848484',
+Object.assign(process.env, { PORT: String(TEST_PORT), APP_PIN: '424242', USER_PIN_OREN: '515151', USER_PIN_GALIT: '626262', USER_PIN_ORTAL: '737373', USER_PIN_SHLOMIT: '848484',
   SHEETS_URL: 'https://script.example.com/macros/s/AKfycbDUMMY/exec', SESSION_SECRET: 'test-session-secret-renewal-paid-cycle-0123456789' });
 delete process.env.DASHBOARD_SHEETS_URL; delete process.env.OCCUPANCY_SECRET;
 const calls = [];
@@ -172,7 +172,7 @@ test('routes: advancePaidCycle is a money write — full sessions reach the sour
   assert.equal(calls[0].user, 'אורן', 'the actor is the signed name, never the body field');
   assert.equal(calls[0].moneyScope, 'full');
   calls.length = 0;
-  const ops = await request('POST', '/api/sheets', body, cookie('דנה'));
+  const ops = await request('POST', '/api/sheets', body, cookie('גלית'));
   assert.deepEqual([ops.status, ops.json.error], [403, 'forbidden_money_action']);
   const ctrl = await request('POST', '/api/sheets', body, cookie('אורטל'));
   assert.deepEqual([ctrl.status, ctrl.json.error], [403, 'forbidden_controller_action']);
