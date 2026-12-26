@@ -50,10 +50,10 @@ const base = (over) => Object.assign({
 test('A: preferredHouse is appended at position 38 on Clients (billingMode was appended after it, 2026-11-04)', () => {
   const { ctx } = sandbox();
   const H = plain(ctx.CLIENTS_HEADERS);
-  assert.equal(H.length, 42); // complementaryType + privateTherapists appended 2026-11-09, patientTypeOverride 2026-11-18
+  assert.equal(H.length, 45); // complementaryType + privateTherapists appended 2026-11-09, patientTypeOverride 2026-11-18
   assert.equal(H[37], 'preferredHouse');
   assert.equal(H.indexOf('preferredHouse'), H.lastIndexOf('preferredHouse'), 'exactly once');
-  assert.deepEqual(H.slice(-6), ['plannedExitDate', 'preferredHouse', 'billingMode', 'complementaryType', 'privateTherapists', 'patientTypeOverride']);
+  assert.deepEqual(H.slice(-9), ['plannedExitDate', 'preferredHouse', 'billingMode', 'complementaryType', 'privateTherapists', 'patientTypeOverride', 'dashboardPatientId', 'dashboardPersonId', 'dashboardLeadId']);
   assert.equal(H.indexOf('phone'), 25, 'phone join key untouched');
 });
 
@@ -64,10 +64,10 @@ test('A: mirrored at the END of the tombstone, Leads and removed-leads literals'
     // the Clients tombstone later appended billingMode + complementaryType +
     // privateTherapists + patientTypeOverride after it (same mirror rule, 2026-11-04 / 2026-11-09 / 2026-11-18)
     // (Leads appended the contact person — 3 columns — after it, 2026-11-21; the removed-leads archive did not)
-    assert.equal(H[H.length - (name === 'CLIENTS_REMOVED_HEADERS' ? 5 : name === 'LEADS_HEADERS' ? 4 : 1)], 'preferredHouse', name);
+    assert.equal(H[H.length - (name === 'CLIENTS_REMOVED_HEADERS' ? 8 : name === 'LEADS_HEADERS' ? 7 : 1)], 'preferredHouse', name);
     assert.equal(H.filter((h) => h === 'preferredHouse').length, 1, name);
   }
-  assert.deepEqual(plain(ctx.LEADS_HEADERS).slice(-6, -3), ['updatedAt', 'updatedBy', 'preferredHouse']);
+  assert.deepEqual(plain(ctx.LEADS_HEADERS).slice(-9, -6), ['updatedAt', 'updatedBy', 'preferredHouse']);
 });
 
 test('A: allowed list is identical in Code.gs, app.js and index.html', () => {

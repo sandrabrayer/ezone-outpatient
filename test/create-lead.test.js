@@ -80,7 +80,8 @@ const LEADS_HEADERS = [
   'preferredHouse',
   // contact person (איש קשר, 2026-11-21): browser-owned lead-form columns; createLead
   // leaves them blank — real-handler coverage in test/lead-contact-person.test.js.
-  'contactName', 'contactPhone', 'contactRelation'
+  'contactName', 'contactPhone', 'contactRelation',
+  'dashboardPatientId', 'dashboardPersonId', 'dashboardLeadId'
 ];
 
 function createLead(sheet, expectedSecret, payload, today) {

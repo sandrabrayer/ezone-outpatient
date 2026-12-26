@@ -1,3 +1,9 @@
+# Outpatient — one client ID with the Dashboard, 2026-12-26
+
+`CHANGELOG-one-client-id.md`. `dashboardPatientId` (stay), `dashboardPersonId` (person) and `dashboardLeadId` appended to
+Leads (23-25), Clients (43-45) and Clients-removed; server-owned. `createLead` and `receiveHospitalizationCredit` accept
+the ids (optional; exact id first, phone as the fallback). SW v65. Node, then Apps Script. The Dashboard sends them next.
+
 # Outpatient — דנה's sign-in is closed, 2026-12-26
 
 `CHANGELOG-retire-user-dana.md`. דנה moved to `RETIRED_SESSION_USERS`: refused with any PIN, an old session ends, not

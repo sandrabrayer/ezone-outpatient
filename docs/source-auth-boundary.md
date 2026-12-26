@@ -89,7 +89,7 @@ Dashboard
 | `sendPayrollReport` | POST | `PAYROLL_SEND_SECRET` (≥ 32 chars) | Therapists Apps Script — «שליחה למורן»; recipient = Script Property `PAYROLL_REPORT_EMAIL` |
 | `requestExtraSession` | POST | `EXTRA_SESSION_SECRET` | Therapists Apps Script |
 | `recordSessionOutcome` | POST | `SESSION_OUTCOME_SECRET` | Therapists Apps Script; existing idempotent outcome/billing engine unchanged |
-| `createLead` | POST | `CREATE_LEAD_SECRET` | Dashboard Node uses its `OUTPATIENT_LEAD_SECRET`; names differ, value must match |
+| `createLead` | POST | `CREATE_LEAD_SECRET` | Dashboard Node uses its `OUTPATIENT_LEAD_SECRET`; names differ, value must match. Optional `dashboardPatientId` / `dashboardPersonId` / `dashboardLeadId` (one client ID, 2026-12-26) |
 
 Existing source helper gates are kept and the three optional-read helpers now
 also fail closed independently. Narrow credential scopes are unchanged.

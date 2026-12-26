@@ -44,8 +44,43 @@ var LEADS_HEADERS = [
   // matched by `phone` only. _saveAll validates every write (LEAD_CONTACT_COLUMNS)
   // and keeps the on-sheet value when a tab loaded before these columns existed
   // saves a lead without them. Old rows read back blank.
-  'contactName', 'contactPhone', 'contactRelation'
+  'contactName', 'contactPhone', 'contactRelation',
+  // APPEND-ONLY (one client ID, 2026-12-26, CHANGELOG-one-client-id.md): the Dashboard
+  // identity of this person — see DASHBOARD_ID_COLUMNS. SERVER-OWNED. Old rows blank.
+  'dashboardPatientId', 'dashboardPersonId', 'dashboardLeadId'
 ];
+
+/* One client ID for the Dashboard and Outpatient (2026-12-26). The Dashboard mints the ids;
+ * Outpatient only stores them, so both apps name the same person without comparing phones:
+ *   dashboardPatientId — the Dashboard stay (Patients.id) the referral came from;
+ *   dashboardPersonId  — the PERSON: the id of their first Dashboard stay, the same on every
+ *                        later stay and on every Outpatient record;
+ *   dashboardLeadId    — the Dashboard lead, for a referral of someone never hospitalized.
+ * Set when a row is created (createLead / a new row in saveAll); a client takes them from its
+ * lead. On an existing row saveAll always keeps the sheet's value. Blank = not known. An id is
+ * never guessed from a name or a phone. The three columns are text-forced. */
+var DASHBOARD_ID_COLUMNS = ['dashboardPatientId', 'dashboardPersonId', 'dashboardLeadId'];
+var DASHBOARD_ID_TEXT_COLUMNS = { dashboardPatientId: true, dashboardPersonId: true, dashboardLeadId: true };
+var DASHBOARD_ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
+function _dashboardIdOrBlank(v) {
+  var t = typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '';
+  return DASHBOARD_ID_RE.test(t) ? t : '';
+}
+/* { the three ids } of a row or a payload, each validated or blank. */
+function _dashboardIds(row) {
+  var out = {};
+  DASHBOARD_ID_COLUMNS.forEach(function (c) { out[c] = _dashboardIdOrBlank(row && row[c]); });
+  return out;
+}
+/* saveAll: an existing row keeps the sheet's ids; a new row takes the first source that has any. */
+function _setDashboardIds(row, existing, sources) {
+  var from = existing || null;
+  for (var i = 0; !from && i < sources.length; i++) {
+    var ids = _dashboardIds(sources[i]);
+    if (DASHBOARD_ID_COLUMNS.some(function (c) { return ids[c]; })) from = ids;
+  }
+  DASHBOARD_ID_COLUMNS.forEach(function (c) { row[c] = from && from[c] != null ? from[c] : ''; });
+}
 
 /* Meta columns of the Leads sheet — identity + who/when audit, NOT content.
  * _leadDiffCols ignores them so an echoed stale stamp never reads as an edit. */
@@ -199,7 +234,10 @@ var CLIENTS_HEADERS = [
   //     Carried in the saveAll payload like complementaryType: a payload
   //     WITHOUT the key keeps the sheet value; a sent value is validated
   //     (_patientTypeOrBlank). Old rows blank. Not projected to any consumer.
-  'patientTypeOverride'
+  'patientTypeOverride',
+  //   the Dashboard identity (one client ID, 2026-12-26): APPEND-ONLY, positions
+  //     43-45, no migration. SERVER-OWNED — see DASHBOARD_ID_COLUMNS.
+  'dashboardPatientId', 'dashboardPersonId', 'dashboardLeadId'
 ];
 /* Stable billing-mode keys (Hebrew labels are render-time only in the UI). */
 var BILLING_MODES = ['package', 'per_session'];
@@ -319,7 +357,9 @@ var CLIENTS_REMOVED_HEADERS = [
   // restoreRemovedClient copies them back.
   'complementaryType', 'privateTherapists',
   // APPEND-ONLY mirror of the Clients patient-type override (patientTypeOverride), same reason.
-  'patientTypeOverride'
+  'patientTypeOverride',
+  // APPEND-ONLY mirrors of the Clients Dashboard identity (DASHBOARD_ID_COLUMNS), same reason.
+  'dashboardPatientId', 'dashboardPersonId', 'dashboardLeadId'
 ];
 
 /* Settings sheet: one row per setting, key/value style.
@@ -680,7 +720,7 @@ function _isTextForcedColumn(name, headers) {
   var crm = (headers === TASKS_HEADERS || headers === ACTIVITY_HEADERS) && CRM_TEXT_COLUMNS[name];
   var ots = typeof ONE_TIME_SESSION_HEADERS !== 'undefined' && headers === ONE_TIME_SESSION_HEADERS && ONE_TIME_TEXT_COLUMNS[name];
   var lm = typeof LEAD_MEETING_HEADERS !== 'undefined' && headers === LEAD_MEETING_HEADERS && LEAD_MEETING_TEXT_COLUMNS[name];
-  return !!(PHONE_COLUMNS[name] || STAMP_COLUMNS[name] || PACKAGE_TEXT_COLUMNS[name] || crm || ots || lm);
+  return !!(PHONE_COLUMNS[name] || STAMP_COLUMNS[name] || DASHBOARD_ID_TEXT_COLUMNS[name] || PACKAGE_TEXT_COLUMNS[name] || crm || ots || lm);
 }
 
 /* Force '@' (plain text) format on any phone / stamp columns in this sheet,
@@ -1837,6 +1877,12 @@ function _saveAll(payload) {
         existingById[eid] = existing[e];
       }
     }
+    var existingLeadsById = Object.create(null);
+    var existingLeads = _readAll(leadsSh, LEADS_HEADERS);
+    for (var el = 0; el < existingLeads.length; el++) {
+      var lid = (existingLeads[el] && existingLeads[el].id != null) ? String(existingLeads[el].id) : '';
+      if (lid) existingLeadsById[lid] = existingLeads[el];
+    }
     // One saved client owns a lead conversion. Check under the same lock,
     // before journal/tombstone/row writes: a stale tab can generate a new
     // client id for the lead another tab has already admitted.
@@ -1918,6 +1964,10 @@ function _saveAll(payload) {
       clients[i].patientTypeOverride = (clients[i] && _hasOwn(clients[i], 'patientTypeOverride'))
         ? _patientTypeOrBlank(clients[i].patientTypeOverride)
         : (existingRow ? _patientTypeOrBlank(existingRow.patientTypeOverride) : '');
+      // One client ID: an existing client keeps the sheet's; a new one takes its lead's
+      // (the row on the sheet, never the browser's copy of it).
+      _setDashboardIds(clients[i], existingRow,
+        existingRow ? [] : [existingLeadsById[String(clients[i].fromLead || '')], clients[i]]);
       // OP-CRM-3A: an operational session (moneyScope 'ops', decided by the Node
       // proxy from the signed cookie — never by the browser) never saw the money
       // fields, so its snapshot cannot change them: existing rows keep the
@@ -2023,12 +2073,6 @@ function _saveAll(payload) {
       var fromLead = clients[cl].fromLead == null ? '' : String(clients[cl].fromLead);
       if (fromLead) convertedLeadIds[fromLead] = true;
     }
-    var existingLeadsById = Object.create(null);
-    var existingLeads = _readAll(leadsSh, LEADS_HEADERS);
-    for (var el = 0; el < existingLeads.length; el++) {
-      var lid = (existingLeads[el] && existingLeads[el].id != null) ? String(existingLeads[el].id) : '';
-      if (lid) existingLeadsById[lid] = existingLeads[el];
-    }
     // removeLead already archives intentional removals. Read only its id
     // column; do not create/mutate the archive or load its other fields.
     // A restored, currently live row takes precedence over an old archive id.
@@ -2085,6 +2129,7 @@ function _saveAll(payload) {
         leads[li].preferredHouse = existingLead
           ? (existingLead.preferredHouse == null ? '' : existingLead.preferredHouse)
           : (_preferredHouseOrNull(leads[li].preferredHouse) || '');
+        _setDashboardIds(leads[li], existingLead, [leads[li]]); // one client ID: never an edit
         _opsPreserveMoney(payload, leads[li], existingLead, OPS_LEAD_MONEY_KEYS); // OP-CRM-3A
         // Contact person: a payload WITHOUT the key comes from a tab loaded before the columns
         // existed — keep the sheet's value (never blank it); a sent value is validated.
@@ -2442,8 +2487,11 @@ function _creditDate(v) {
  * as «מומש בטיפולי חוץ» and opens here as a credit taken off the patient's next payments.
  * POST action=receiveHospitalizationCredit, secret HOSPITAL_CREDIT_SECRET (server-to-server only):
  *   { creditUid, amount, phone, patientName, approvedAt, approvedBy }
- * - matched by the canonical phone to EXACTLY ONE active client (not ended / not inactive); none or
- *   several → refused, nothing written (the Dashboard keeps its credit open);
+ * - optional identity (2026-12-26): dashboardPatientId, dashboardPersonId, outpatientIds (the Outpatient
+ *   leads the Dashboard itself created for this person). Matched to EXACTLY ONE active client (not
+ *   ended / not inactive) by those exact ids; only when they name nobody, by the canonical phone —
+ *   and then never a client whose stored person id says it is somebody else (a shared family phone).
+ *   None or several → refused, nothing written (the Dashboard keeps its credit open);
  * - idempotent on creditUid: the same transfer again returns the credit it already created;
  * - the new credit: hospitalization_overpaid, settlement deduct, the approved amount, pending; the
  *   Dashboard reference and approval in `basis` (no free text from the Dashboard is copied). */
@@ -2455,7 +2503,12 @@ function _receiveHospitalizationCredit(payload) {
   var amount = Number(p.amount);
   if (!isFinite(amount) || !(amount > 0) || Math.round(amount * 100) !== amount * 100 || amount > 1000000) return { ok: false, error: 'bad_amount' };
   var ph = _canonicalPhone(p.phone);
-  if (!ph.phone) return { ok: false, error: 'bad_phone' };
+  var ids = _dashboardIds(p), leadIds = Object.create(null), byId = !!(ids.dashboardPatientId || ids.dashboardPersonId);
+  (Array.isArray(p.outpatientIds) ? p.outpatientIds.slice(0, 20) : []).forEach(function (x) {
+    var id = _dashboardIdOrBlank(x);
+    if (id) { leadIds[id] = true; byId = true; }
+  });
+  if (!ph.phone && !byId) return { ok: false, error: 'bad_phone' };
   var approvedAt = String(p.approvedAt == null ? '' : p.approvedAt).slice(0, 40);
   var approvedBy = String(p.approvedBy == null ? '' : p.approvedBy).slice(0, 60);
   if (!approvedAt || !approvedBy) return { ok: false, error: 'not_approved' };
@@ -2470,10 +2523,22 @@ function _receiveHospitalizationCredit(payload) {
       return { ok: true, already: true, creditId: String(rows[i].id), clientId: String(rows[i].clientId) };
     }
   }
-  var clients = _readAll(_ensureSheet('Clients', CLIENTS_HEADERS), CLIENTS_HEADERS).filter(function (c) {
+  var active = _readAll(_ensureSheet('Clients', CLIENTS_HEADERS), CLIENTS_HEADERS).filter(function (c) {
     var st = String(c.status == null ? '' : c.status).trim();
-    return st !== 'סיים טיפול' && st !== 'לא פעיל' && _crossAppPhone(c).phone === ph.phone;
+    return st !== 'סיים טיפול' && st !== 'לא פעיל';
   });
+  var clients = active.filter(function (c) {
+    return (ids.dashboardPersonId && String(c.dashboardPersonId || '') === ids.dashboardPersonId) ||
+      (ids.dashboardPatientId && String(c.dashboardPatientId || '') === ids.dashboardPatientId) ||
+      (c.fromLead && leadIds[String(c.fromLead)] === true);
+  });
+  if (!clients.length) {
+    if (!ph.phone) return { ok: false, error: 'client_not_found' };
+    clients = active.filter(function (c) {
+      return _crossAppPhone(c).phone === ph.phone &&
+        !(ids.dashboardPersonId && c.dashboardPersonId && String(c.dashboardPersonId) !== ids.dashboardPersonId);
+    });
+  }
   if (clients.length === 0) return { ok: false, error: 'client_not_found' };
   if (clients.length > 1) return { ok: false, error: 'client_ambiguous' };
   var c = clients[0], today = _todayISODate();
@@ -5563,10 +5628,31 @@ function _getMyStopAlerts() {
  * PREFERRED_HOUSES (_preferredHouseOrNull); any other value is rejected with
  * { ok:false, error:'invalid_preferred_house' } and NO row is written. The
  * auth check runs first in doPost, so a bad secret still fails closed before
- * any field is looked at. There is no phone dedupe here: every authorized,
- * valid call appends a new lead (the in-app duplicate-lead warning is a UI
- * concern).
+ * any field is looked at. There is no phone dedupe here: an authorized, valid
+ * call appends a new lead (the in-app duplicate-lead warning is a UI concern),
+ * except a repeat of the SAME Dashboard referral (_referralAlreadyHere).
+ *
+ * dashboardPatientId / dashboardPersonId / dashboardLeadId are OPTIONAL (one
+ * client ID, 2026-12-26). A malformed id is stored blank: it never costs the
+ * patient the referral. A call without them behaves exactly as before.
  */
+
+/* The Outpatient lead id a repeated Dashboard referral already has, or ''. Matched by the exact id
+ * of the referral's own source only (the stay, or the lead when there is no stay): a later stay of
+ * the same person is a new referral. A lead marked not relevant or an ended client does not count. */
+function _referralAlreadyHere(ids, leads, clients) {
+  function same(row) {
+    if (ids.dashboardPatientId) return String(row.dashboardPatientId || '') === ids.dashboardPatientId;
+    return !!ids.dashboardLeadId && !row.dashboardPatientId && String(row.dashboardLeadId || '') === ids.dashboardLeadId;
+  }
+  for (var i = 0; i < leads.length; i++) {
+    if (same(leads[i]) && _handoffLeadState(leads[i], false).state !== 'not_relevant') return String(leads[i].id);
+  }
+  for (var j = 0; j < clients.length; j++) {
+    if (clients[j].fromLead && same(clients[j]) && _handoffClientState(clients[j]).state !== 'ended') return String(clients[j].fromLead);
+  }
+  return '';
+}
 
 /* Known Dashboard houseId keys. Most are identical to the Outpatient
  * house_of_origin keys (HOUSE_OF_ORIGIN_LABELS in public/app.js) and map 1:1 /
@@ -5622,6 +5708,7 @@ function _createLead(payload) {
   var house = _mapLeadHouse(payload && payload.house);
   var preferredHouse = _preferredHouseOrNull(payload ? payload.preferredHouse : null);
   if (preferredHouse === null) return { ok: false, error: 'invalid_preferred_house' };
+  var ids = _dashboardIds(payload);
 
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -5630,6 +5717,10 @@ function _createLead(payload) {
     // _ensureSheet applies the '@' plain-text format to the phone column for
     // the grid rows, so the appended phone keeps its leading zero.
     var sh = _ensureSheet('Leads', LEADS_HEADERS);
+    if (ids.dashboardPatientId || ids.dashboardLeadId) {
+      var already = _referralAlreadyHere(ids, _readAll(sh, LEADS_HEADERS), _handoffRead('Clients', CLIENTS_HEADERS));
+      if (already) return { ok: true, id: already, already: true };
+    }
     var lead = {
       id: _leadUid(),
       name: name,
@@ -5647,7 +5738,10 @@ function _createLead(payload) {
       house_of_origin: house,
       not_relevant_reason: '',
       not_relevant_note: '',
-      preferredHouse: preferredHouse
+      preferredHouse: preferredHouse,
+      dashboardPatientId: ids.dashboardPatientId,
+      dashboardPersonId: ids.dashboardPersonId,
+      dashboardLeadId: ids.dashboardLeadId
     };
     _stampRow(lead, ''); // who/when — cross-app (dashboard) receiver: WHEN only
     sh.appendRow(LEADS_HEADERS.map(function (h) {

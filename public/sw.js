@@ -171,7 +171,7 @@
 //   Bumped from v62, the latest in the deployed branch (the live /sw.js was not reachable from the build sandbox).
 // v64 (2026-12-26, דנה left): index.html, app.js, package-pricing.js, my-day.js (CHANGELOG-retire-user-dana.md).
 //   Bumped from v63, the latest in the deployed branch (the live /sw.js was not reachable from the build sandbox).
-var CACHE = 'ezone-outpatient-v64';
+var CACHE = 'ezone-outpatient-v65';
 var SHELL = [
   './',
   './index.html',

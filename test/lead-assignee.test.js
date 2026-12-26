@@ -62,14 +62,14 @@ test('assignedTo is last on the leads arrays; on CLIENTS it trails the payment t
   // on both leads arrays.
   // 2026-11-21: Leads appended the contact person (contactName / contactPhone / contactRelation) after
   // preferredHouse; the removed-leads archive deliberately did NOT (its header is under the OP-03 correction).
-  assert.deepEqual(LEADS_H.slice(-7), ['assignedTo', 'updatedAt', 'updatedBy', 'preferredHouse', 'contactName', 'contactPhone', 'contactRelation']);
+  assert.deepEqual(LEADS_H.slice(-10), ['assignedTo', 'updatedAt', 'updatedBy', 'preferredHouse', 'contactName', 'contactPhone', 'contactRelation', 'dashboardPatientId', 'dashboardPersonId', 'dashboardLeadId']);
   assert.deepEqual(REMOVED_H.slice(-4), ['assignedTo', 'updatedAt', 'updatedBy', 'preferredHouse']);
   // assignedTo is a volta-only column (physically unwritten on the live sheet) that
   // appended after the payment tail. The later paymentAmountOverrides column appended
   // after it, so assignedTo now sits second-from-last on CLIENTS.
-  assert.equal(CLIENTS_H[CLIENTS_H.length - 9], 'paymentAmountOverrides');
-  assert.deepEqual(CLIENTS_H.slice(-12),
-    ['clinicalTreatmentType', 'packageChangeDate', 'assignedTo', 'paymentAmountOverrides', 'updatedAt', 'updatedBy', 'plannedExitDate', 'preferredHouse', 'billingMode', 'complementaryType', 'privateTherapists', 'patientTypeOverride']);
+  assert.equal(CLIENTS_H[CLIENTS_H.length - 12], 'paymentAmountOverrides');
+  assert.deepEqual(CLIENTS_H.slice(-15),
+    ['clinicalTreatmentType', 'packageChangeDate', 'assignedTo', 'paymentAmountOverrides', 'updatedAt', 'updatedBy', 'plannedExitDate', 'preferredHouse', 'billingMode', 'complementaryType', 'privateTherapists', 'patientTypeOverride', 'dashboardPatientId', 'dashboardPersonId', 'dashboardLeadId']);
 });
 
 test('lead assignedTo round-trips positionally without misaligning earlier columns', () => {

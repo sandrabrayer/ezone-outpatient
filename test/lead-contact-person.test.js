@@ -19,8 +19,8 @@ const contact = (l) => [l.contactName, l.contactPhone, l.contactRelation];
 test('schema: three columns appended at the END of Leads only; the phone is text-forced and never a match key', () => {
   const { ctx } = sandbox();
   const H = plain(ctx.LEADS_HEADERS);
-  assert.equal(H.length, 22);
-  assert.deepEqual(H.slice(-4), ['preferredHouse', 'contactName', 'contactPhone', 'contactRelation']);
+  assert.equal(H.length, 25); // the Dashboard ids follow, 2026-12-26
+  assert.deepEqual(H.slice(-7, -3), ['preferredHouse', 'contactName', 'contactPhone', 'contactRelation']);
   assert.equal(H.indexOf('phone'), 2, 'nothing before them moved');
   assert.deepEqual(plain(ctx.LEAD_CONTACT_COLUMNS), ['contactName', 'contactPhone', 'contactRelation']);
   assert.equal(plain(ctx.PHONE_COLUMNS).contactPhone, true, 'leading zero survives the sheet');
@@ -32,7 +32,7 @@ test('schema: three columns appended at the END of Leads only; the phone is text
     assert.equal(R.includes(c), false, c + ' not on the archive (OP-03 header correction pending)');
     assert.equal(plain(ctx.CLIENTS_HEADERS).includes(c), false, c + ' not on Clients');
   }
-  assert.equal(plain(ctx.CLIENTS_HEADERS).length, 42);
+  assert.equal(plain(ctx.CLIENTS_HEADERS).length, 45);
 });
 
 test('saveAll: values are validated — text trimmed and capped, the phone recovered or refused (stored blank)', () => {
